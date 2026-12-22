@@ -87,7 +87,29 @@ const MapView = (() => {
   const toScreen = (wx, wy, c) => { c = c || cam; return [(wx - c.x) * c.s + W / 2, (wy - c.y) * c.s + H / 2]; };
   const toWorld = (sx, sy, c) => { c = c || cam; return [(sx - W / 2) / c.s + c.x, (sy - H / 2) / c.s + c.y]; };
   const ll2s = (lon, lat) => { const p = prj(lon, lat); return toScreen(p[0], p[1]); };
-  function inRing(x, y, ring) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  /* точка в контуре: для длинных контуров, которые проверяются часто, строится индекс по полосам широты
+     (в каждой полосе — только пересекающие её рёбра): подписи и выбор места перестают тормозить карту */
+  const ringIdx = new WeakMap();
+  function ringIndex(ring) {
+    let e = ringIdx.get(ring);
+    if (e && e.bands) return e;
+    if (!e) { e = { n: 0 }; ringIdx.set(ring, e); }
+    if (++e.n < 3 || ring.length < 48) return e;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of ring) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+    const nb = Math.min(512, Math.max(8, Math.ceil(ring.length / 6))), bh = (y1 - y0) / nb || 1, bands = Array.from({ length: nb }, () => []);
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; let k0 = Math.floor((Math.min(a[1], b[1]) - y0) / bh), k1 = Math.floor((Math.max(a[1], b[1]) - y0) / bh); k0 = Math.max(0, k0); k1 = Math.min(nb - 1, k1); for (let k = k0; k <= k1; k++) bands[k].push(i, j); }
+    Object.assign(e, { x0, y0, x1, y1, bh, nb, bands }); return e;
+  }
+  function inRing(x, y, ring) {
+    const e = ringIndex(ring);
+    if (e.bands) {
+      if (x < e.x0 || x > e.x1 || y < e.y0 || y > e.y1) return false;
+      const L = e.bands[Math.min(e.nb - 1, Math.floor((y - e.y0) / e.bh))]; let c = false;
+      for (let q = 0; q < L.length; q += 2) { const a = ring[L[q]], b = ring[L[q + 1]]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
+      return c;
+    }
+    let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c;
+  }
   function inRings(x, y, rings) { return rings.some(r => inRing(x, y, r)); }
   /* экран → lon/lat через единую обратную матрицу камеры */
   function s2ll(sx, sy) { const w = toWorld(sx, sy); return [w[0] / KX + LON0, LAT0 - w[1] / K]; }
@@ -943,7 +965,12 @@ const MapView = (() => {
   /* мягкая динамика фронтов: фаза бегущего блика по линии, в rAF, ~30 кадров/с, на паузе при движении карты */
   let phaseT = 0;
   function phaseLoop(now) {
-    if (now - phaseT > 33 && svg && !svg.classList.contains('moving') && sitOn) { phaseT = now; svg.style.setProperty('--fph', ((now / 45) % 400).toFixed(1)); }
+    /* переменная ставится только на сами анимированные линии, а не на всю карту: иначе браузер 30 раз в секунду пересчитывает тысячи элементов */
+    if (now - phaseT > 50 && svg && !svg.classList.contains('moving') && sitOn) {
+      phaseT = now;
+      if (!phaseLoop.els || now - phaseLoop.at > 600) { phaseLoop.els = svg.querySelectorAll('.af-glow, .sv-line'); phaseLoop.at = now; }
+      const v = ((now / 45) % 400).toFixed(1); phaseLoop.els.forEach(e => e.style.setProperty('--fph', v));
+    }
     requestAnimationFrame(phaseLoop);
   }
   function arrowHead(g, a, b, cls) {

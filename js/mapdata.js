@@ -853,5 +853,6 @@ const MAP_FONTS = {
   oswald: { name: 'Oswald — узкий плакатный', css: 'Oswald, "IBM Plex Sans", sans-serif', w: 500 },
   plex: { name: 'IBM Plex Sans — прежний', css: '"IBM Plex Sans", system-ui, sans-serif', w: 500 }
 };
-function MAP_FONT() { let k = 'cormorant'; try { k = localStorage.getItem('senegal1961_mapfont') || k; } catch (e) { } return MAP_FONTS[k] || MAP_FONTS.cormorant; }
-function applyMapFont() { const f = MAP_FONT(); document.documentElement.style.setProperty('--ctyfont', f.css); document.documentElement.style.setProperty('--ctyw', f.w); }
+let MAP_FONT_K = null;
+function MAP_FONT() { if (MAP_FONT_K == null) { MAP_FONT_K = 'cormorant'; try { MAP_FONT_K = localStorage.getItem('senegal1961_mapfont') || MAP_FONT_K; } catch (e) { } } return MAP_FONTS[MAP_FONT_K] || MAP_FONTS.cormorant; }
+function applyMapFont() { MAP_FONT_K = null; const f = MAP_FONT(); document.documentElement.style.setProperty('--ctyfont', f.css); document.documentElement.style.setProperty('--ctyw', f.w); }
