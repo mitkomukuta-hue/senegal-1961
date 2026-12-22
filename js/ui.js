@@ -127,7 +127,7 @@ function openSettings() {
     const btn = (label, fn, title) => { const b = el('button', 'btn', label); b.type = 'button'; if (title) b.title = title; b.onclick = fn; tools.append(b); };
     btn('+1 год', () => devSkip(1)); btn('+5 лет', () => devSkip(5)); btn('+10 лет', () => devSkip(10)); btn('+25 лет', () => devSkip(25));
     btn(debugOn ? 'Скрыть панель отладки' : 'Панель отладки', () => { toggleDebug(); closeWin(); }, 'Истинное состояние мира, скрытый журнал, очередь приказов (то же, что Ctrl+Shift+G)');
-    btn(showTruth ? 'Обычная карта' : 'Истинная карта', () => { showTruth = !showTruth; if (GEO_DATA) MapView.setTruth(showTruth); closeWin(); }, 'Показать на карте то, чего штаб не знает');
+    btn(showTruth ? 'Выключить истинную карту' : 'Истинная карта', () => { setTruthMap(!showTruth); closeWin(); }, 'Показать на карте то, чего штаб не знает');
     btn('Скачать сохранение', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'senegal1961_' + S.clock.slice(0, 10) + '.json'; a.click(); });
     btn('Загрузить сохранение', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const st = migrateState(JSON.parse(await i.files[0].text())); if (!st) throw new Error('старая или чужая версия'); S = st; WorldSim.restore(); closeWin(); renderAll(); renderChat(); renderNewsBadge(); save(); } catch (e) { alertLine('Не удалось загрузить: ' + str(e && e.message, 80)); } }; i.click(); });
     d.append(tools);
@@ -144,6 +144,14 @@ function openSettings() {
     ev.append(el('p', 'dim', 'Противник: сила ' + (st.pyramid_level == null ? '—' : st.pyramid_level) + ', удача ' + (Math.round((st.fortune || 0) * 100) / 100) + (st.defeated ? ', разбит ' + fmtDate(st.defeated) : '') + (st.victorious ? ', победил ' + fmtDate(st.victorious) : '') + '. Новостей мира: ' + (S.news || []).length + '.'));
     d.append(ev);
   });
+}
+/* истинная карта: пока включена, над картой висит плашка с кнопкой «выключить» */
+function setTruthMap(on) {
+  showTruth = on; if (GEO_DATA) MapView.setTruth(on);
+  let p = document.getElementById('truthPill');
+  if (on && !p) { p = el('button', '', 'Истинная карта включена · выключить'); p.id = 'truthPill'; p.type = 'button'; p.onclick = () => setTruthMap(false); document.body.append(p); }
+  if (!on && p) p.remove();
+  if (debugOn) renderDebug();
 }
 function alertLine(t) { pushMsg({ kind: 'sys', text: t }); }
 /* ---------- лента новостей: то, что известно всему миру ---------- */
@@ -240,7 +248,7 @@ function openEnemy() {
 /* ---------- отладка (скрыто в игре) ---------- */
 function toggleDebug() {
   debugOn = !debugOn; const d = $('#dbg'); d.hidden = !debugOn;
-  if (debugOn) renderDebug(); else { showTruth = false; if (GEO_DATA) MapView.setTruth(false); }
+  if (debugOn) renderDebug(); else setTruthMap(false);
 }
 function renderDebug() {
   const d = $('#dbg'); d.textContent = '';
@@ -249,7 +257,7 @@ function renderDebug() {
   [['truth', 'world_truth'], ['npcs', 'Карточки NPC'], ['log', 'hidden_log'], ['known', 'player_known'], ['q', 'Очередь'], ['inv', 'INVARIANT_CHECK']].forEach(([k, l]) => {
     const b = el('button', dbgTab === k ? 'on' : '', l); b.onclick = () => { dbgTab = k; renderDebug(); }; tabs.append(b);
   });
-  const tg = el('button', showTruth ? 'on' : '', 'Истинная карта (поверх)'); tg.onclick = () => { showTruth = !showTruth; if (GEO_DATA) MapView.setTruth(showTruth); renderDebug(); };
+  const tg = el('button', showTruth ? 'on' : '', 'Истинная карта (поверх)'); tg.onclick = () => { setTruthMap(!showTruth); renderDebug(); };
   tabs.append(tg); d.append(tabs);
   let data;
   if (dbgTab === 'truth') { data = clone(S.world_truth); delete data.npcs; }

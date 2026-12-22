@@ -114,6 +114,12 @@ const WorldSim = (() => {
         const f = e.side.f, d = e.side.d, c = centroid(d.poly || ring);
         if (e.type === 'capital') { news(toISO, R.iso, 'war', e.lost ? nameOf(R.iso) + ': ' + (f.name || 'повстанцы') + ' вошли в столицу. Правительство перебралось в другой город и обещает вернуть её; часть армии разбежалась.' : nameOf(R.iso) + ': правительственные войска вернули столицу.', { name: e.lost ? 'Столица пала' : 'Столица возвращена', lon: c[0], lat: c[1], type: 'war', days: 200 }); return; }
         d.ended = toISO;
+        if (f.kind === 'foreign') {
+          const occ = (R.title.split(' — ')[0] || 'противник');
+          if (e.winner === 'gov') { d.winner = 'gov'; news(toISO, R.iso, 'war', R.title + ': войска ' + nameOf(R.iso) + ' вытеснили противника за границу. ' + occ + ' отводит войска; граница прежняя.', { name: 'Конец войны', lon: c[0], lat: c[1], type: 'war', days: 240 }); }
+          else { d.ended = null; d.frozen = true; d.winner = 'hold'; news(toISO, R.iso, 'diplomacy', R.title + ': перемирие по линии фронта; занятый район остаётся под контролем стороны «' + occ + '».', { name: 'Перемирие', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 }); }
+          return;
+        }
         if (e.winner === 'gov') {
           d.winner = 'gov';
           news(toISO, R.iso, 'war', R.title + ': ' + (f.name || 'повстанцы') + (e.reason === 'capitulation' ? ' капитулировали: у них почти не осталось земли и людей.' : ' потеряли последние районы; организованное сопротивление прекратилось.'), { name: e.reason === 'capitulation' ? 'Капитуляция' : 'Конец войны', lon: c[0], lat: c[1], type: 'milestone', days: 200 });
@@ -229,7 +235,7 @@ const WorldSim = (() => {
     return true;
   }
   /* курс новой власти: идеология и форма правления */
-  const IDEOS = ['военная хунта обещает «порядок и выборы позже»', 'марксистско-ленинский курс: национализация и одна партия', 'африканский социализм и опора на крестьянские кооперативы', 'национал-консерваторы: опора на вождей и армию', 'исламское правление по нормам шариата', 'однопартийная республика вокруг вождя революции', 'либеральная конституция и многопартийные выборы', 'восстановление монархии', 'панафриканисты: курс на союз с соседями'];
+  const IDEOS = ['военная хунта обещает «порядок и выборы позже»', 'марксистско-ленинский курс: национализация и одна партия', 'африканский социализм и опора на крестьянские кооперативы', 'национал-консерваторы: опора на вождей и армию', 'исламское правление по нормам шариата', 'однопартийная республика вокруг вождя революции', 'либеральная конституция и многопартийные выборы', 'панафриканисты: курс на союз с соседями'];
   const ideo = () => IDEOS[Math.floor(Math.random() * IDEOS.length)];
   function newRegime(iso, toISO, how) {
     const Wt = W(); Wt.ws = Wt.ws || { coup: {}, regime: {} }; Wt.ws.ideo = Wt.ws.ideo || {};
@@ -269,6 +275,7 @@ const WorldSim = (() => {
     isos.forEach(iso => {
       const st = countryStatus(iso); if (!st) return;
       const ring = mainRing(iso), c = ring ? centroid(ring) : null, nm = nameOf(iso);
+      if (/^[A-Z]{3}$/.test(nm)) return;
       if (DEP.includes(st[0])) {
         const mp = st[1] || '';
         let p = DECOL[mp] != null ? DECOL[mp] : 0.08;

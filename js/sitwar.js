@@ -64,14 +64,16 @@ const SitWar = (() => {
     for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) { if (i < 0 || j < 0 || i >= s.nx || j >= s.ny) continue; const q = j * s.nx + i; if (g[q] < 0) continue; t++; if (g[q] === side) a++; }
     return t ? a / t : 0;
   }
-  function op(s, g, side, tgt, budgetKm, aim) {
+  function op(s, g, side, tgt, budgetKm, aim, ax) {
     const front = [];
     for (let k = 0; k < s.N; k++) if (g[k] === tgt && nbr4(s, k).some(q => g[q] === side)) front.push(k);
     if (!front.length) return 0;
     const pick = []; for (let t = 0; t < 40; t++) pick.push(front[Math.floor(Math.random() * front.length)]);
     /* цель (столица): удар идёт с участка, ближайшего к ней */
     const near = k => { if (aim == null) return 1; const dx = (k % s.nx) - (aim % s.nx), dy = Math.floor(k / s.nx) - Math.floor(aim / s.nx); return 1 / (1 + Math.hypot(dx, dy) / 6); };
-    const ws = pick.map(k => Math.pow(0.2 + pinch(s, g, k, side, 4), 3) * Math.pow(near(k), 2)), tot = ws.reduce((a, b) => a + b, 0);
+    /* направление главного удара: стороны давят там, куда уже идут, а не в случайной точке */
+    const dirW = k => { if (!ax) return 1; const dx = (k % s.nx) - ax.cx, dy = Math.floor(k / s.nx) - ax.cy, L = Math.hypot(dx, dy) || 1; return Math.pow(1.15 + (dx * Math.cos(ax.a) + dy * Math.sin(ax.a)) / L, 3); };
+    const ws = pick.map(k => Math.pow(0.2 + pinch(s, g, k, side, 4), 3) * Math.pow(near(k), 2) * dirW(k)), tot = ws.reduce((a, b) => a + b, 0);
     let r = Math.random() * tot, seed = pick[0]; for (let t = 0; t < pick.length; t++) { r -= ws[t]; if (r <= 0) { seed = pick[t]; break; } }
     const salt = Math.random() * 1000, jit = k => 0.7 + 0.7 * ((Math.sin(k * 12.9898 + salt) * 43758.5453 % 1 + 1) % 1);
     const dist = new Map([[seed, 0]]), h = [[0, seed]], taken = [];
@@ -131,7 +133,13 @@ const SitWar = (() => {
         const idx = x.idx, cnt = g.reduce((a, v) => a + (v === idx ? 1 : 0), 0), sh = cnt / s.total;
         if (!cnt) { x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'territory' }); return; }
         if (x.d.bias == null) x.d.bias = rnd(-0.008, 0.012);
-        if (!ai) x.d.mom = clampv(x.d.mom * 0.96 + rnd(-0.12, 0.12) + x.d.bias, -1, 1);
+        /* инициатива меняется медленно: удачи и земля копятся, резких разворотов за месяц не бывает */
+        if (!ai) x.d.mom = clampv(x.d.mom * 0.985 + rnd(-0.045, 0.045) + x.d.bias * 0.5 + (sh - 0.25) * 0.012, -1, 1);
+        /* направления ударов обеих сторон дрейфуют понемногу */
+        if (x.d.axS == null) { x.d.axS = rnd(0, 6.283); x.d.axG = rnd(0, 6.283); }
+        x.d.axS += rnd(-0.12, 0.12); x.d.axG += rnd(-0.12, 0.12);
+        let cx = 0, cy = 0, cn = 0; for (let k = 0; k < s.N; k += 3) if (g[k] === idx) { cx += k % s.nx; cy += Math.floor(k / s.nx); cn++; }
+        const axS = cn ? { cx: cx / cn, cy: cy / cn, a: x.d.axS } : null, axG = cn ? { cx: cx / cn, cy: cy / cn, a: x.d.axG } : null;
         const n = chance(0.5) ? 2 : 1;
         for (let t = 0; t < n; t++) {
           /* инициатива решает, кто бьёт; маленькая сторона слабеет (меньше людей и снабжения) */
@@ -141,9 +149,9 @@ const SitWar = (() => {
           if (!succ) continue;
           const km = rnd(15, 45) * (s.dx / 0.08);
           const toCap = !govAtt && cap != null && x.d.mom > 0.15 && chance(0.4);
-          const got = govAtt ? op(s, g, 0, idx, km) : op(s, g, idx, 0, km * (toCap ? 1.5 : 1), toCap ? cap : null);
+          const got = govAtt ? op(s, g, 0, idx, km, null, axG) : op(s, g, idx, 0, km * (toCap ? 1.5 : 1), toCap ? cap : null, toCap ? null : axS);
           /* удача прибавляет инициативы — войны идут волнами */
-          if (got && !ai) x.d.mom = clampv(x.d.mom + (govAtt ? -0.035 : 0.035), -1, 1);
+          if (got && !ai) x.d.mom = clampv(x.d.mom + (govAtt ? -0.02 : 0.02), -1, 1);
         }
         /* зажатые в нескольких городах: армия собирает силы и штурмует, а не ждёт годами */
         { const c1 = g.reduce((a, v) => a + (v === idx ? 1 : 0), 0) / s.total;
@@ -161,7 +169,10 @@ const SitWar = (() => {
         if (sh2 < 0.015 || (sh2 < 0.05 && x.d.mom < -0.25 && chance(0.15)) || (sh2 < 0.03 && chance(0.3))) {
           for (let k = 0; k < s.N; k++) if (g[k] === idx) g[k] = 0;
           x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'capitulation' });
-        } else if (sh2 > (ai ? 0.9 : 0.72)) {
+        } else if (x.f.kind === 'foreign' && sh2 > 0.3 && chance(0.05)) {
+          /* оккупант удержал свой район: перемирие по линии фронта */
+          x.d.frozen = true; ev.push({ type: 'end', side: x, winner: 'side', reason: 'hold' });
+        } else if (x.f.kind !== 'foreign' && sh2 > (ai ? 0.9 : 0.72)) {
           x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'side', reason: 'victory' });
         }
       });

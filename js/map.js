@@ -1852,7 +1852,8 @@ const MapView = (() => {
   function setDate(t, animate) {
     if (!isFinite(t) || t === sitT) return;
     const from = sitT; sitT = t;
-    if (!animate || !admData || t < from) { renderSituations(); if (svg) drawLines(); return; }
+    /* обстановка в мире меняется сразу на итог хода: промежуточные кадры пересобирали фронты десятки раз в секунду, и границы «дёргались» */
+    if (true || !animate || !admData || t < from) { sitTween = null; renderSituations(); if (svg) drawLines(); if (animate) { renderContext(); fullScreen(); } return; }
     const t0 = performance.now(), dur = 1100;
     sitTween = { from, to: t };
     const step = now => {
