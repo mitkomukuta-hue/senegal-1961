@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сенегал, 1961 — штабная симуляция</title>
+<meta name="claude:search" content="Нескриптовый политико-военный симулятор о Сенегале начала 1960-х: игрок — Исмаил Сарра на следующее утро после переворота. Строгая тёмно-серая штабная карта Западной и всей Африки с плавным масштабом, областями, реками и свободной линией фронта с вклинениями и котлами, которую меняет ИИ-ведущий. Похож на гранд-стратегию с ролевым диалогом.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Alegreya+Sans+SC:wght@500&family=Oswald:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header id="top">
+  <button id="flagBtn" class="flagbtn" title="Страна: Сенегал — окно страны" aria-label="Открыть окно страны"></button>
+  <div class="ctry"><b>Республика Сенегал</b><small>Временное руководство · Дакар</small></div>
+  <div id="metrics" aria-label="Ключевые показатели"></div>
+  <div id="clock" title="Время идёт только по кнопке «Далее»">
+    <div id="cdate"></div>
+    <div id="ctime"></div>
+  </div>
+</header>
+
+<main id="mapwrap">
+  <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Карта Сенегала и Западной Африки"></svg>
+  <div id="maploading">Загрузка карты…</div>
+  <div id="maptip" hidden></div>
+
+  <div id="zoomctl" aria-label="Управление картой">
+    <div class="zbtns">
+      <button id="zin" title="Приблизить" aria-label="Приблизить">+</button>
+      <button id="zout" title="Отдалить" aria-label="Отдалить">−</button>
+    </div>
+    <div class="zcol">
+      <div id="mapmode" class="zseg mode" role="group" aria-label="Режим карты">
+        <button data-m="political" aria-pressed="true">Политика / Фронт<i hidden></i></button>
+        <button data-m="unite" aria-pressed="false">L'Unité<i hidden></i></button>
+      </div>
+      <div class="zrow">
+        <div id="scope" class="zseg" role="group" aria-label="Масштаб">
+          <button data-v="sen">Сенегал</button>
+          <button data-v="wa">Зап. Африка</button>
+          <button data-v="afr">Африка</button>
+          <button data-v="world">Мир</button>
+        </div>
+        <button id="sumBtn" class="zbtn">Сводка хода</button>
+        <button id="newsBtn" class="zbtn">Новости<b id="newsN" hidden></b></button>
+        <button id="railBtn" class="zbtn" title="Режим карты железных дорог" aria-pressed="false">Ж/д</button>
+        <button id="keyBtn" class="zbtn" title="Обозначения" aria-label="Обозначения">?</button>
+        <button id="setBtn" class="zbtn" title="Настройки: новая игра, режим разработчика">Настройки</button>
+      </div>
+    </div>
+  </div>
+  <div id="mapkey" hidden>
+    <h6>Территория</h6>
+    <span><i class="lg sw-own"></i>своё</span>
+    <span><i class="lg sw-enemy"></i>противник — заливка его цветом</span>
+    <span><i class="lg sw-fog"></i>нет данных разведки</span>
+    <h6>Линии</h6>
+    <span><i class="lg sw-afront"></i>линия фронта</span>
+    <span><i class="lg sw-rail"></i>железная дорога (кнопка «Ж/д»)</span>
+    <h6>Страны и стороны</h6>
+    <p>Каждая страна — своим цветом. Сторона конфликта со своей территорией — как страна: цвет, подпись, столица. Без территории — точка кризиса.</p>
+    <span><i class="lg sw-world"></i>остальной мир — вне театра, доступен для контактов</span>
+    <h6>События</h6>
+    <span><i class="lg-ev" style="--ec:#d46a52"></i>боевые действия</span>
+    <span><i class="lg-ev" style="--ec:#d9a54a"></i>кризис</span>
+    <span><i class="lg-ev" style="--ec:#a982c9"></i>переворот</span>
+    <span><i class="lg-ev" style="--ec:#86a5c2"></i>дипломатия</span>
+    <span><i class="lg-ev" style="--ec:#e6c35c"></i>ядерные испытания</span>
+    <p>Левый клик — провинция или объект, правый клик — страна целиком.</p>
+  </div>
+  <aside id="insp" hidden aria-label="Инспектор"></aside>
+</main>
+
+<button id="chatTab" aria-label="Открыть штаб"><span>Штаб</span><i id="unread" hidden></i></button>
+<aside id="chat" aria-label="Штаб: диалог с ведущим">
+  <div class="chead">
+    <div>
+      <div class="ctitle">Штаб · Дакар</div>
+      <button type="button" class="csub" id="aibadge" title="Кто ведёт игру: Gemini, встроенный ИИ или локальный движок"></button>
+    </div>
+    <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
+    <button id="chatClose" title="Свернуть" aria-label="Свернуть окно штаба">›</button>
+  </div>
+  <div id="sboard" aria-label="Обстановка"></div>
+  <div id="stabs" role="tablist" aria-label="Разделы штаба">
+    <button type="button" role="tab" data-t="brief">Сводка<b></b></button>
+    <button type="button" role="tab" data-t="inbox">Донесения<b></b></button>
+    <button type="button" role="tab" data-t="talk">Люди<b></b></button>
+    <button type="button" role="tab" data-t="orders">Приказы<b></b></button>
+    <button type="button" role="tab" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт.">Ведущий<b></b></button>
+  </div>
+  <div id="sview"></div>
+  <div id="okinds" hidden></div>
+  <div id="chips"></div>
+  <form id="chatform" autocomplete="off">
+    <textarea id="chatin" rows="2" placeholder="" aria-label="Сообщение"></textarea>
+    <button id="chatsend" type="submit">Сказать</button>
+  </form>
+</aside>
+
+<div id="timectl">
+  <div class="trow">
+    <div class="tseg" id="tseg" role="radiogroup" aria-label="Шаг времени"></div>
+    <button type="button" id="calBtn" class="tcal" title="Перейти к выбранной дате" aria-label="Перейти к дате">
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.8h12M5 2v3M11 2v3" stroke="currentColor" stroke-width="1.3"/></svg>
+    </button>
+  </div>
+  <div id="calpop" hidden role="dialog" aria-label="Выбор даты"></div>
+  <button id="nextBtn"><span>Далее</span><small id="tnext"></small></button>
+</div>
+
+<div id="overlay" hidden><div id="winbox" role="dialog" aria-modal="true"></div></div>
+<aside id="dbg" hidden></aside>
+
+<script src="js/hidden_world.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/local.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/front.js"></script>
+<script src="js/mapdata.js"></script>
+<script src="js/cities.js"></script>
+<script src="js/war.js"></script>
+<script src="js/sitwar.js"></script>
+<script src="js/worldsim.js"></script>
+<script src="js/mappatch.js"></script>
+<script src="js/map.js"></script>
+<script src="js/inspector.js"></script>
+<script src="js/llm.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

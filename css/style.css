@@ -1,0 +1,1116 @@
+:root{
+  --bg:#151719; --panel:#1f2326; --panel2:#262b2e; --line:#394045; --line2:#4b535a;
+  --text:#cdd0cb; --dim:#8c9499; --faint:#646d73;
+  --brass:#b3a070; --brick:#a4665a; --olive:#7f8f6a; --amber:#c0a257; --slate:#7894a3;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  --sans:'IBM Plex Sans','Segoe UI',system-ui,Arial,sans-serif;
+  --top:54px; --chatw:420px;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:1px solid var(--brass);outline-offset:1px}
+[hidden]{display:none!important}
+
+/* ---------- верхняя панель ---------- */
+#top{position:absolute;left:0;right:0;top:0;height:var(--top);display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:14px;padding:0 16px;background:#1a1d1f;border-bottom:1px solid var(--line);z-index:20}
+.flagbtn{width:42px;height:28px;padding:0;border:1px solid var(--line2);background:none;display:block;filter:saturate(.62) brightness(.82);transition:filter .2s,border-color .2s}
+.flagbtn:hover{filter:saturate(.85) brightness(1);border-color:var(--brass)}
+.flagbtn svg,.flagsm svg{display:block;width:100%;height:100%}
+.ctry b{display:block;font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.ctry small{display:block;color:var(--dim);font-size:11px}
+#metrics{display:flex;justify-content:center;gap:clamp(10px,2.4vw,34px);min-width:0}
+.metric{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:8px;align-items:baseline;min-width:78px;cursor:help}
+.metric .ml{grid-column:1/3;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.metric .mv{font:500 17px/1.1 var(--mono);color:var(--text)}
+.metric .md{font:400 11px var(--mono);color:var(--faint)}
+.metric .md.up{color:var(--olive)} .metric .md.dn{color:var(--brick)}
+.metric .bar{grid-column:1/3;height:2px;background:#2d3337;margin-top:4px}
+.metric .bar i{display:block;height:100%;background:var(--amber);transition:width .5s}
+.metric .bar i.lo{background:var(--brick)} .metric .bar i.hi{background:var(--olive)}
+#clock{text-align:right;font-family:var(--mono);white-space:nowrap}
+#cdate{font-size:13px;color:var(--text)}
+#ctime{font-size:12px;color:var(--brass)}
+
+/* ---------- карта ---------- */
+#mapwrap{position:absolute;left:0;top:var(--top);right:0;bottom:0;transition:right .38s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+body.chat-open #mapwrap{right:calc(var(--chatw) + 24px)}
+#map{width:100%;height:100%;display:block;touch-action:none;cursor:grab;background:#13161a;user-select:none}
+#map.drag{cursor:grabbing}
+#maploading{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:var(--dim);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+#map *{vector-effect:non-scaling-stroke}
+#map .ocean{fill:#13161a}
+#map .cty{fill:#22272a;stroke:#4a5258;stroke-width:.8;stroke-linejoin:round}
+#map .cty.far{fill:#1b1e21;stroke:#363c41}
+#map .cty.sen{fill:#2b3033;stroke:none}
+#map .cty.gmb{fill:#1d2124;stroke:#58626a;stroke-dasharray:4 3}
+#map .L-afr{transition:opacity .3s}
+#map:not(.ge-wa) .lod-wa,#map:not(.ge-sen) .lod-sen{display:none}
+#map .shade{fill:none;stroke:#0c0e10;stroke-width:6;stroke-opacity:.75;stroke-linejoin:round}
+#map .plat-sh{fill:#14171a;opacity:.5;transform:translate(.06px,.06px)}
+#map .plat{fill:url(#pPlateau);stroke:#4b5358;stroke-width:.6;stroke-dasharray:1 3}
+#map .forest{fill:url(#pForest)}
+#map .reg{fill:transparent;stroke:#4a5359;stroke-width:.8;stroke-dasharray:5 3}
+#map .reg.hov{fill:rgba(190,200,190,.05)}
+#map .senline{fill:none;stroke:#7d868c;stroke-width:1.4;stroke-linejoin:round;pointer-events:none}
+#map .lake{fill:#1a232a;stroke:#3a4c57;stroke-width:.6}
+#map .river{fill:none;stroke:#3e5462;stroke-linecap:round;stroke-linejoin:round;stroke-width:.9}
+#map .river.r3,#map .river.r4{stroke-width:1.7;stroke:#46606f}
+#map .river.r5,#map .river.r6,#map .river.r7{stroke-width:1.2}
+#map .road{fill:none;stroke:#4c5459;stroke-width:.8;stroke-dasharray:3 2}
+#map .road.main{stroke:#5d666c;stroke-width:1}
+#map .rail{fill:none;stroke:#80888e;stroke-width:1.3;stroke-dasharray:7 2 1 2}
+#map .zone{stroke-width:1.2}
+#map .z-occupied{fill:rgba(120,62,52,.30);stroke:#9c6255}
+#map .z-contested{fill:rgba(170,140,70,.16);stroke:#a89150;stroke-dasharray:6 3}
+#map .z-uncertain{fill:rgba(120,128,134,.10);stroke:#7d868c;stroke-dasharray:2 4}
+#map .z-controlled{fill:rgba(120,140,110,.12);stroke:#73836a}
+#map .zone.hov{fill-opacity:1;filter:brightness(1.35)}
+#map .zhatch{pointer-events:none}
+#map .fogfill{fill:url(#pDots);opacity:.9;pointer-events:none}
+#map .fogline{fill:none;stroke:#a77a6c;stroke-opacity:.13;stroke-linecap:round;pointer-events:none}
+#map .fr-under{fill:none;stroke:#0f0c0b;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+#map .fr{stroke:#d29684;stroke-width:2.4;stroke-linecap:round}
+#map .fr.c-mid{stroke-dasharray:9 5}
+#map .fr.c-lo{stroke-dasharray:2 5;stroke-width:2;opacity:.85}
+#map .fr-teeth{fill:#d29684;pointer-events:none}
+#map .fr-teeth.mid{opacity:.6}
+#map .fr-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
+#map .fr-truth{stroke:#e07ab0;stroke-width:1.6;stroke-dasharray:2 3}
+#map .tr-mk{fill:none;stroke-width:1;stroke-dasharray:2 2}
+#map .tr-mk.e{stroke:#e07ab0}#map .tr-mk.g{stroke:#6fd8a0}
+#map .vec{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#map .vec.head{stroke:none}
+#map .v-threat{stroke:#d07a63}#map .v-threat.head{fill:#d07a63}
+#map .v-move{stroke:#c7a85a;stroke-dasharray:6 4}#map .v-move.head{fill:#c7a85a}
+#map .v-supply{stroke:#8fa68a}#map .v-supply.head{fill:#8fa68a}
+#map .v-retreat{stroke:#8c9499;stroke-dasharray:3 4}#map .v-retreat.head{fill:#8c9499}
+#map .vec.weak{stroke-dasharray:2 5;opacity:.75}#map .vec.weak.head{opacity:.55}
+#map .vec.vt{stroke:#e07ab0;opacity:.8}#map .vec.vt.head{fill:#e07ab0}
+#map .mk{cursor:pointer}
+#map .mk .q{font:600 8px var(--sans);pointer-events:none}
+#map .mk .pring{fill:none;stroke:var(--brass);stroke-width:1.4;animation:ring 1.6s ease-out 3}
+#map .mk .cdot{fill:var(--brass)}
+#map .mk:hover{filter:brightness(1.3)}
+@keyframes ring{0%{opacity:.9;transform:scale(.55)}100%{opacity:0;transform:scale(1.5)}}
+#map .pulse{animation:pulse2 1.2s ease-in-out 3}
+@keyframes pulse2{50%{stroke:#ecc9a4;stroke-width:3.2px}}
+#map .zone.pulse{animation:pulseZ 1.2s ease-in-out 3}
+@keyframes pulseZ{50%{stroke:#eeebe6;stroke-width:2.6px}}
+#map .lb{fill:#aeb4ae;pointer-events:none;font-family:var(--sans);paint-order:stroke;stroke:#13161a;stroke-width:3.2px;stroke-linejoin:round}
+#map .lb-cty{fill:#6a737a;letter-spacing:2.2px;font-weight:500}
+#map .lb-sen{fill:#7b858b;letter-spacing:6px;font-weight:600}
+#map .lb-reg{fill:#68737a;letter-spacing:2.2px;font-weight:500}
+#map .lb-sea{fill:#3f4a52;letter-spacing:3px;stroke:none}
+#map .lb-river{fill:#5d7684;font-style:italic;letter-spacing:.3px}
+#map .lb-forest{fill:#66745f;font-style:italic}
+#map .lb-mk{fill:#c3c8c2}
+#map .lb-mk.cap{fill:#e2e4de;font-weight:600}
+#map .lb-mk.weak{fill:#8c9499;font-style:italic}
+#map .tag rect{fill:#2b2a23;stroke:var(--brass);stroke-width:1}
+#map .tag text{fill:#e0d5b4;font:500 10px var(--sans);letter-spacing:.4px}
+#map .tagln{stroke:var(--brass);stroke-width:1;stroke-dasharray:2 2}
+#maptip{position:absolute;z-index:12;pointer-events:none;max-width:260px;padding:6px 9px;background:rgba(24,27,29,.97);border:1px solid var(--line2);font-size:12px;color:var(--dim);line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#maptip b{display:block;color:var(--text);font-weight:600;font-size:12.5px}
+#zoomctl{position:absolute;left:14px;top:14px;display:flex;gap:8px;align-items:flex-start;z-index:6}
+.zbtns{display:flex;flex-direction:column;border:1px solid var(--line2);background:rgba(26,29,31,.95)}
+.zbtns button{width:32px;height:30px;border:0;background:none;color:var(--dim);font-size:17px;line-height:1}
+.zbtns button+button{border-top:1px solid var(--line)}
+.zcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.zrow{display:flex;gap:6px}
+.zseg{display:flex;border:1px solid var(--line2);background:rgba(26,29,31,.95)}
+.zseg button{border:0;background:none;color:var(--dim);font-size:12px;padding:7px 10px;letter-spacing:.03em;position:relative}
+.zseg button+button{border-left:1px solid var(--line)}
+.zbtns button:hover,.zseg button:hover,.zbtn:hover:not(:disabled){color:var(--text);background:#262b2e}
+.zseg.mode button{font-size:12.5px;padding:7px 13px;font-weight:500}
+.zseg.mode button[aria-pressed=true]{color:#e8e2cc;background:#33372f;box-shadow:inset 0 -2px 0 var(--brass)}
+.zseg.mode button[data-m=unite][aria-pressed=true]{background:#26323a;box-shadow:inset 0 -2px 0 #8fb3c7}
+.zseg.mode button i{position:absolute;top:-6px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--brass);color:#1a1a14;font:600 10px/16px var(--sans);font-style:normal}
+.zseg.mode button[data-m=unite] i{background:#8fb3c7}
+.zbtn{border:1px solid var(--line2);background:rgba(26,29,31,.95);color:var(--dim);font-size:12px;padding:6px 10px}
+.zbtn:disabled{opacity:.5;cursor:default}
+#diffBtn:not(:disabled){color:#e0d5b4;border-color:#6b6040}
+#keyBtn{width:30px;padding:6px 0}
+#mapkey{position:absolute;left:56px;top:122px;z-index:7;width:250px;padding:10px 13px;background:rgba(26,29,31,.98);border:1px solid var(--line2);font-size:12px;color:#aeb5b0;display:flex;flex-direction:column;gap:3px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#mapkey[hidden]{display:none}
+#mapkey h6{margin:6px 0 2px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+#mapkey h6:first-child{margin-top:0}
+#mapkey p{margin:6px 0 0;color:var(--faint);font-size:11.5px;line-height:1.4}
+#mapkey .lg{display:inline-block;width:20px;height:11px;margin-right:8px;vertical-align:-1px;border:1px solid var(--line2)}
+.lg-occ{background:repeating-linear-gradient(45deg,#8a5146 0 1.5px,#3e2925 1.5px 5px);border-color:#9c6255!important}
+.lg-res{background:repeating-linear-gradient(45deg,#8a7440 0 1px,#2e2a20 1px 4px);border:1px solid #c79a5a!important}
+.lg-unc{background:radial-gradient(#8d969b .8px,transparent 1px) 0 0/5px 5px,#22272a;border:1px dashed #7d868c!important}
+.lg-front{height:0!important;border:0!important;border-top:2.5px solid #d29684!important;vertical-align:3px!important}
+.lg-front2{height:0!important;border:0!important;border-top:2.5px dotted #d29684!important;vertical-align:3px!important}
+.lg-ini{height:0!important;border:0!important;border-top:2px dashed #b3a070!important;vertical-align:3px!important}
+.lg-cut{height:0!important;border:0!important;border-top:2px solid #b0655a!important;vertical-align:3px!important}
+.lg-inf{background:rgba(154,136,184,.35);border-color:#9a88b8!important}
+.lg-route{height:0!important;border:0!important;border-top:2px dashed #8fb3c7!important;vertical-align:3px!important}
+.lg-route2{height:0!important;border:0!important;border-top:2px dotted #6d8794!important;vertical-align:3px!important}
+.lg-fric{background:repeating-linear-gradient(-45deg,#8a7440 0 1px,transparent 1px 4px);border:1px dotted #c7a85a!important;border-radius:50%}
+
+/* инспектор */
+#insp{position:absolute;left:14px;bottom:14px;z-index:9;width:420px;height:min(500px,calc(100% - 150px));overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:rgba(26,29,31,.985);border:1px solid var(--line2);border-top:2px solid var(--brass);border-radius:3px;box-shadow:0 14px 36px rgba(0,0,0,.55);padding:0 0 12px;font-size:12.5px;scrollbar-width:thin;scrollbar-color:#3d454a transparent}
+#insp[hidden]{display:none}
+body.mm-unite #insp{border-top-color:#8fb3c7}
+#insp .ih{position:sticky;top:0;background:#1a1d1f;border-bottom:1px solid var(--line);margin-bottom:6px;display:flex;gap:8px;align-items:flex-start;padding:10px 12px 6px 13px;z-index:2}
+#insp .it{flex:1;min-width:0}
+#insp .ik{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#insp .it b{display:block;font-size:14px;font-weight:600;color:var(--text);line-height:1.3}
+#insp .ix{border:0;background:none;color:var(--dim);font-size:19px;line-height:1;padding:0 2px}
+#insp .ix:hover{color:var(--text)}
+#insp .ichips{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 6px 13px}
+.chip{font-size:10.5px;padding:1px 7px;border:1px solid var(--line2);color:#c9ccc6;border-radius:99px;white-space:nowrap}
+.chip.ok{border-color:#56664e;color:#a9bb9c}.chip.warn{border-color:#6b6040;color:#d6c08a}.chip.bad{border-color:#6e3f37;color:#dba293}.chip.weak{border-style:dashed;color:var(--dim)}
+#insp .ip{margin:4px 13px 6px;color:#c4c8c2;line-height:1.45}
+#insp .ip.dyn{color:#d8cfb2;border-left:2px solid #6b6040;padding-left:8px}
+#insp .ip.src{color:var(--faint);font-style:italic;font-size:11.5px}
+#insp .ichg{margin:2px 13px 6px;padding:5px 8px;background:#2b2a23;border:1px solid #5b5236;color:#e0d5b4;font-size:11.5px;border-radius:4px}
+#insp .isec{margin:8px 13px 0}
+#insp h6{margin:0 0 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:3px}
+#insp .irow{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #2a3034}
+#insp .irow .k{color:var(--dim);min-width:92px;flex:none}
+#insp .irow .k:empty{display:none}
+#insp .irow .v{color:#c9ccc6}
+#insp .ilist{margin:0;padding-left:16px;color:#c9ccc6}
+#insp .ilist li{margin:2px 0}
+#insp .iacts{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#insp .iact{border:1px solid var(--line2);background:#24292c;color:var(--text);padding:6px 8px;font-size:12px;text-align:left;border-radius:6px;line-height:1.25}
+#insp .iact:hover{border-color:var(--brass);background:#2b2f2b}
+#insp .iact.risky{border-style:dashed;border-color:#4c6470}
+#insp .iact.risky::after{content:' ⟳';color:#8fb3c7}
+#insp .inote{margin:6px 0 0;color:var(--faint);font-size:11px;line-height:1.4}
+#insp .ilink{display:block;margin:8px 13px 0;border:0;background:none;color:var(--brass);font-size:12px;padding:0;text-align:left}
+#insp .idiff{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #2a3034;background:none;padding:5px 0;color:var(--text)}
+#insp .idiff:hover b{color:#fff;text-decoration:underline}
+#insp .idiff b{display:block;font-weight:500;font-size:12.5px}
+#insp .idiff span{display:block;color:var(--dim);font-size:11.5px}
+
+/* ---------- слои карты: режимы, туман, сеть ---------- */
+#map .fogstep{fill:#111315;pointer-events:none}
+#map .pol,#map .L-zones,#map .S-marks{transition:opacity .35s}
+#map.mode-unite .pol{opacity:.26}
+#map.mode-unite .S-marks{opacity:.32}
+#map.mode-political .net{display:none}
+#map.mode-unite .L-afr .cty:not(.far),#map.mode-unite .L-wa .cty{fill-opacity:.82}
+#map .hitline{fill:none;stroke:transparent;stroke-width:14px;pointer-events:stroke}
+#map .corr .cbase{fill:none;stroke:#101315;stroke-width:4px;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+#map .corr .cline{fill:none;stroke:#8b949a;stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round}
+#map .corr.k-rail .cline{stroke-dasharray:8 2 1 2}
+#map .corr.k-ferry .cline{stroke-dasharray:6 3}
+#map .corr.k-river .cline{stroke:#56798a;stroke-dasharray:2 4}
+#map .corr.s-threatened .cline{stroke:#c7a85a}
+#map .corr.s-cut .cline{stroke:#b0655a;stroke-dasharray:3 5}
+#map .corr.s-unknown .cline,#map .corr.weak .cline{opacity:.55;stroke-dasharray:2 4}
+#map .corr:hover .cline{stroke-width:2.8px}
+#map .cutx{stroke:#e08a74;stroke-width:2.2px;stroke-linecap:round;fill:none}
+#map .clashring{fill:rgba(217,138,106,.12);stroke:#d98a6a;stroke-width:1.2px;animation:clash 1.8s ease-in-out infinite}
+@keyframes clash{50%{stroke-opacity:.25;fill-opacity:.02}}
+#map .blockring{fill:none;stroke:#a3b3a8;stroke-width:1.6px;stroke-dasharray:3 3}
+#map .blockring.full{stroke-dasharray:none}
+#map .sit{fill:none;stroke-width:1.1px;stroke-dasharray:2 3}
+#map .sit-threat{stroke:#c7a85a}#map .sit-active{stroke:#d98a6a}
+#map .inf{stroke-width:1.2px;stroke-opacity:.7}
+#map .inf.weak{stroke-dasharray:3 4;fill-opacity:.08}
+#map .inf.hov{filter:brightness(1.35)}
+#map .blind{fill:url(#pDots);stroke:#7d868c;stroke-width:1.1px;stroke-dasharray:2 4;opacity:.9}
+#map .blind.hov{stroke:#c9ccc6}
+#map .uroute .rbase{fill:none;stroke:#0e1113;stroke-width:4.5px;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+#map .uroute .rline{fill:none;stroke:#8fb3c7;stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:7 5;animation:flow 2.4s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+#map .uroute.s-slow .rline{stroke-dasharray:4 7;animation-duration:5s}
+#map .uroute.s-watched .rline{stroke:#c7a85a}
+#map .uroute.s-cut .rline{stroke:#b0655a;stroke-dasharray:2 6;animation:none}
+#map .uroute.c-ammo .rline,#map .uroute.c-both .rline{stroke-width:2.4px}
+#map .uroute.weak .rline{stroke:#6d8794;stroke-dasharray:1.5 5;opacity:.85}
+#map .uroute:hover .rline{stroke-width:3px}
+#map .riskring{fill:none;stroke:#c7a85a;stroke-width:1.1px;stroke-dasharray:1.5 2.5}
+#map .riskring.hi{stroke:#d98a6a}
+#map .cell .q{font:700 8.5px var(--sans)}
+#map .pring.u{stroke:#8fb3c7}
+#map .lb-mk.net{fill:#a9c2cf}
+#map .fric .fring{fill:url(#pFric);stroke:#c7a85a;stroke-width:1.2px;stroke-dasharray:1.5 3;opacity:.85}
+#map .fric .fdot{fill:#c7a85a}
+#map .fric.changed .fring{animation:pulseZ 1.2s ease-in-out 3}
+#map .fric:hover .fring{opacity:1;stroke-width:2px}
+#map .trace .tring{fill:none;stroke-width:1.3px;stroke-dasharray:2 3;animation:ring 2.4s ease-out infinite}
+#map .trace .tdot{stroke:none}
+#map .trace.t-unite .tring{stroke:#8fb3c7}#map .trace.t-unite .tdot{fill:#8fb3c7}
+#map .trace.t-political .tring{stroke:#c7a85a}#map .trace.t-political .tdot{fill:#c7a85a}
+#map .trace{cursor:pointer}
+#map .selring{fill:none;stroke:#f0e2b6;stroke-width:1.6px}
+#map .selline{fill:none;stroke:#f0e2b6;stroke-width:6px;stroke-opacity:.28;stroke-linecap:round;stroke-linejoin:round}
+#map .selarea{fill:rgba(240,226,182,.06);stroke:#f0e2b6;stroke-width:1.6px;pointer-events:none}
+#maptip div{white-space:pre-line}
+
+/* ---------- время ---------- */
+#timectl{position:absolute;right:14px;bottom:14px;z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px;background:rgba(26,29,31,.96);border:1px solid var(--line2)}
+.trow{display:flex;gap:6px;align-items:stretch;position:relative}
+.tseg{display:flex;border:1px solid var(--line2);flex:1}
+.tseg button{flex:1;border:0;background:none;padding:6px 9px;font-size:12px;color:var(--dim);white-space:nowrap}
+.tseg button+button{border-left:1px solid var(--line)}
+.tseg button:hover{color:var(--text)}
+.tseg button[aria-checked=true]{background:#343b40;color:var(--text);box-shadow:inset 0 -2px 0 var(--brass)}
+.tcal{border:1px solid var(--line2);background:none;color:var(--dim);padding:0 8px;display:flex;align-items:center}
+.tcal:hover{color:var(--text)}
+.tcal.on{color:var(--text);background:#343b40;box-shadow:inset 0 -2px 0 var(--brass)}
+#nextBtn{border:1px solid var(--brass);background:#2b2a23;color:#e0d5b4;padding:11px 20px;display:flex;flex-direction:column;align-items:center;gap:3px}
+#nextBtn span{font-weight:600;letter-spacing:.18em;text-transform:uppercase;font-size:16px}
+#nextBtn small{font:400 11px var(--mono);color:#a89d78;letter-spacing:0}
+#nextBtn:hover:not(:disabled){background:#38352a}
+#nextBtn:disabled,.tseg.dis button{opacity:.45;cursor:default}
+
+/* ---------- штаб-чат ---------- */
+#chat{position:absolute;right:12px;top:calc(var(--top) + 10px);bottom:132px;width:var(--chatw);z-index:25;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.5);transform:translateX(calc(100% + 30px));opacity:0;pointer-events:none;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .25s}
+body.chat-open #chat{transform:none;opacity:1;pointer-events:auto}
+#chatTab{position:absolute;right:0;top:calc(var(--top) + 60px);z-index:24;padding:14px 8px;border:1px solid var(--line2);border-right:0;border-radius:12px 0 0 12px;background:var(--panel);writing-mode:vertical-rl;letter-spacing:.14em;text-transform:uppercase;font-size:11px;color:var(--dim);transition:transform .3s}
+body.chat-open #chatTab{transform:translateX(100%)}
+#chatTab:hover{color:var(--text)}
+#unread{position:absolute;left:3px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--brass)}
+.chead{display:flex;align-items:center;gap:10px;padding:12px 14px 10px 16px;border-bottom:1px solid var(--line)}
+.chead>div:first-child{flex:1;min-width:0}
+.ctitle{font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.csub{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cstate{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.cstate i{width:7px;height:7px;border-radius:50%;background:var(--olive)}
+.cstate.busy i{background:var(--amber);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#chatClose{border:0;background:none;color:var(--dim);font-size:22px;line-height:1;padding:0 4px}
+#chatClose:hover{color:var(--text)}
+#sview{flex:1;overflow-y:auto;padding:12px 14px;scrollbar-width:thin;scrollbar-color:#3d454a transparent}
+.msg{margin:0 0 12px;font-size:13.5px}
+.msg p{margin:0}
+.msg .mh{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin-bottom:3px;display:flex;gap:8px;justify-content:space-between}
+.msg .mh .rel{letter-spacing:0;text-transform:none;color:var(--faint);font-style:italic;white-space:nowrap}
+.msg.sum{border:1px solid var(--line2);border-left:3px solid var(--brass);border-radius:4px 10px 10px 4px;padding:10px 12px;background:#242a2d}
+.msg.sum .mh{color:var(--brass)}
+.msg.sum b{display:block;margin-bottom:3px;font-weight:600}
+.msg.disp{padding:8px 12px;background:#22272a;border-radius:10px;border:1px solid #31383c}
+.msg.npc{padding:8px 12px;background:#2a2f33;border-radius:10px 10px 10px 3px}
+.msg.me{margin-left:36px;padding:8px 12px;background:#38352a;color:#ebe3c8;border-radius:10px 10px 3px 10px}
+.msg.me .mh{color:#a89d78}
+.msg.sys{font-size:12px;color:var(--dim);text-align:center;font-style:italic}
+.msg.ask{font-size:12.5px;color:var(--brass);text-align:center;border-top:1px dashed var(--line);padding-top:10px}
+#pending{padding:6px 14px 0;font-size:11.5px;color:var(--dim)}
+#pending .pi{display:inline-flex;gap:6px;align-items:center;margin:0 6px 4px 0;padding:2px 4px 2px 9px;border:1px solid var(--line2);border-radius:99px;color:#d9d0b2;max-width:100%}
+#pending .pi span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px}
+#pending .pi button{border:0;background:none;color:var(--dim);padding:0 5px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}
+#chips button{border:1px solid var(--line2);background:none;border-radius:99px;padding:3px 10px;font-size:11.5px;color:var(--dim)}
+#chips button:hover{color:var(--text);border-color:var(--brass)}
+#chatform{display:flex;gap:8px;padding:10px 12px 12px;align-items:flex-end}
+#chatin{flex:1;resize:none;background:#181b1d;color:var(--text);border:1px solid var(--line2);border-radius:12px;padding:8px 11px;font:inherit;font-size:13.5px;min-height:44px;max-height:120px}
+#chatsend{border:1px solid var(--line2);background:#2d3438;border-radius:12px;padding:9px 14px;font-size:12.5px}
+#chatsend:hover:not(:disabled){border-color:var(--brass)}
+#chatsend:disabled{opacity:.45}
+
+/* ---------- окна ---------- */
+#overlay{position:absolute;inset:0;z-index:50;background:rgba(10,11,12,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+#winbox{width:min(640px,100%);max-height:calc(100% - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line2);box-shadow:0 20px 60px rgba(0,0,0,.6);scrollbar-width:thin;scrollbar-color:#3d454a transparent}
+.wh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+.wh .flagsm{width:36px;height:24px;border:1px solid var(--line2);filter:saturate(.65) brightness(.85)}
+.wh h3{margin:0;font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;flex:1}
+.wh h3 small{display:block;letter-spacing:0;text-transform:none;font-weight:400;color:var(--dim);font-size:11.5px}
+.wh .wx{border:0;background:none;font-size:22px;color:var(--dim);line-height:1}
+.wb{padding:14px 16px 18px}
+.prof{display:grid;grid-template-columns:104px 1fr;gap:14px;margin-bottom:16px}
+.prof .ph{border:1px solid var(--line2);background:#1a1d1f;aspect-ratio:3/4}
+.prof .ph svg{display:block;width:100%;height:100%}
+.prof .ph+div h4{margin:0;font-size:16px;font-weight:600}
+.prof .role{color:var(--brass);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin:2px 0 8px}
+.prof p{margin:0 0 6px;font-size:13px;color:#bfc3be}
+.sec{margin-top:16px}
+.sec h5{margin:0 0 6px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line);padding-bottom:4px}
+.ln{display:flex;gap:10px;justify-content:space-between;padding:5px 0;border-bottom:1px solid #2a3034;font-size:13px}
+.ln .rel{color:var(--faint);font-style:italic;font-size:11.5px;white-space:nowrap;text-align:right;max-width:34%}
+.ln>span:not(.rel):not(.k){flex:1}
+.ln .k{color:var(--dim);min-width:92px}
+.course{padding:8px 0;border-bottom:1px solid #2a3034}
+.course .ct{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.course b{font-weight:500;font-size:13.5px}
+.course .stt{font-size:11px;color:var(--amber);border:1px solid #4a4128;padding:0 6px;white-space:nowrap}
+.course p{margin:3px 0 6px;font-size:12.5px;color:var(--dim)}
+.btn{border:1px solid var(--line2);background:none;padding:4px 11px;font-size:12px;color:var(--text)}
+.btn:hover{border-color:var(--brass);color:#fff}
+.btn.danger{border-color:#5d3a34;color:#c9988c}
+.wfoot{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;color:var(--faint);display:flex;gap:10px;justify-content:space-between;align-items:center}
+
+/* ---------- отладка (скрыто в игре) ---------- */
+#dbg{position:absolute;top:var(--top);bottom:0;left:0;width:min(560px,100%);z-index:60;background:#121415;border-right:2px solid var(--brick);display:flex;flex-direction:column}
+#dbg .dh{padding:8px 12px;font-size:11px;color:#d49b8d;background:#2a1b18;letter-spacing:.06em}
+#dbg .dt{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#dbg .dt button{border:0;background:none;padding:6px 10px;font-size:11.5px;color:var(--dim)}
+#dbg .dt button.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--brick)}
+#dbg pre{margin:0;padding:10px 12px;overflow:auto;flex:1;font:11.5px/1.45 var(--mono);color:#b9c2bc;white-space:pre-wrap;word-break:break-word}
+
+@media (max-width:820px){
+  :root{--chatw:100vw}
+  #top{grid-template-columns:auto 1fr auto;gap:8px;padding:0 8px}
+  .ctry{display:none}
+  .metric{min-width:0}.metric .mv{font-size:14px}
+  #chat{left:6px;right:6px;width:auto;top:calc(var(--top) + 6px);bottom:130px}
+  body.chat-open #mapwrap{right:0}
+  #timectl{left:6px;right:6px}
+  .tseg button{padding:6px 6px;font-size:11px}
+  .zseg button{padding:7px 6px;font-size:11px}
+  #insp{width:auto;right:14px;height:48%}
+}
+
+/* ---------- карта: стабильный фон и новые объекты ---------- */
+#map .ocean{fill:#15191c}
+#map .afr-outline{fill:none;stroke:#59636a;stroke-width:1.3px;stroke-linejoin:round;pointer-events:none}
+#map .np{fill:transparent;stroke:#3f474d;stroke-width:.7px;stroke-dasharray:3 3}
+#map .np.np-tense,#map .np.np-hostile{stroke:#7a6a44}
+#map .np.np-hostile{stroke:#8a5146}
+#map .np.weak{stroke-dasharray:1.5 3}
+#map .np.hov{stroke:#c9ccc6;stroke-dasharray:none}
+#map .lb-np{fill:#5f696f;font-style:italic}
+#map .ini{fill:none;stroke-width:1.6px;stroke-dasharray:7 4;stroke-linecap:round;opacity:.85}
+#map .ini.head{stroke:none;stroke-dasharray:none}
+#map .ini.k-diplomatic{stroke:#b3a070}#map .ini.k-diplomatic.head{fill:#b3a070}
+#map .ini.k-economic{stroke:#8fa1b8}#map .ini.k-economic.head{fill:#8fa1b8}
+#map .ini.k-military{stroke:#c9806c}#map .ini.k-military.head{fill:#c9806c}
+#map .ini.k-covert{stroke:#8c9499;stroke-dasharray:2 4}#map .ini.k-covert.head{fill:#8c9499}
+#map .ini.weak{opacity:.5}#map .ini.done{opacity:.35}
+#map .fric .fbox{fill:url(#pFric);stroke:#c7a85a;stroke-width:1.2px}
+#map .fric .fcore{fill:#c7a85a}
+#map .fric.changed .fbox{animation:pulseZ 1.2s ease-in-out 3}
+#map .trace .tbox{fill:none;stroke-width:1.3px;stroke-dasharray:2 3}
+#map .trace.t-unite .tbox{stroke:#8fb3c7}#map .trace.t-unite .tdot{fill:#8fb3c7}
+#map .trace.t-political .tbox{stroke:#c7a85a}#map .trace.t-political .tdot{fill:#c7a85a}
+#map .trace .tbox{animation:tr 2.4s ease-in-out infinite}
+@keyframes tr{50%{stroke-opacity:.3}}
+#map .pmark{fill:none;stroke:var(--brass);stroke-width:1.4px;animation:pm 1.2s ease-in-out 3}
+#map .pmark.u{stroke:#8fb3c7}
+@keyframes pm{50%{stroke-opacity:.15}}
+#map .blockmark{fill:none;stroke:#a3b3a8;stroke-width:1.5px}
+#map .blockmark.full{stroke:#c9ccc6;stroke-width:2px}
+#map .k-clash .spark{animation:tr 1.6s ease-in-out infinite}
+#map .selbr{fill:none;stroke:#f0e2b6;stroke-width:1.8px}
+#map .pole rect{fill:#1d2124;stroke:#59636a;stroke-width:1px}
+#map .pole text{fill:#a9b2b6;font:500 9.5px var(--sans);letter-spacing:.3px}
+#map .pole{cursor:pointer}
+#map .lsel{cursor:pointer;pointer-events:auto}
+#map .lsel:hover{fill:#fff}
+#map .lb-mk.dim{opacity:.6}
+#map .tr-mk{fill:none;stroke-width:1px;stroke-dasharray:2 2}
+#map.moving .hit{pointer-events:none}
+#map.moving .lsel{pointer-events:none}
+#map.mode-unite .S-marks{opacity:.4}
+#map.mode-unite .S-marks .mk,#map.mode-unite .pol .hit{pointer-events:auto}
+#map:not(.ge-wa) .L-fogz{display:none}
+
+/* единая легенда состояний */
+.sw-own{background:#2b3033;border:1px solid #7d868c!important}
+.sw-enemy{background:repeating-linear-gradient(45deg,#8a5146 0 1.5px,#3e2925 1.5px 5px);border:1px solid #9c6255!important}
+.sw-fog{background:#30363a;border:1px dashed #7d868c!important}
+.sw-active{background:repeating-linear-gradient(45deg,#6f8576 0 1px,#232a26 1px 4px),repeating-linear-gradient(-45deg,#6f8576 0 1px,transparent 1px 4px);border:1px dashed #93a89a!important}
+.sw-comms{height:0!important;border:0!important;border-top:2px dashed #c9cdd0!important;vertical-align:3px!important}
+.sw-front{height:0!important;border:0!important;border-top:2.5px solid #d29684!important;vertical-align:3px!important}
+.sw-front2{height:0!important;border:0!important;border-top:2px dashed #b98d80!important;vertical-align:3px!important}
+.sw-cut{height:0!important;border:0!important;border-top:2px dashed #b0655a!important;vertical-align:3px!important}
+.sw-route{height:0!important;border:0!important;border-top:1.6px dashed #8fb3c7!important;vertical-align:3px!important}
+.sw-inf{background:rgba(154,136,184,.4);border:1px solid #9a88b8!important}
+#insp .ilg{display:flex;align-items:center;gap:9px;padding:3px 0;color:#bfc3be;font-size:12px}
+#insp .ilg i{flex:none;width:22px;height:12px;display:inline-block;border:1px solid var(--line2)}
+#inboxBtn.hasnew{color:#e0d5b4;border-color:#6b6040}
+#map .z-uncertain{fill:rgba(120,128,134,.16);stroke:#7d868c;stroke-dasharray:4 4}
+#map .blind{fill:rgba(120,128,134,.14);stroke:#7d868c;stroke-width:1.1px;stroke-dasharray:4 4;opacity:1}
+#map .cty.far{fill:#101214;stroke:#22272a}
+#map .cty.far.hit:hover{fill:#171a1d}
+#map .lb-zone{font-weight:600;letter-spacing:1.2px;font-size:10.5px;text-transform:uppercase}
+#map .lb-zone.z-occupied{fill:#d7a497}
+#map .lb-zone.z-uncertain{fill:#9aa3a8;font-style:italic;font-weight:500}
+
+/* ---------- мир и Африка 1961 ---------- */
+#map .ocean{fill:#13171a}
+#map .cty.afr{fill:#252a2d;stroke:#4d565c}
+#map .cty.afr.st-colony,#map .cty.afr.st-overseas,#map .cty.afr.st-protectorate,#map .cty.afr.st-trust,#map .cty.afr.st-mandate,#map .cty.afr.st-federation{fill:#1f2326;stroke-dasharray:3 2}
+#map .cty.afr.st-war{fill:#2a2322}
+#map .cty.sen{fill:#2d3235}
+#map .cty.far{fill:#0c0e10;stroke:#1b1f22;stroke-width:.6px}
+#map .cty.far.hov,#map .cty.far.hit:hover{fill:#14171a;stroke:#3a4046}
+#map .cty.afr.hit:hover{fill:#2b3134}
+#map.mode-unite .cty.afr{fill-opacity:.85}
+#map .fogstep{fill:#0d0f11}
+#map .lb-cty.dep{font-style:italic;fill:#5b646a;letter-spacing:1.4px}
+#map .ctx .csym{fill:#8d979d;stroke:#101315;stroke-width:1px}
+#map .ctx.cap .csym{fill:#1b1e20;stroke:#a7b0b4;stroke-width:1.2px}
+#map .ctx.wcity .csym{fill:#4b545a;stroke:none}
+#map .ctx.ev .esym{fill:rgba(201,128,108,.18);stroke:#c9806c;stroke-width:1.2px}
+#map .ctx.ev-milestone .esym{fill:rgba(179,160,112,.15);stroke:#b3a070}
+#map .ctx{cursor:pointer}
+#map .ctx:hover .csym,#map .ctx:hover .esym{stroke:#f0e2b6}
+.sw-ind{background:#252a2d;border:1px solid #4d565c!important}
+.sw-dep{background:#1f2326;border:1px dashed #4d565c!important}
+.sw-war{background:#2a2322;border:1px solid #6e4a42!important}
+.sw-world{background:#0c0e10;border:1px solid #1b1f22!important}
+#sumBtn.hasnew{color:#e0d5b4;border-color:#6b6040}
+#map{background:#0a0c0e}
+#map .fogstep{fill:#07090a}
+#map .cty.far{fill:#171a1d;stroke:#262b2f;stroke-width:.6px}
+#map .cty.far.hov,#map .cty.far.hit:hover{fill:#1e2225;stroke:#454c52}
+#map .cty.afr.st-war{fill:#272323}
+
+/* ---------- стабильный зум ---------- */
+#map .S-labels{transition:opacity .16s ease-out}
+#map.moving .S-labels{opacity:0;transition:none}
+#map:not(.close) .L-net{display:none}
+#map .corr .cline{stroke-width:1.3px;opacity:.75}
+#map .corr .cbase{stroke-width:3px;opacity:.5}
+
+/* ---------- провинции Африки ---------- */
+#map .adm{fill:transparent;stroke:#3a4247;stroke-width:.6px;stroke-dasharray:3 3}
+#map .adm.hov{fill:rgba(200,205,200,.05);stroke:#8c9499;stroke-dasharray:none}
+#map .lb-adm{fill:#5b656b;font-size:10px;letter-spacing:.3px}
+
+/* ---------- обстановка в регионах ---------- */
+#map .L-sit{display:none}
+#map.sit-on .L-sit{display:block}
+#map .sz{stroke-width:1.2px}
+#map .sz.k-gov{fill:rgba(110,135,155,.12);stroke:#6d8291}
+#map .sz.k-insurgent{fill:rgba(190,140,70,.14);stroke:#b38a4a;stroke-dasharray:6 3}
+#map .sz.k-secession{fill:rgba(160,95,125,.18);stroke:#a8668a}
+#map .sz.k-rival{fill:rgba(175,105,85,.18);stroke:#b06a55}
+#map .sz.k-trust{fill:rgba(130,130,130,.12);stroke:#8c9499;stroke-dasharray:4 4}
+#map .sz.k-strategic{fill:rgba(120,128,134,.06);stroke:#7d868c;stroke-dasharray:8 4}
+#map .sz.hov{filter:brightness(1.4)}
+#map .szh{pointer-events:none}
+#map .sline-b{fill:none;stroke:#0e1012;stroke-width:4.5px;stroke-linecap:round;pointer-events:none}
+#map .sline{fill:none;stroke:#d6d0bf;stroke-width:1.6px;stroke-dasharray:1 4;stroke-linecap:round;pointer-events:none}
+#map .lb-sit{font-weight:600;font-size:10px;letter-spacing:.6px}
+#map .lb-sit.k-gov{fill:#9fb3c2}#map .lb-sit.k-insurgent{fill:#d9b27a}#map .lb-sit.k-secession{fill:#c99ab5}
+#map .lb-sit.k-rival{fill:#d79a86}#map .lb-sit.k-trust{fill:#a9b0b4}#map .lb-sit.k-strategic{fill:#9aa3a8;font-style:italic;font-weight:500}
+#map .ctx.sitpt .ssym{fill:#1b1e20;stroke:#c9ccc6;stroke-width:1.2px}
+#map .ctx.sitpt.k-insurgent .ssym{stroke:#d9b27a}#map .ctx.sitpt.k-secession .ssym{stroke:#c99ab5}
+#map .ctx.sitpt.k-rival .ssym{stroke:#d79a86}#map .ctx.sitpt.k-strategic .ssym{stroke:#9aa3a8}
+#map.mode-unite .ctx.sitpt{opacity:.35}
+.sw-sgov{background:rgba(110,135,155,.35);border:1px solid #6d8291!important}
+.sw-sins{background:repeating-linear-gradient(45deg,#8a7040 0 1px,#2e2a20 1px 4px);border:1px dashed #b38a4a!important}
+.sw-ssec{background:rgba(160,95,125,.4);border:1px solid #a8668a!important}
+.sw-sriv{background:rgba(175,105,85,.4);border:1px solid #b06a55!important}
+.sw-strust{background:#30363a;border:1px dashed #8c9499!important}
+.sw-sstr{background:transparent;border:1px dashed #7d868c!important}
+.sw-barrier{height:0!important;border:0!important;border-top:2px dotted #d6d0bf!important;vertical-align:3px!important}
+
+/* ---------- страны: единый тон, соседи различаются едва заметно, чёткие границы ---------- */
+#map .cty.afr{stroke:none;fill:#262b2e}
+#map .cty.afr.t1{fill:#2a2f32}#map .cty.afr.t2{fill:#23282b}#map .cty.afr.t3{fill:#282d2f}#map .cty.afr.t4{fill:#2c3134}
+#map .cty.far{stroke:#2c3236;stroke-width:.7px;fill:#16191b}
+#map .cty.far.t1{fill:#181b1e}#map .cty.far.t2{fill:#141719}#map .cty.far.t3{fill:#17191c}#map .cty.far.t4{fill:#191c1f}
+#map .cty.sen{fill:#30363a}
+#map .cty.gmb{fill:#24292c}
+#map .cty.afr.hit:hover,#map .cty.afr.hov{fill:#323a3e}
+#map .cty.far.hit:hover,#map .cty.far.hov{fill:#1f2326}
+#map .L-borders{pointer-events:none}
+#map .brd{fill:none;stroke-linejoin:round}
+#map .brd.far{stroke:#2c3236;stroke-width:.7px}
+#map .brd.afr{stroke:#5f696f;stroke-width:1px}
+#map.ge-wa .brd.afr{stroke:#6d777d;stroke-width:1.2px}
+#map .afr-outline{stroke:#6a747a;stroke-width:1.3px}
+
+/* ---------- подвижные фронты в Африке ---------- */
+#map .sz.nos{stroke:none}
+#map .sfr .sz.k-secession{fill:rgba(160,95,125,.22)}
+#map .sfr .sz.k-insurgent{fill:rgba(190,140,70,.18)}
+#map .sfr .sz.k-rival{fill:rgba(175,105,85,.24)}
+#map .sfb{fill:none;stroke:#0b0d0e;stroke-width:4.6px;stroke-linejoin:round;pointer-events:none}
+#map .sfl{fill:none;stroke-width:2px;stroke-linejoin:round;pointer-events:none}
+#map .sft{fill:none;stroke-width:9px;stroke-dasharray:1.6 5.5;pointer-events:none;opacity:.9}
+#map .sfr.k-secession .sfl,#map .sfr.k-secession .sft{stroke:#c98bae}
+#map .sfr.k-insurgent .sfl,#map .sfr.k-insurgent .sft{stroke:#d9b27a}
+#map .sfr.k-rival .sfl,#map .sfr.k-rival .sft{stroke:#d79a86}
+#map .sfr .sz.hov{filter:brightness(1.5)}
+#map.mode-unite .L-sit{opacity:.45}
+
+/* ---------- значки событий: мягкое свечение по типу ---------- */
+#map .ctx.ev .eglow{fill:var(--ec);opacity:.16;animation:evglow 3.2s ease-in-out infinite;pointer-events:none}
+#map .ctx.ev .esym{fill:#15181a;stroke:var(--ec);stroke-width:1.4px}
+#map .ctx.ev{--ec:#d9a54a}
+#map .ctx.ev-war{--ec:#d46a52}
+#map .ctx.ev-crisis{--ec:#d9a54a}
+#map .ctx.ev-coup{--ec:#a982c9}
+#map .ctx.ev-diplomacy{--ec:#86a5c2}
+#map .ctx.ev-milestone{--ec:#b9bfb2}
+#map .ctx.ev-milestone .eglow{animation:none;opacity:.08}
+#map .ctx.ev-nuclear{--ec:#e6c35c}
+#map .ctx.ev:hover .esym{stroke:#f0e2b6}
+#map.moving .ctx.ev .eglow{animation-play-state:paused}
+@keyframes evglow{0%,100%{opacity:.08;transform:scale(.8)}50%{opacity:.24;transform:scale(1.15)}}
+#map .ctx.ev .eglow{transform-box:fill-box;transform-origin:center}
+.sw-afront{height:0!important;border:0!important;border-top:2px solid #c98bae!important;vertical-align:3px!important}
+.lg-ev{display:inline-block;width:9px;height:9px;transform:rotate(45deg);border:1.4px solid var(--ec);margin:0 6px 0 2px;vertical-align:0}
+
+#map .adm{fill:transparent;stroke:none}
+#map .adm.hov{fill:rgba(200,205,200,.05);stroke:#8c9499;stroke-width:.8px;stroke-dasharray:none}
+#map .admlines{pointer-events:none}
+#map .admb{fill:none;stroke:#3d464b;stroke-width:.7px;stroke-dasharray:3 3}
+
+/* ---------- линии фронта (общий стиль) ---------- */
+#map .afr-f{pointer-events:none}
+#map .afr-f .hitline{pointer-events:stroke}
+#map .af-under{fill:none;stroke:#0a0b0c;stroke-width:5.5px;stroke-linejoin:round;stroke-linecap:round;opacity:.9}
+#map .af-line{fill:none;stroke-width:2.1px;stroke-linejoin:round;stroke-linecap:round}
+#map .af-teeth{stroke:#0a0b0c;stroke-width:.6px;stroke-linejoin:round}
+#map .afr-f.k-secession .af-line{stroke:#cf93b4}#map .afr-f.k-secession .af-teeth{fill:#cf93b4}
+#map .afr-f.k-insurgent .af-line{stroke:#ddb478}#map .afr-f.k-insurgent .af-teeth{fill:#ddb478}
+#map .afr-f.k-rival .af-line{stroke:#dc9c86}#map .afr-f.k-rival .af-teeth{fill:#dc9c86}
+#map .afr-f.k-foreign .af-line{stroke:#9fb6cc}#map .afr-f.k-foreign .af-teeth{fill:#9fb6cc}
+#map .afr-f.k-enemy .af-line{stroke:#d29684}#map .afr-f.k-enemy .af-teeth{fill:#d29684}
+#map .fr-teeth{stroke:#0f0c0b;stroke-width:.6px}
+#map.mode-unite .afr-f{opacity:.45}
+
+/* ---------- Сенегал на среднем масштабе: своя страна светлее, соседи без заливок ---------- */
+#map .np{fill:transparent!important;stroke:#3a4247;stroke-width:.7px;stroke-dasharray:3 3}
+#map .np.hov,#map .np.hit:hover{fill:rgba(200,205,200,.05)!important;stroke:#8c9499;stroke-dasharray:none}
+#map:not(.ge-sen) .np{stroke:none}
+#map .cty.sen{fill:#353c40}
+#map .senline{stroke:#9aa4a9;stroke-width:1.5px}
+#map:not(.close) .corr.id-road_transgambia{display:none}
+#map .lb-zone.z-uncertain{text-transform:none;letter-spacing:.4px;font-size:10px}
+
+#map .sz.k-foreign{fill:rgba(110,140,170,.2);stroke:#86a5c2}
+#map .lb-sit.k-foreign{fill:#a9c0d6}
+.sw-sfor{background:rgba(110,140,170,.45);border:1px solid #86a5c2!important}
+
+/* ================= v8: цельный мир, сеть Африки, анти-коллизия ================= */
+/* мир вне Африки: один тёмный силуэт; обводка цветом заливки закрывает волосяные щели между странами */
+#map .cty.far,#map .cty.far.t1,#map .cty.far.t2,#map .cty.far.t3,#map .cty.far.t4{fill:#15181a;stroke:#15181a;stroke-width:.9px}
+#map .cty.far.hit:hover,#map .cty.far.hov{fill:#1c2023;stroke:#1c2023}
+/* вода и сеть по уровням детализации */
+#map .L-water .nt2{display:none}#map.sit-on .L-water .nt2{display:inline}
+#map .L-water .nt3{display:none}#map.ge-wa .L-water .nt3{display:inline}
+#map .L-net .nt1{display:none}#map.sit-on .L-net .nt1{display:inline}
+#map .L-net .nt2{display:none}#map.ge-wa .L-net .nt2{display:inline}
+#map .L-net .nt3{display:none}#map.ge-sen .L-net .nt3{display:inline}
+#map:not(.close) .L-net{display:inline}
+#map .L-net{pointer-events:none}
+#map .lake{fill:#121a20;stroke:#33454f;stroke-width:.6px}
+#map .river{fill:none;stroke:#36505f;stroke-linecap:round;stroke-linejoin:round;stroke-width:.8px}
+#map .river.rt1{stroke:#3f5b6b;stroke-width:1.35px}
+#map .river.rt2{stroke-width:.95px}
+#map.ge-wa .river.rt1{stroke-width:1.7px}
+#map .road{fill:none;stroke:#454d52;stroke-width:.75px;stroke-dasharray:none;opacity:.9}
+#map .road.nt1{stroke:#565f65;stroke-width:1px}
+#map .rail{fill:none;stroke:#6f777c;stroke-width:1.1px;stroke-dasharray:6 2 1 2}
+#map .lb-river{fill:#5f7f90;font-style:italic;letter-spacing:.5px}
+/* провинции: только при приближении; у соседей Сенегала на крупном масштабе их заменяет слой игры */
+#map .L-adm{display:none}#map.sit-on .L-adm{display:inline}
+#map.ge-sen .adm.nb,#map.ge-sen .admb.nb{display:none}
+#map .admb{stroke:#394247;stroke-width:.6px;stroke-dasharray:2.5 2.5}
+#map.ge-wa .admb{stroke:#424c52}
+#map .np.tiny{stroke:none}
+/* значки городов: столица — кольцо с точкой, без квадратов */
+#map .ctx.city .csym{fill:#9aa2a6;stroke:#0c0e10;stroke-width:.8px}
+#map .ctx.city .csym.ring{fill:#15181a;stroke:#c8cdc6;stroke-width:1.3px}
+#map .ctx.city .csym.t2{fill:#7d868b}
+/* фронт: бегущий блик (фаза --fph задаётся в rAF) */
+#map .af-glow{fill:none;stroke:#f3e6c8;stroke-width:1.6px;stroke-linecap:round;stroke-dasharray:1.5 34;stroke-dashoffset:calc(var(--fph, 0) * -1px);opacity:.55;pointer-events:none}
+#map.moving .af-glow{opacity:0}
+/* короткие векторы внутри сектора */
+#map .svec{pointer-events:none}
+#map .svec .hitline{pointer-events:stroke}
+#map .sv-under{fill:none;stroke:#0a0b0c;stroke-width:4.5px;stroke-linecap:round}
+#map .sv-line{fill:none;stroke-width:2px;stroke-linecap:round;stroke-dasharray:5 3;stroke-dashoffset:calc(var(--fph, 0) * -0.4px)}
+#map .sv-head{stroke:#0a0b0c;stroke-width:.6px}
+#map .svec.k-insurgent .sv-line{stroke:#ddb478}#map .svec.k-insurgent .sv-head{fill:#ddb478}
+#map .svec.k-gov .sv-line{stroke:#9fb3c2}#map .svec.k-gov .sv-head{fill:#9fb3c2}
+#map .svec.k-foreign .sv-line{stroke:#a9c0d6}#map .svec.k-foreign .sv-head{fill:#a9c0d6}
+#map .svec.k-secession .sv-line{stroke:#cf93b4}#map .svec.k-secession .sv-head{fill:#cf93b4}
+#map .svec.k-rival .sv-line{stroke:#dc9c86}#map .svec.k-rival .sv-head{fill:#dc9c86}
+/* приглушённый тон неизвестности */
+#map .zone.st-uncertain,#map .zn.uncertain{opacity:.55}
+/* производительность: сплошные тонкие линии вместо пунктира на больших путях */
+#map .admb{stroke-dasharray:none;stroke:#30383d;stroke-width:.55px}
+#map.ge-wa .admb{stroke:#3a4348}
+#map .rail{stroke-dasharray:none;stroke:#646c71;stroke-width:1px}
+
+/* ===== свободный фронт (front.js) ===== */
+#map .zone.z-occupied.ctl{fill:rgba(122,60,50,.30);stroke:none}
+#map .zone.z-occupied.ctl.hov{filter:brightness(1.25)}
+#map .ffr{pointer-events:none}
+#map .ffr .hitline{pointer-events:stroke}
+#map .ffr .af-line{stroke:#d29684}
+#map .ffr .af-teeth{fill:#d29684}
+#map .ffr.i-rum .af-line{stroke:#b98d80;stroke-dasharray:7 6;stroke-width:1.6px;opacity:.85}
+#map .ffr.i-rum .af-under{opacity:.45;stroke-width:4px}
+#map .ffr.pocket .af-line{stroke-width:2.4px}
+#map .ffr.pulse .af-line{animation:pulseZ 1.2s ease-in-out 3}
+#map .fogline{fill:none;stroke:#202426;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#map .fogline.fz-rum{stroke-width:12px;stroke-opacity:.32}
+#map .fogline.fz-hid{stroke-width:30px;stroke-opacity:.62}
+#map .z-active_desert_resistance{fill:rgba(128,150,134,.16);stroke:#93a89a;stroke-width:1.6px;stroke-dasharray:7 3}
+#map .lb-zone.z-active_desert_resistance{fill:#b7c6ba}
+#map .comms-cut{fill:none;stroke:#c9cdd0;stroke-width:1px;stroke-dasharray:1.5 6;stroke-opacity:.75;pointer-events:none;vector-effect:non-scaling-stroke}
+/* оперативные дуги у городов */
+#map .carc{pointer-events:none}
+#map .carc .hitline{pointer-events:stroke}
+#map .carc .ca-under{fill:none;stroke:#0f0c0b;stroke-width:4px;stroke-linecap:round;opacity:.8}
+#map .carc .ca-line{fill:none;stroke:#cf9a88;stroke-width:1.5px;stroke-linecap:round;stroke-dasharray:5 4}
+#map .carc.st-suburban .ca-line{stroke-dasharray:none;stroke-width:1.7px}
+#map .carc.st-urban .ca-line{stroke-dasharray:none;stroke-width:2.4px;stroke:#e0a593}
+#map .carc .ca-2{opacity:.55;stroke-width:1.1px}
+/* оценочные дуги разведки */
+#map .iarc{pointer-events:none}
+#map .iarc .hitarea{fill:transparent;pointer-events:all}
+#map .iarc .ia-fill{fill:rgba(185,141,128,.07);stroke:none}
+#map .iarc .ia-axis{stroke-dasharray:2 5;opacity:.7}
+#map .iarc .ia-line{fill:none;stroke:#b98d80;stroke-width:1.3px;stroke-dasharray:4 5;stroke-linecap:round;opacity:.85}
+#map .iarc .ia-head{stroke-dasharray:none}
+#map .iarc.pulse .ia-line{animation:pulseZ 1.2s ease-in-out 3}
+/* переправы на линии соприкосновения */
+#map .xing .xg{fill:none;stroke:#b9c3c8;stroke-width:1.4px;stroke-linecap:round}
+#map .xing .hitarea{fill:transparent;pointer-events:all}
+/* путь снабжения выбранного узла */
+#map .supl{fill:none;stroke:#9fb3a6;stroke-width:2px;stroke-dasharray:2 4;stroke-linecap:round;opacity:.9;pointer-events:none}
+#map .supl.s-under_fire{stroke:#d08a78;stroke-dasharray:6 3}
+#map .supl.s-exposed{stroke:#c3a295}
+#map.mode-unite .ffr,#map.mode-unite .carc,#map.mode-unite .iarc,#map.mode-unite .xing{opacity:.4}
+.sw-arc{height:0!important;border:0!important;border-top:1.5px dashed #cf9a88!important;vertical-align:3px!important}
+
+/* ---- дорожная сеть: видна на всей карте; главные дороги с подложкой, железные дороги со шпалами ---- */
+#map .L-net .nt1{display:inline}
+#map .L-net .nt2{display:none}#map.sit-on .L-net .nt2{display:inline}
+#map .L-net .nt3{display:none}#map.ge-wa .L-net .nt3{display:inline}
+#map .L-net .wa{display:none}#map.ge-wa .L-net .wa{display:inline}#map.ge-wa .L-net .wa3{display:none}#map.ge-sen .L-net .wa3{display:inline}
+#map.ge-wa .L-net .inwa{display:none}
+#map .road{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;opacity:1}
+#map .road-case{fill:none;stroke:#111416;stroke-width:3.2px;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+#map .road.k1{stroke:#8e908c;stroke-width:1.5px}
+#map .road.k2{stroke:#6b7073;stroke-width:1.05px}
+#map .road.k3{stroke:#535a5e;stroke-width:.8px}
+#map:not(.sit-on) .road.k1{stroke:#7b7e7b;stroke-width:1.1px}#map:not(.sit-on) .road-case{stroke-width:2.4px}
+#map .rail{fill:none;stroke:#b3b8bb;stroke-width:1.15px;stroke-dasharray:none;stroke-linejoin:round}
+#map .rail-t{fill:none;stroke:#b3b8bb;stroke-width:4.4px;stroke-dasharray:1 7}
+#map:not(.sit-on) .rail{stroke:#9aa0a3;stroke-width:1px}#map:not(.sit-on) .rail-t{stroke:#9aa0a3;stroke-width:3.4px;stroke-dasharray:1 6}
+#map .ctx.city .csym.t3{fill:#6f777b}
+
+/* территория противника с боями внутри — тот же красный, что и оккупация; сетка вместо косой штриховки */
+#map .z-active_desert_resistance{fill:rgba(122,60,50,.30);stroke:#b0675a;stroke-width:1.5px;stroke-dasharray:7 3}
+#map .lb-zone.z-active_desert_resistance{fill:#d7a497}
+.sw-active{background:repeating-linear-gradient(45deg,#8a5146 0 1px,#3e2925 1px 4px),repeating-linear-gradient(-45deg,#8a5146 0 1px,transparent 1px 4px)!important;border:1px dashed #b0675a!important}
+.sw-road{height:0!important;border:0!important;border-top:2px solid #8e908c!important;vertical-align:3px!important}
+.sw-rail{height:4px!important;border:0!important;background:repeating-linear-gradient(90deg,#b3b8bb 0 1px,transparent 1px 7px),linear-gradient(#b3b8bb,#b3b8bb) center/100% 1px no-repeat!important;vertical-align:1px!important}
+/* названия провинций — приглушённым курсивом, чтобы не путались с городами (у городов есть точка) */
+#map .lb-adm{fill:#535c61;font-style:italic}
+/* на масштабе континента — тонкие линии без шпал, чтобы сеть не забивала карту */
+#map:not(.sit-on) .rail-t{display:none}
+#map:not(.sit-on) .rail{stroke:#868d90;stroke-width:1px}
+#map:not(.sit-on) .road.k1{stroke:#696d6b;stroke-width:1px}#map:not(.sit-on) .road-case{display:none}
+
+/* ---- границы стран поверх сети ---- */
+#map .brd-case{fill:none;stroke:#101315;stroke-width:3.2px;stroke-linejoin:round;opacity:.9;pointer-events:none}
+#map .brd.afr{stroke:#7f898f;stroke-width:1.2px}
+#map.ge-wa .brd.afr{stroke:#8c969c;stroke-width:1.4px}#map.ge-wa .brd-case{stroke-width:3.8px}
+#map .L-borders{pointer-events:none}
+/* ---- цветной стиль: страны Африки в приглушённых цветах (соседи всегда разные), красный не используется ---- */
+#map.style-color .cty.afr.t0{fill:#3c5a4b}
+#map.style-color .cty.afr.t1{fill:#3f4f72}
+#map.style-color .cty.afr.t2{fill:#5e4a66}
+#map.style-color .cty.afr.t3{fill:#3f6266}
+#map.style-color .cty.afr.v1.t0{fill:#4b5f3f}
+#map.style-color .cty.afr.v1.t1{fill:#4a4472}
+#map.style-color .cty.afr.v1.t2{fill:#6a4f5c}
+#map.style-color .cty.afr.v1.t3{fill:#355a73}
+#map.style-color .cty.afr.sen.sen.sen{fill:#57605a}
+#map.style-color .cty.afr.hit:hover,#map.style-color .cty.afr.hov{filter:brightness(1.2)}
+#map.style-color .cty.far{fill:#1d2124}
+#map.style-color .brd.afr{stroke:#c3c9cc;stroke-width:1.1px}
+#map.style-color .road.k1{stroke:#c9cbc6}#map.style-color .road.k2{stroke:#9fa4a6}#map.style-color .road.k3{stroke:#80878b}
+#map.style-color .lb-cty{fill:#e6e9e6}
+
+/* ---- конфликты Африки: «кто против кого» и подписи стрелок ---- */
+#map .lb-vs{font-weight:600;letter-spacing:.3px;paint-order:stroke;stroke:#101315;stroke-width:3px;stroke-linejoin:round}
+#map .lb-vs .vs-sep{fill:#8d969b;font-weight:400}
+#map .lb-vs .k-gov{fill:#a9bccb}#map .lb-vs .k-insurgent{fill:#ddb478}#map .lb-vs .k-secession{fill:#cf93b4}#map .lb-vs .k-rival{fill:#dc9c86}#map .lb-vs .k-foreign{fill:#a9c0d6}
+#map .lb-svec{font-style:italic;paint-order:stroke;stroke:#101315;stroke-width:3px}
+#map .lb-svec.k-gov{fill:#9fb3c2}#map .lb-svec.k-insurgent{fill:#ddb478}#map .lb-svec.k-foreign{fill:#a9c0d6}#map .lb-svec.k-secession{fill:#cf93b4}#map .lb-svec.k-rival{fill:#dc9c86}
+#map .sz.free{stroke-width:1.2px}
+
+/* дороги: узкая невидимая полоса для нажатия, чтобы не перехватывать клики по странам */
+#map .L-net .hitline.way{pointer-events:stroke;stroke-width:8px;cursor:pointer}
+#map .L-net .nethit .k3{stroke-width:6px}
+#map.moving .L-net .hitline.way{pointer-events:none}
+
+/* ---- цветная карта в духе HOI4: плоская заливка по государствам; колонии — цветом метрополии (Португалия — зелёный, Испания — жёлтый, Британия — розовый, Франция — синий) ---- */
+#map.style-color .cty.cty.afr.afr[data-iso="SEN"]{fill:#5f82c4}
+#map.style-color .cty.cty.afr.afr[data-iso="GMB"]{fill:#c27f8e}
+#map.style-color .cty.cty.afr.afr[data-iso="MRT"]{fill:#a88d62}
+#map.style-color .cty.cty.afr.afr[data-iso="MLI"]{fill:#9a6a40}
+#map.style-color .cty.cty.afr.afr[data-iso="NER"]{fill:#d2a24f}
+#map.style-color .cty.cty.afr.afr[data-iso="TCD"]{fill:#a56a8f}
+#map.style-color .cty.cty.afr.afr[data-iso="SDN"]{fill:#d2b48a}
+#map.style-color .cty.cty.afr.afr[data-iso="EGY"]{fill:#d8c47c}
+#map.style-color .cty.cty.afr.afr[data-iso="LBY"]{fill:#73946f}
+#map.style-color .cty.cty.afr.afr[data-iso="TUN"]{fill:#7c5d9e}
+#map.style-color .cty.cty.afr.afr[data-iso="DZA"]{fill:#4b70b8}
+#map.style-color .cty.cty.afr.afr[data-iso="MAR"]{fill:#5fa06a}
+#map.style-color .cty.cty.afr.afr[data-iso="SAH"]{fill:#e0c040}
+#map.style-color .cty.cty.afr.afr[data-iso="GIN"]{fill:#9d81ba}
+#map.style-color .cty.cty.afr.afr[data-iso="SLE"]{fill:#5fa1c0}
+#map.style-color .cty.cty.afr.afr[data-iso="LBR"]{fill:#5f9c6a}
+#map.style-color .cty.cty.afr.afr[data-iso="CIV"]{fill:#e0a648}
+#map.style-color .cty.cty.afr.afr[data-iso="GHA"]{fill:#5f8d40}
+#map.style-color .cty.cty.afr.afr[data-iso="BFA"]{fill:#9c72b3}
+#map.style-color .cty.cty.afr.afr[data-iso="TGO"]{fill:#c1b252}
+#map.style-color .cty.cty.afr.afr[data-iso="BEN"]{fill:#6ca29c}
+#map.style-color .cty.cty.afr.afr[data-iso="NGA"]{fill:#3f8c5b}
+#map.style-color .cty.cty.afr.afr[data-iso="CMR"]{fill:#7f86c9}
+#map.style-color .cty.cty.afr.afr[data-iso="CAF"]{fill:#8a6a3a}
+#map.style-color .cty.cty.afr.afr[data-iso="GAB"]{fill:#5c91b2}
+#map.style-color .cty.cty.afr.afr[data-iso="COG"]{fill:#a2b262}
+#map.style-color .cty.cty.afr.afr[data-iso="COD"]{fill:#6c82b8}
+#map.style-color .cty.cty.afr.afr[data-iso="GNQ"]{fill:#d2b03c}
+#map.style-color .cty.cty.afr.afr[data-iso="GNB"]{fill:#3f8048}
+#map.style-color .cty.cty.afr.afr[data-iso="CPV"]{fill:#3f8048}
+#map.style-color .cty.cty.afr.afr[data-iso="STP"]{fill:#3f8048}
+#map.style-color .cty.cty.afr.afr[data-iso="AGO"]{fill:#3f8048}
+#map.style-color .cty.cty.afr.afr[data-iso="MOZ"]{fill:#3f8048}
+#map.style-color .cty.cty.afr.afr[data-iso="ZAF"]{fill:#cb8c3e}
+#map.style-color .cty.cty.afr.afr[data-iso="NAM"]{fill:#dcaa6a}
+#map.style-color .cty.cty.afr.afr[data-iso="ZWE"]{fill:#9c5c6c}
+#map.style-color .cty.cty.afr.afr[data-iso="MDG"]{fill:#b27cb2}
+#map.style-color .cty.cty.afr.afr[data-iso="COM"]{fill:#4b70b8}
+#map.style-color .cty.cty.afr.afr[data-iso="DJI"]{fill:#4b70b8}
+#map.style-color .cty.cty.afr.afr[data-iso="ETH"]{fill:#3f7d4a}
+#map.style-color .cty.cty.afr.afr[data-iso="SOM"]{fill:#5ca2ca}
+#map.style-color .cty.cty.afr.afr[data-iso="RWA"]{fill:#c6ac40}
+#map.style-color .cty.cty.afr.afr[data-iso="UGA"]{fill:#dba0ad}
+#map.style-color .cty.cty.afr.afr[data-iso="KEN"]{fill:#c27f8e}
+#map.style-color .cty.cty.afr.afr[data-iso="TZA"]{fill:#a5647a}
+#map.style-color .cty.cty.afr.afr[data-iso="BWA"]{fill:#e3b0bb}
+#map.style-color .cty.cty.afr.afr[data-iso="LSO"]{fill:#c27f8e}
+#map.style-color .cty.cty.afr.afr[data-iso="SWZ"]{fill:#c27f8e}
+#map.style-color .cty.afr{fill-opacity:.78;stroke:none}
+#map.style-color .cty.afr.hit:hover,#map.style-color .cty.afr.hov{fill-opacity:.92;filter:none}
+#map.style-color .ocean{fill:#1b2a35}
+#map.style-color .cty.far{fill:#262b2f;stroke:#262b2f}
+#map.style-color .brd.afr{stroke:#1d2124;stroke-width:1.3px}#map.style-color .brd-case{stroke:#e9ecea;stroke-width:2.6px;opacity:.28}
+#map.style-color .afr-outline{stroke:#121619;stroke-width:1.4px}
+#map.style-color .lb-cty{fill:#f4f2ea;paint-order:stroke;stroke:#1a1d1f;stroke-width:3px;stroke-linejoin:round}
+#map.style-color .lb,#map.style-color .lb-mk{paint-order:stroke;stroke:rgba(18,21,23,.85);stroke-width:2.6px;stroke-linejoin:round}
+#map.style-color .lb-adm{fill:#2a2f31;stroke:none}
+#map.style-color .admb{stroke:rgba(20,24,26,.45)}
+/* ---- вода: реки той же водой, что озёра и океан; ширина — из реальной ширины русла ---- */
+#map .river{stroke:#3d6880;stroke-linecap:round;stroke-linejoin:round}
+#map.style-color .river{stroke:#2f6a90}
+#map .lake{fill:#1f3644;stroke:#3d6880}
+#map.style-color .lake{fill:#2a5d80;stroke:#2f6a90}
+/* ---- железные дороги: сплошная линия как дорога ---- */
+#map .rail-t{display:none}
+#map .rail-case{fill:none;stroke:#101315;stroke-width:3.4px;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+#map .rail,#map:not(.sit-on) .rail{fill:none;stroke:#c4c7c3;stroke-width:1.5px;stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round}
+#map:not(.sit-on) .rail-case{stroke-width:2.6px}#map:not(.sit-on) .rail{stroke:#a9adaa;stroke-width:1.1px}
+#map .L-net .rail-case.nt2{display:none}#map.sit-on .L-net .rail-case.nt2{display:inline}
+#map .L-net .rail-case.nt3{display:none}#map.ge-wa .L-net .rail-case.nt3{display:inline}
+#map.ge-wa .L-net .rail-case.inwa{display:none}
+#map .L-net .rail-case.wa{display:none}#map.ge-wa .L-net .rail-case.wa{display:inline}
+#map.style-color .rail{stroke:#2b2e30}#map.style-color .rail-case{stroke:#e7e9e4;opacity:.55}
+.sw-rail{height:0!important;border:0!important;background:none!important;border-top:2px solid #c4c7c3!important;box-shadow:0 0 0 1px #101315;vertical-align:3px!important}
+/* в цветном стиле территория противника плотнее, чтобы читалась поверх заливки страны */
+#map.style-color .zone.z-occupied.ctl,#map.style-color .z-occupied,#map.style-color .z-active_desert_resistance{fill:rgba(128,34,30,.62)}
+#map.style-color .river{stroke:#3c86b6}
+#map.style-color .lake{fill:#3477a6;stroke:#3c86b6}
+
+/* ---- м'якша напівпрозора заливка країн ---- */
+#map.style-color .cty.afr{fill-opacity:.56}
+#map.style-color .cty.afr.hit:hover,#map.style-color .cty.afr.hov{fill-opacity:.68}
+/* ---- окупація і райони сторін: тільки штрихування, без заливки й без пунктирних контурів ---- */
+#map .zone.z-occupied.ctl,#map.style-color .zone.z-occupied.ctl,#map .z-occupied,#map.style-color .z-occupied,#map .z-active_desert_resistance,#map.style-color .z-active_desert_resistance{fill:transparent;stroke:none}
+#map .sz,#map .sfr .sz,#map .sz.free{fill:transparent!important;stroke:none!important}
+#map .szh{pointer-events:none}
+#map .z-contested,#map .z-uncertain,#map .z-controlled{fill:transparent;stroke:none}
+/* ---- лінії фронту: рвані, тонкі, темні; без зубців, світіння й підкладок ---- */
+#map .ffr .af-line,#map .afr-f .af-line{fill:none;stroke:#1b1d1f;stroke-width:1.5px;stroke-dasharray:none;stroke-linejoin:miter;stroke-linecap:butt;opacity:1;animation:none}
+#map .ffr.i-rum .af-line{stroke-width:1px;opacity:.6}
+#map .ffr .af-under,#map .ffr .af-glow,#map .ffr .af-teeth,#map .afr-f .af-under,#map .afr-f .af-glow,#map .afr-f .af-teeth{display:none}
+/* ---- залізниці: приховані; окремий режим «Ж/д» — товстіші читабельні лінії ---- */
+#map .L-net{display:none}
+#map.rail-on .L-net{display:inline}
+#map.rail-on .rail{stroke-width:2.4px}#map.rail-on .rail-case{stroke-width:5px}
+#map.rail-on:not(.sit-on) .rail{stroke-width:1.8px}#map.rail-on:not(.sit-on) .rail-case{stroke-width:3.8px}
+/* ---- річки: під кордонами й підписами, приглушені під палітру ---- */
+#map.style-color .river{stroke:#4f86a8;stroke-opacity:.85}
+#map.style-color .lake{fill:#43789a;stroke:#4f86a8;fill-opacity:.9}
+/* ---- підписи міст з ореолом ---- */
+#map .lb-mk,#map .ctx .lb,#map text.lb-mk{paint-order:stroke;stroke:rgba(14,16,18,.92);stroke-width:3.2px;stroke-linejoin:round}
+#map .lb-mk{fill:#f2f1ec}
+#map .lb-cty{paint-order:stroke;stroke:rgba(14,16,18,.85);stroke-width:3px;stroke-linejoin:round}
+#railBtn[aria-pressed="true"]{color:#e0d5b4;border-color:#6b6040}
+#map:not(.rail-on) .L-net{display:none!important}
+#map:not(.sit-on) .river{stroke-opacity:.6}
+#map.style-color .afr-f.afr-f .af-line.af-line{stroke:#1b1d1f;stroke-width:1.4px}
+
+/* ==== обновление по ТЗ: палитра, слои, сущности ==== */
+/* мягкая полупрозрачная заливка */
+#map.style-color .cty.afr{fill-opacity:.46}
+#map.style-color .cty.afr.hit:hover,#map.style-color .cty.afr.hov{fill-opacity:.58}
+/* все британские владения — один цвет, все французские — другой */
+#map.style-color .cty.cty.afr.afr:is([data-iso="GMB"],[data-iso="KEN"],[data-iso="UGA"],[data-iso="TZA"],[data-iso="BWA"],[data-iso="LSO"],[data-iso="SWZ"],[data-iso="ZWE"],[data-iso="MUS"],[data-iso="SYC"]){fill:#c27f8e}
+#map.style-color .cty.cty.afr.afr:is([data-iso="DZA"],[data-iso="DJI"],[data-iso="COM"]){fill:#4b70b8}
+/* Сенегал — новый цвет */
+#map.style-color .cty.cty.afr.afr[data-iso="SEN"],#map.style-color .cty.afr.sen.sen.sen{fill:#d6c25a}
+/* Судан и Эфиопия разведены */
+#map.style-color .cty.cty.afr.afr[data-iso="SDN"]{fill:#d9b98c}
+#map.style-color .cty.cty.afr.afr[data-iso="ETH"]{fill:#2f6e48}
+
+/* регионы: сплошные тонкие границы на всех масштабах, без нарезки пунктиром; название — по наведению/клику */
+#map .reg{fill:transparent;stroke:rgba(24,28,30,.55);stroke-width:.7px;stroke-dasharray:none}
+#map.ge-wa .reg,#map.ge-sen .reg{stroke-width:.9px}
+#map .reg.hov{fill:rgba(255,255,255,.06)}
+#map .admb,#map.ge-wa .admb{stroke-dasharray:none;stroke:rgba(20,24,26,.32);stroke-width:.5px}
+
+/* рельеф: на дальнем масштабе скрыт, проявляется и усиливается при приближении */
+#map .L-relief{pointer-events:none}
+
+/* реки: светлая подложка вдоль русла */
+#map .river-c{fill:none;stroke:#d8e6ec;stroke-opacity:.28;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+
+/* дороги убраны; ж/д коридоры не рисуются — ж/д только слоем «Ж/д» */
+#map .corr.k-road,#map .corr.k-rail{display:none!important}
+#map .L-net .netrail path,#map .L-net .rail{stroke-dasharray:none}
+
+/* территории сторон и кризисные маркеры */
+#map .facfill{fill-opacity:.5;stroke:none;cursor:pointer}
+#map .facfill:hover{fill-opacity:.62}
+#map .crisis{cursor:pointer}
+#map .crisis .cr-ring{fill:rgba(20,18,14,.75);stroke:#e0a83a;stroke-width:1.4px}
+#map .crisis .cr-tri{fill:#e0a83a;stroke:none}
+#map .crisis:hover .cr-ring{stroke:#f6d27a}
+
+/* города: столица — кольцо с точкой, крупный — квадрат, посёлок — приглушённая точка */
+#map .ctx.city .csym.bigsym{fill:#eef0ec;stroke:#101315;stroke-width:1px}
+#map .ctx.city.small .csym.t3{fill:#7d858a;opacity:.75}
+#map .lb.l-cap{fill:#fff6dc;font-weight:700;paint-order:stroke;stroke:#101315;stroke-width:3.2px;stroke-linejoin:round}
+#map .lb.l-big{fill:#ffffff;font-weight:700;paint-order:stroke;stroke:#101315;stroke-width:3px;stroke-linejoin:round}
+#map .lb.l-small{fill:#a7aeb1;font-weight:400;paint-order:stroke;stroke:#101315;stroke-width:2.6px;stroke-linejoin:round}
+
+/* выбор страны по названию: вся территория цветом и жёлтый контур */
+#map .selcty{fill:rgba(242,207,60,.16);stroke:#f2cf3c;stroke-width:2.2px;stroke-linejoin:round;pointer-events:none}
+#map .lb-cty{cursor:pointer}
+
+/* ==== объединённое ТЗ ==== */
+/* Сенегал: территория противника (гражданская война) — сплошная полупрозрачная заливка, без штриховки */
+#map .zone.enfill.enfill,#map.style-color .zone.enfill.enfill{fill:#b5473a;fill-opacity:.42;stroke:none}
+#map .zone.ctl.enfill{pointer-events:none}
+#map .zhatch{display:none}
+/* контуры областей Сенегала поверх заливок, не перехватывают клики */
+#map .L-regb{pointer-events:none}
+#map .regb{fill:none;stroke:rgba(22,24,26,.7);stroke-width:.8px;stroke-linejoin:round}
+#map.ge-sen .regb{stroke-width:1px}
+/* контуры провинций поверх заливок сторон */
+#map .L-admb{pointer-events:none}
+/* заливки сторон не перехватывают клики: провинция под ними остаётся кликабельной; сторона — по столице и маркеру */
+#map .facfill,#map .sz.nos,#map .szh{pointer-events:none}
+#map .L-admb{display:none}#map.sit-on .L-admb{display:inline}
+/* 2D-рельеф на сильном зуме (без пятен): горки, холмы, дюны */
+#map .S-relief{pointer-events:none}
+#map.moving .S-relief{opacity:0}
+#map .rg{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#map .rg-m{stroke:#2e261e;stroke-width:1.1px;opacity:.5}
+#map .rg-h{stroke:#3b3127;stroke-width:.9px;opacity:.38}
+#map .rg-d{stroke:#5e4523;stroke-width:.9px;opacity:.5}
+/* страны вне театра: тёмный массив, но при наведении и выборе видны отдельно (ФРГ и ГДР — по отдельности) */
+#map .cty.far.far.hov,#map .cty.far.far.hit:hover,#map.style-color .cty.far.far.hov,#map.style-color .cty.far.far.hit:hover{fill:#2b3136;stroke:#6b767d;stroke-width:1px}
+/* метрополии и Ближний Восток — полноценные страны карты; британские владения — единым британским цветом */
+#map.style-color .cty.cty.afr.afr:is([data-iso="GBR"],[data-iso="QAT"],[data-iso="ARE"],[data-iso="ADN"]){fill:#c27f8e}
+#map.style-color .cty.cty.afr.afr[data-iso="FRA"]{fill:#4b70b8}
+#map.style-color .cty.cty.afr.afr[data-iso="PRT"]{fill:#3f8048}
+#map.style-color .cty.cty.afr.afr[data-iso="ESP"]{fill:#e0c040}
+#map.style-color .cty.cty.afr.afr[data-iso="ITA"]{fill:#8fae5a}
+#map.style-color .cty.cty.afr.afr[data-iso="ISR"]{fill:#5f9fd0}
+#map.style-color .cty.cty.afr.afr[data-iso="JOR"]{fill:#b9925a}
+#map.style-color .cty.cty.afr.afr[data-iso="SAU"]{fill:#6aa06a}
+#map.style-color .cty.cty.afr.afr[data-iso="YEM"]{fill:#b45c4c}
+#map.style-color .cty.cty.afr.afr[data-iso="LBN"]{fill:#c7a0d8}
+#map.style-color .cty.cty.afr.afr[data-iso="OMN"]{fill:#a86a8a}
+/* провинции: кликабельны и видны на всех масштабах; границы чуть темнее прежнего, тоньше и светлее линии фронта */
+#map .L-adm,#map.sit-on .L-adm,#map .L-admb,#map.sit-on .L-admb{display:inline}
+#map .adm{fill:transparent;cursor:pointer}
+#map .admb,#map.ge-wa .admb,#map.style-color .admb{stroke:rgba(18,20,22,.46);stroke-width:.45px;stroke-dasharray:none}
+#map.ge-wa .admb,#map.style-color.ge-wa .admb{stroke:rgba(18,20,22,.55);stroke-width:.6px}
+#map.sit-on .admb,#map.style-color.sit-on .admb{stroke:rgba(18,20,22,.62);stroke-width:.75px}
+#map .reg,#map .regb{stroke:rgba(18,20,22,.62);stroke-width:.75px}
+#map.ge-sen .reg,#map.ge-sen .regb{stroke-width:.9px}
+/* выбор провинции левым кликом — чёрный контур */
+#map .selprov{fill:rgba(10,10,10,.14);stroke:#0b0c0d;stroke-width:2.2px;stroke-linejoin:round;pointer-events:none}
+/* страны вне театра: видимые границы между странами */
+#map .cty.far.far,#map.style-color .cty.far.far{stroke:#30373c;stroke-width:.7px}
+#map .selcty.selcut{fill:none}
+/* повстанцы без территории — яркая точка кризиса, как у других кризисов */
+#map .crisis .cr-ring{fill:#2b1d0a;stroke:#ffb02e;stroke-width:1.6px}
+#map .crisis .cr-tri{fill:#ffb02e}
+#map .crisis .eglow{fill:rgba(255,176,46,.18)}
+/* подпись стороны с территорией — как подпись страны, чуть мельче */
+#map .lb-cty.lb-fac{font-style:normal;font-weight:600}
+#map .zfront{fill:none;stroke:#1b1d1f;stroke-width:1.5px;stroke-linejoin:round;pointer-events:none}
+/* ===== Единый стандарт границ регионов (эталон — Верхняя Вольта: .admb 0.75px) ===== */
+#map .admb,#map.ge-wa .admb,#map.ge-sen .admb,#map .regb,#map.ge-wa .regb,#map.ge-sen .regb{stroke:rgba(18,20,22,.62);stroke-width:.75px;stroke-dasharray:none;fill:none}
+/* Сенегал: без второй обводки областей и без отдельного светлого контура страны */
+#map .reg,#map.ge-wa .reg,#map.ge-sen .reg{stroke:none;stroke-dasharray:none}
+#map .senline{display:none}
+/* провинции соседей: тот же стандарт, без пунктира (статус — в подсказке) */
+#map .np,#map .np.np-tense,#map .np.np-hostile,#map .np.weak,#map.ge-sen .np{stroke:rgba(18,20,22,.62);stroke-width:.75px;stroke-dasharray:none}
+#map .np.hov,#map .np.hit:hover{stroke:#8c9499;stroke-dasharray:none}
+#map .adm,#map .adm.hov{stroke-dasharray:none}
+#map .cty.gmb{stroke-dasharray:none}
+/* ===== Линии фронта: без пунктира ===== */
+#map .ffr.i-rum .af-line,#map .fr.c-mid,#map .fr.c-lo{stroke-dasharray:none}
+#map .ffr.i-rum .af-line{stroke:#1b1d1f;stroke-width:1.5px;opacity:1}
+/* ===== Заграждения (линии Мориса и Шаля): сдержанная тонкая линия без подложки и точек ===== */
+#map .sline-b{display:none}
+#map .sline{stroke:#5d564b;stroke-width:1px;stroke-dasharray:none;opacity:.6}
+/* ===== Стрелки действий в секторах — в стиле линии фронта ===== */
+#map .svec .sv-under{display:none}
+#map .svec .sv-line,#map .svec.k-insurgent .sv-line,#map .svec.k-gov .sv-line,#map .svec.k-foreign .sv-line,#map .svec.k-secession .sv-line,#map .svec.k-rival .sv-line{stroke:#1b1d1f;stroke-width:1.5px;stroke-dasharray:none;animation:none}
+#map .svec .sv-head,#map .svec.k-insurgent .sv-head,#map .svec.k-gov .sv-head,#map .svec.k-foreign .sv-head,#map .svec.k-secession .sv-head,#map .svec.k-rival .sv-head{fill:#1b1d1f;stroke:none}
+/* Сенегал: видимая линия фронта — край земли противника (.zfront); отдельные линии участков остаются только для наведения и выбора */
+#map .ffr .af-line{display:none}
+/* дыры в контурах (Лесото в ЮАР, Гамбия в Сенегале) — по чётности */
+#map .cty,#map .adm,#map .np,#map .npb,#map .reg,#map .regb,#map .brd,#map .brd-case{fill-rule:evenodd}
+/* провинции соседей: линия рисуется копией поверх рек; сами провинции — только для наведения */
+#map .np,#map .np.np-tense,#map .np.np-hostile,#map .np.weak,#map.ge-sen .np{stroke:none}
+#map .np.hov,#map .np.hit:hover{stroke:#8c9499}
+#map .L-npb{pointer-events:none}
+#map .npb{fill:none;stroke:rgba(18,20,22,.62);stroke-width:.75px;stroke-linejoin:round}
+#map:not(.ge-sen) .npb{display:none}
+#map .npb.tiny{display:none}
+/* границы областей и провинций — непрозрачные: видны и там, где идут по реке */
+#map .admb,#map.ge-wa .admb,#map.ge-sen .admb,#map .regb,#map.ge-wa .regb,#map.ge-sen .regb,#map .npb{stroke:#3a3c3e;stroke-opacity:.9;stroke-width:.7px;stroke-dasharray:3.5 2.5;stroke-linecap:butt}
+/* реки — тёмно-синие */
+#map.style-color .river{stroke:#2a5d9a;stroke-opacity:.95}
+#map.style-color .lake{fill:#244f86;stroke:#2a5d9a;fill-opacity:.95}
+/* настройки ведущего */
+#aibadge{display:block;max-width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;font:inherit;font-size:11px}
+#aibadge:hover{color:var(--dim);text-decoration:underline}
+.aiset{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.airow{display:flex;flex-direction:column;gap:4px}
+.airow .ail{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.airow select,.airow input{background:#14181b;border:1px solid var(--line2);color:inherit;padding:7px 8px;font:inherit;font-size:13px}
+.airow .aih{color:var(--faint);font-size:11.5px}
+.aist{margin:0;min-height:16px;font-size:12.5px;color:var(--dim)}
+.aibar{display:flex;gap:8px;justify-content:flex-end}
+.aibtn{border:1px solid var(--line2);background:none;color:inherit;padding:7px 14px;font:inherit;font-size:12.5px;cursor:pointer}
+.aibtn.main{border-color:#8a7a45;color:#e6d39a}
+/* канал сообщения: штабу или ведущему вне игры */
+#chanseg{display:flex;gap:0;margin:0 12px 6px;border:1px solid var(--line2);width:max-content}
+#chanseg button{border:0;background:none;color:var(--dim);font:inherit;font-size:11.5px;padding:4px 10px;cursor:pointer}
+#chanseg button.on{background:#2c3236;color:var(--ink,#e8e4da)}
+.msg.meooc{margin-left:36px;padding:8px 12px;background:#26303a;border-radius:10px 10px 3px 10px;border:1px dashed #44515c}
+.msg.meooc .mh{color:#8fa3b3}
+.msg.gm{padding:8px 12px;background:#1f272e;border:1px dashed #44515c;border-radius:10px 10px 10px 3px}
+.msg.gm .mh{color:#8fa3b3}
+/* лента новостей */
+#newsN{margin-left:6px;font-weight:600;color:var(--brass);font-size:11px}
+.newslist{max-height:62vh;overflow:auto;padding:4px 2px}
+.nitem{padding:8px 10px;border-bottom:1px solid var(--line)}
+.nitem .nh{font-size:11px;color:var(--dim);margin-bottom:2px}
+.nitem p{margin:0;font-size:13px}
+.nitem.new{border-left:2px solid var(--brass)}
+#timectl{width:min(var(--chatw), calc(100vw - 12px));box-sizing:border-box}
+/* штаб: разделы */
+#stabs{display:flex;border-bottom:1px solid var(--line2);padding:0 8px}
+#stabs button{flex:1;border:0;background:none;color:var(--dim);font-size:12.5px;padding:9px 4px 8px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+#stabs button:hover{color:var(--text)}
+#stabs button.on{color:var(--text);border-bottom-color:var(--brass)}
+#stabs button b{margin-left:5px;font-weight:600;color:var(--brass);font-size:11px}
+#stabs button b:empty{display:none}
+#chatform[hidden]{display:none}
+/* календарь перехода к дате */
+#calpop{position:absolute;bottom:calc(100% + 6px);right:0;width:260px;padding:10px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:40}
+#calpop .calh{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+#calpop .calh span{flex:1;text-align:center;font-size:13px;color:var(--text)}
+#calpop .calh button{border:0;background:none;color:var(--dim);padding:2px 7px;font-size:14px}
+#calpop .calh button:hover{color:var(--text)}
+#calpop .calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+#calpop .calg i{font-style:normal;font-size:10.5px;color:var(--faint);text-align:center;padding-bottom:3px}
+#calpop .calg button{border:0;background:none;color:var(--text);font-size:12px;padding:5px 0;border-radius:4px}
+#calpop .calg button:hover:not(:disabled){background:#343b40}
+#calpop .calg button:disabled{color:#4a5257;cursor:default}
+#calpop .calg button.on{background:#38352a;box-shadow:inset 0 -2px 0 var(--brass)}
+#calpop .calf{margin-top:8px;font-size:11px;color:var(--faint);line-height:1.35}
+#timectl{position:absolute}
+
+/* ---------- штаб (новая компоновка) ---------- */
+#chat{--chatw2:var(--chatw)}
+body.chat-open{--chatw:440px}
+#sboard{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1px;background:var(--line);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#sboard .sbc{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:var(--panel);padding:7px 10px 6px;text-align:left;color:var(--text);min-width:0}
+#sboard .sbc:hover{background:var(--panel2)}
+#sboard small{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#sboard b{font-family:var(--mono);font-size:15px;font-weight:500}
+#sboard em{font-style:normal;font-size:10.5px;color:var(--dim);white-space:nowrap}
+#sboard .bad em{color:#c9806c}#sboard .good em{color:#9fb79a}#sboard .warn b{color:var(--amber)}
+#sview{flex:1;overflow-y:auto;padding:12px 14px;scrollbar-width:thin;scrollbar-color:#3d454a transparent}
+#sview h6{margin:2px 0 8px;font-size:10.5px;font-weight:500;color:var(--dim);letter-spacing:.09em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
+#sview .dim{color:var(--dim);font-size:12.5px;margin:0 0 10px;line-height:1.45}
+#sview .dsep{font-size:11px;color:var(--faint);text-align:center;margin:6px 0 10px;letter-spacing:.06em}
+.bsec{margin-bottom:16px}
+.bsec.ask{border:1px solid #5a5138;background:#2b2a23;border-radius:10px;padding:10px 12px}
+.bsec.ask h6{color:var(--amber)}
+.bsec.ask p{margin:0 0 8px;font-size:13.5px}
+.brow{display:flex;gap:6px;flex-wrap:wrap}
+.act{border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:6px;padding:5px 10px;font-size:12px}
+.act:hover{border-color:var(--brass)}
+.more{border:0;background:none;color:var(--brass);font-size:12px;padding:0}
+.more:hover{text-decoration:underline}
+.wn{display:flex;gap:8px;font-size:12.5px;margin-bottom:6px;line-height:1.4}
+.wn small{color:var(--faint);white-space:nowrap;font-size:11px;padding-top:1px;min-width:74px}
+.bsec.pins .msg{opacity:.92}
+.msg .mh .mr{display:flex;align-items:center;gap:6px}
+.pin{border:0;background:none;color:var(--faint);font-size:13px;line-height:1;padding:0 0 0 2px;letter-spacing:0}
+.pin:hover{color:var(--text)}.pin.on{color:var(--amber)}
+.plink{border:0;background:none;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #8c9499;cursor:pointer}
+.plink:hover{color:var(--amber);border-bottom-color:var(--amber)}
+.ifilt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.ifilt button{border:1px solid var(--line2);background:none;color:var(--dim);border-radius:99px;padding:2px 9px;font-size:11.5px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ifilt button:hover{color:var(--text)}
+.ifilt button.on{color:var(--text);border-color:var(--brass);background:#2b2a23}
+.av{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;font-style:normal;font-size:12px;letter-spacing:.03em;color:#e6dfc6;background:hsl(var(--h),18%,27%);border:1px solid hsl(var(--h),20%,40%)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pcard{display:flex;gap:9px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:#22272a;border-radius:10px;padding:9px;color:var(--text);min-width:0}
+.pcard:hover{border-color:var(--brass);background:var(--panel2)}
+.pt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pt b{font-size:13px;font-weight:600}
+.pt span{font-size:11.5px;color:var(--dim);line-height:1.3}
+.pt em{font-style:normal;font-size:11px;color:var(--slate)}
+.pt small{font-size:10.5px;color:var(--faint)}
+.phead{position:sticky;top:-12px;z-index:2;display:flex;align-items:center;gap:9px;margin:-12px -14px 12px;padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.phead .back{border:0;background:none;color:var(--dim);font-size:12.5px;padding:0 4px 0 0;white-space:nowrap}
+.phead .back:hover{color:var(--text)}
+.sv-orders .ord{display:flex;flex-direction:column;gap:3px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--line2);border-radius:8px;font-size:13px}
+.sv-orders .ord:not(.past){flex-direction:row;align-items:flex-start;gap:9px;border-color:#5a5138;background:#2b2a23}
+.sv-orders .ord .on{font-family:var(--mono);color:var(--amber);font-size:12px;padding-top:1px}
+.sv-orders .ord:not(.past)>span:nth-child(2){flex:1}
+.sv-orders .oact{display:flex;gap:6px}
+.sv-orders .ord button{border:0;background:none;color:var(--dim);font-size:11.5px;white-space:nowrap}
+.sv-orders .ord button:hover{color:var(--text)}
+.sv-orders .ost{font-style:normal;font-size:11.5px;color:var(--dim)}
+.sv-orders .ost-ok{color:#9fb79a}.sv-orders .ost-bad{color:#c9806c}
+.sv-orders .ocnt{text-transform:none;letter-spacing:0;color:var(--faint)}
+#okinds{display:flex;gap:4px;flex-wrap:wrap;padding:8px 14px 0;border-top:1px solid var(--line)}
+#okinds[hidden]{display:none}
+#okinds button{border:1px solid var(--line2);background:none;color:var(--dim);border-radius:6px;padding:3px 9px;font-size:11.5px}
+#okinds button:hover{color:var(--text);border-color:var(--brass)}
+@media (max-width:760px){#sboard small{font-size:8.5px}.pgrid{grid-template-columns:1fr}}
+
+/* настройки */
+.setsec{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.setsec:last-child{border-bottom:0}
+.setsec h6{margin:0 0 8px;font-size:10.5px;font-weight:500;color:var(--dim);letter-spacing:.09em;text-transform:uppercase}
+.setsec .dim{color:var(--dim);font-size:12px;margin:6px 0 10px;line-height:1.45}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:var(--dim)}
+.setchk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.devgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.devmet{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.devmet label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dim)}
+.devmet input{width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line2);color:var(--text);padding:4px 6px;font-family:var(--mono);font-size:12.5px}
+/* названия стран: атласный шрифт с засечками */
+#map .lb-cty{font-family:var(--ctyfont,'Cormorant Garamond',Georgia,serif);font-weight:var(--ctyw,700);letter-spacing:.06em}
+#map .lb-cty.dep{font-style:italic}
+/* земля сторон войны видна и на отдалённой карте */
+#map .facfill{fill-opacity:.8;stroke:rgba(15,17,19,.75);stroke-width:1.1px;vector-effect:non-scaling-stroke}
+
+.setsel{background:var(--panel2);border:1px solid var(--line2);color:var(--text);padding:4px 6px;font-size:12.5px;max-width:300px}
+.fontprev{margin-top:10px;padding:10px 12px;border:1px solid var(--line);background:#1a1e21;color:#f4f2ea;font-size:18px;letter-spacing:.06em;text-align:center}
+.pt .pknown{color:#c9bf9c;font-size:11px;line-height:1.3}
