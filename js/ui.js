@@ -807,7 +807,7 @@ async function advance() {
 let aiErr = null;
 function localAllowed() { return !!navigator.webdriver; }
 function aiStop(e, what) {
-  const m = str(e && e.message, 140).replace(/^Gemini:\s*/, '');
+  const m = str(e && e.message, 260).replace(/^Gemini:\s*/, '');
   AI_LAST = 'не ответил: ' + m;
   const x = new Error('Gemini не ответил (' + what + '): ' + m + '. Ход не сделан, всё осталось как было.'); x.aiStop = true; return x;
 }
