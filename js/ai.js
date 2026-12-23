@@ -184,6 +184,19 @@ async function callAI(prompt, think) {
   } finally { clearTimeout(timer); }
 }
 
+/* короткий ход — один запрос: итог хода и поступки людей приходят вместе (меньше расход дневного лимита) */
+async function aiAdvanceWithNPCs(step, newClock) {
+  const orders = S.pending.length ? S.pending.map((o, i) => (i + 1) + '. ' + o.text).join('\n') : '(приказов в очереди нет)';
+  const prompt = GM_RULES + '\n\n' + ADV_SCHEMA +
+    '\n\nДОПОЛНИТЕЛЬНО В ЭТОМ ЖЕ ОТВЕТЕ — ПОСТУПКИ ЛЮДЕЙ. ' + NPC_RULES.replace(/^Ты ведёшь людей[^\n]*\n/, '').replace(/ФОРМАТ — только JSON:\n/, 'Верни их полем "npcs" того же JSON: ') +
+    '\n\nШАГ ВРЕМЕНИ: ' + STEP_LABEL[step] +
+    '\nТЕКУЩАЯ ДАТА: ' + fmtDT(S.clock) + '\nДАТА ПОСЛЕ ХОДА: ' + fmtDT(newClock) +
+    '\nПРИКАЗЫ ИГРОКА, ОЖИДАЮЩИЕ ИСПОЛНЕНИЯ:\n' + orders +
+    '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON(newClock) +
+    '\n\nЛЮДИ (JSON):\n' + npcCtx(S.clock, newClock) +
+    '\n\nСимулируй период от текущей даты до новой. Верни один JSON: поля хода и поле npcs.';
+  return callAI(prompt, 'low');
+}
 async function aiAdvance(step, newClock) {
   const orders = S.pending.length ? S.pending.map((o, i) => (i + 1) + '. ' + o.text).join('\n') : '(приказов в очереди нет)';
   const prompt = GM_RULES + '\n\n' + ADV_SCHEMA +

@@ -17,7 +17,7 @@ function saveAiCfg(c) { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ 
 
 /* понятное сообщение об ошибке запроса к Gemini */
 function geminiError(e, status, body) {
-  if (status === 429) return /PerDay|per day|daily/i.test(body || '') ? 'Gemini: исчерпан дневной лимит бесплатного ключа (сбросится около 10:00 по Киеву)' : 'Gemini: лимит запросов в минуту, повторите через минуту';
+  if (status === 429) return /PerDay|per day|daily/i.test(body || '') ? 'Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com' : 'Gemini: лимит запросов в минуту, повторите через минуту';
   if (status === 400 && /API key/i.test(body || '')) return 'Gemini: ключ не принят';
   if (status === 403) return 'Gemini: доступ запрещён для этого ключа';
   if (status === 404) return 'Gemini: модель ' + GEMINI_MODEL + ' недоступна для этого ключа';
@@ -64,7 +64,7 @@ function makeGemini(key, model) {
     if (res.status === 503 || res.status === 500) { await new Promise(r => setTimeout(r, 2500)); ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think)); }
     /* лимит в минуту: Google сам говорит, сколько подождать — ждём и повторяем; дневной лимит — сразу честная ошибка */
     for (let tries = 0; res.status === 429 && tries < 2; tries++) {
-      if (/PerDay|per day|daily/i.test(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа (сбросится около 10:00 по Киеву)');
+      if (/PerDay|per day|daily/i.test(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
       const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), wait = Math.min(65, m ? +m[1] + 1 : 30);
       for (let left = Math.ceil(wait); left > 0; left--) { if (typeof setBusy === 'function') setBusy(true, 'Gemini: лимит запросов в минуту, жду ' + left + ' с…'); await new Promise(r => setTimeout(r, 1000)); }
       ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think));

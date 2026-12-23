@@ -1257,6 +1257,8 @@ const MapView = (() => {
     const over = (r, q) => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y;
     const insp = document.getElementById('insp'), wr = wrapRect();
     if (insp && !insp.hidden) { const ir = insp.getBoundingClientRect(); placed.push({ x: ir.left - wr.left - 4, y: ir.top - wr.top - 4, w: ir.width + 8, h: ir.height + 8 }); }
+    /* панели поверх карты (переключатели слоёв, кнопка хода) — подписи под них не ставятся */
+    ['#mapctl', '#maptools', '#timectl'].forEach(sel => { const e = document.querySelector(sel); if (e && e.offsetParent !== null && !(e.closest && e.closest('#chat'))) { const cr = e.getBoundingClientRect(); if (cr.width) placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); } });
     const ctl = document.getElementById('zoomctl');
     if (ctl) { const cr = ctl.getBoundingClientRect(); placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); }
     const hits = r => {
@@ -1308,17 +1310,31 @@ const MapView = (() => {
           /* длинное название из двух слов можно писать в две строки: так оно крупнее и по центру, а не мелко в одну */
           const vars = [[l.text]];
           if (!fac && l.text.length > 9) { const cuts = []; for (let i = 1; i < l.text.length - 1; i++) if (l.text[i] === ' ' || l.text[i] === '-') cuts.push(i); if (cuts.length) { const mid = l.text.length / 2, ci = cuts.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))[0]; vars.push([l.text.slice(0, ci + (l.text[ci] === '-' ? 1 : 0)).trim(), l.text.slice(ci + 1).trim()]); } }
-          for (const lines of vars) for (const centred of [false]) for (const dy of dys) {
-            if (best && (best[4] === centred && best[5] === lines) || (best && best[2] >= szMax)) continue;
-            for (let sz = szMax; sz >= (best ? best[2] + (lines.length > 1 ? 2 : 1) : szMin); sz -= 1) {
-              const sp = Math.min(1.6, sz * 0.08), ww = Math.max(...lines.map(t => ctyW(t, sz, sp, / dep/.test(l.cls)))), hh = lines.length * (sz + 2) + 1;
-              const y = p0[1] + dy * (sz + 3); if (!inside(p0[0], y)) continue;
-              let a = 0, b = 0;
-              while (a < 900 && inside(p0[0] - a - st, y)) a += st;
-              while (b < 900 && inside(p0[0] + b + st, y)) b += st;
-              const cx = centred ? p0[0] + (b - a) / 2 : p0[0], span = (centred ? a + b : Math.min(a, b) * 2) * 0.88;
-              if (ww > span) continue;
-              if (boxOk(cx, y, sz, sp, ww, hh)) { best = [cx, y, sz, sp, centred, lines, ww, hh]; break; }
+          /* поиск места: перебираются точки по всей территории; у каждой — самый крупный кегль, при котором подпись целиком на своей земле и ни на что не налезает.
+             Оценка — кегль минус штраф за удалённость от середины территории: подпись стоит крупно и ближе к центру, а столицу или город обходит рядом, не уезжая к краю */
+          let bb = labBox(l, p0);
+          const diag = Math.max(40, Math.hypot(bb[2] - bb[0], bb[3] - bb[1])), cands = [[p0[0], p0[1], 0]];
+          if (!fac) {
+            const stp = Math.max(5, Math.max(bb[2] - bb[0], bb[3] - bb[1]) / 18);
+            for (let x = bb[0] + stp / 2; x < bb[2]; x += stp) for (let y = bb[1] + stp / 2; y < bb[3]; y += stp) {
+              if (x < 0 || y < 0 || x > W || y > H) continue;
+              const d = Math.hypot(x - p0[0], y - p0[1]) / diag; if (d > 0.45 || !inside(x, y)) continue;
+              cands.push([x, y, d]);
+            }
+            cands.sort((a, b) => a[2] - b[2]);
+          }
+          const PEN = 9;   /* штраф в пунктах кегля за уход от середины на половину размера страны */
+          let bestSc = -1e9;
+          for (const c of cands) {
+            const pen = PEN * c[2] * 2;
+            if (szMax - pen <= bestSc) break;
+            for (const lines of vars) {
+              const hh0 = lines.length;
+              for (let sz = szMax; sz >= szMin; sz -= 1) {
+                const sc = sz - pen - (hh0 > 1 ? 1.5 : 0); if (sc <= bestSc) break;
+                const sp = Math.min(1.6, sz * 0.08), ww = Math.max(...lines.map(t => ctyW(t, sz, sp, / dep/.test(l.cls)))), hh = lines.length * (sz + 2) + 1;
+                if (boxOk(c[0], c[1], sz, sp, ww, hh)) { best = [c[0], c[1], sz, sp, false, lines, ww, hh]; bestSc = sc; break; }
+              }
             }
           }
           /* вытянутая страна: подпись вдоль оси, только если так она заметно крупнее горизонтальной */
@@ -1807,6 +1823,14 @@ const MapView = (() => {
     const all = senEnemyRings.concat(zr);
     const big = all.slice().sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)))[0], ip = big && interiorPoint([big]);
     return ip ? [{ text: 'СТОРОННИКИ ФАЛЯ', lon: ip[0], lat: ip[1], anchor: ip, cls: 'lb-cty lb-fac', size: 10, lv: ['afr', 'wa', 'sen'], prio: 3.3, sel: ['faction', 'sen|enemy'], poly: [big], poly2: [senRing] }] : [];
+  }
+  /* экранная рамка той части страны, где стоит якорь (самое большое кольцо рядом), обрезанная экраном с запасом */
+  function labBox(l, p0) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    l.poly.forEach(r => { let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; for (let k = 0; k < r.length; k += r.length > 400 ? 3 : 1) { const p = ll2s(r[k][0], r[k][1]); a0 = Math.min(a0, p[0]); b0 = Math.min(b0, p[1]); a1 = Math.max(a1, p[0]); b1 = Math.max(b1, p[1]); }
+      if ((a1 - a0) * (b1 - b0) < 400 && !(p0[0] >= a0 && p0[0] <= a1 && p0[1] >= b0 && p0[1] <= b1)) return;
+      x0 = Math.min(x0, a0); y0 = Math.min(y0, b0); x1 = Math.max(x1, a1); y1 = Math.max(y1, b1); });
+    return [Math.max(x0, -10), Math.max(y0, -10), Math.min(x1, W + 10), Math.min(y1, H + 10)];
   }
   function poleOf(rings, inside) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;

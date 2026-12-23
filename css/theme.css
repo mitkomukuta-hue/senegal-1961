@@ -354,3 +354,6 @@ body.chat-open #mapwrap{right:calc(var(--chatw) + 32px)}
 #sside #aibadge.bad{color:#e0a08e}
 .scard.err{border-color:rgba(217,138,114,.5);background:rgba(217,138,114,.08)}
 .scard .brow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.scard .pgh{margin:8px 0 2px;font-size:11px;color:var(--faint)}
+.scard .pgh b{color:var(--dim);font-weight:700}
+.pchip.far{border-style:dashed}

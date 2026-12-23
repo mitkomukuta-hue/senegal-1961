@@ -402,16 +402,23 @@ function renderBoard() {
     const r = el('div', 'qrow'); r.append(el('span', 'qn', String(i + 1)), el('span', 'qt', o.text));
     const x = el('button', 'qx', '×'); x.type = 'button'; x.title = 'Отменить приказ'; x.onclick = () => { S.pending.splice(i, 1); save(); renderStaff(true); }; r.append(x); q.append(r);
   });
-  /* люди: щелчок — говорить с этим человеком */
+  /* люди: щелчок — говорить с этим человеком. Свои отдельно; противник и иностранцы — только через посредников */
+  const GROUPS = [['own', 'Ваши люди', ''], ['enemy', 'Противник', 'через парламентёров'], ['foreign', 'Иностранцы', 'через послов и связных']];
+  const grpOf = p => { const n = (S.world_truth.npcs || {})[p.id] || {}; return /внешний/.test(n.faction || '') ? 'foreign' : /прежний режим/.test(n.faction || '') ? 'enemy' : 'own'; };
+  const shortName = p => !p.id ? 'Весь штаб' : /^Посланник\s+/.test(p.name) ? p.name.replace(/^Посланник\s+/, '') : /\(/.test(p.name) ? p.name.replace(/\s*\(.*$/, '') : surname(p.name);
   const pp = box('people', 'Люди');
-  const g = el('div', 'pchips');
-  rosterList().forEach(p => {
-    const c = el('button', 'pchip' + ((S.ui.talkTo || '') === p.id && staffView === 'main' ? ' on' : '')); c.type = 'button'; c.title = p.name + (p.role ? ' — ' + p.role : '');
-    c.append(avatar(p), el('span', '', p.id ? surname(p.name) : 'Весь штаб'));
-    c.onclick = () => { S.ui.talkTo = p.id; staffView = 'main'; staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
-    g.append(c);
+  GROUPS.forEach(([k, title, how]) => {
+    const list = rosterList().filter(p => (p.id ? grpOf(p) : 'own') === k); if (!list.length) return;
+    if (k !== 'own') { const h = el('p', 'pgh'); h.append(el('b', '', title), document.createTextNode(' · ' + how)); pp.append(h); }
+    const g = el('div', 'pchips');
+    list.forEach(p => {
+      const c = el('button', 'pchip' + (k !== 'own' ? ' far' : '') + ((S.ui.talkTo || '') === p.id && staffView === 'main' ? ' on' : '')); c.type = 'button'; c.title = p.name + (p.role ? ' — ' + p.role : '');
+      c.append(avatar(p), el('span', '', shortName(p)));
+      c.onclick = () => { S.ui.talkTo = p.id; staffView = 'main'; staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
+      g.append(c);
+    });
+    pp.append(g);
   });
-  pp.append(g);
   /* мир коротко */
   const nn = S.news_unread || 0, last = (S.news || []).slice(-3).reverse();
   const w = box('world', 'В мире' + (nn ? ' · ' + nn + ' ' + plural(nn, 'новость', 'новости', 'новостей') : ''));
@@ -724,7 +731,10 @@ async function advance() {
     (typeof LOCAL_ORDER_RULES !== 'undefined' ? LOCAL_ORDER_RULES : []).forEach(rule => { if (rule.re.test(orders)) { if (rule.attack) flags.attack = true; if (rule.defend) flags.defend = true; } });
     /* люди действуют сами: проход по персонажам до расчёта боёв, их решения идут в механику */
     let npcOut = null;
-    if (AI && typeof aiNPCs === 'function') {
+    /* короткий ход с ИИ: решения людей придут вместе с итогом; на фронт сейчас действуют их решения прошлого хода */
+    const merged = !!AI && Date.parse(newClock) - Date.parse(S.clock) <= 864e5 + 1 && typeof aiAdvanceWithNPCs === 'function';
+    if (merged && S.npc_flags) { if (S.npc_flags.attack) flags.attack = true; if (S.npc_flags.defend) flags.defend = true; }
+    if (AI && !merged && typeof aiNPCs === 'function') {
       setBusy(true, 'Gemini: люди принимают решения…');
       try { npcOut = applyNPCs(await aiNPCs(S.clock, newClock), newClock, flags); }
       catch (e) { throw aiStop(e, 'решения людей'); }
@@ -756,7 +766,11 @@ async function advance() {
     let src = 'local';
     if (AI) {
       setBusy(true, 'Gemini: итог хода и донесения…');
-      try { r = await aiAdvance(step, newClock); src = 'gemini'; AI_LAST = 'работает'; }
+      try {
+        if (merged) { r = await aiAdvanceWithNPCs(step, newClock); const nf = {}; npcOut = applyNPCs({ npcs: r && r.npcs }, newClock, nf); S.npc_flags = nf; }
+        else { r = await aiAdvance(step, newClock); S.npc_flags = null; }
+        src = 'gemini'; AI_LAST = 'работает';
+      }
       catch (e) { throw aiStop(e, 'итог хода'); }
       renderAIBadge();
     } else r = localAdvance(step, newClock);
