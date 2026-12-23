@@ -1123,3 +1123,7 @@ body.chat-open{--chatw:440px}
 #map .clashring,#map .k-clash .spark,#map .trace .tring,#map .trace .tbox{animation-iteration-count:3}
 #truthPill{position:fixed;left:50%;top:calc(var(--top) + 12px);transform:translateX(-50%);z-index:60;background:#3a2f22;color:#f0dfb8;border:1px solid var(--amber);border-radius:99px;padding:5px 14px;font-size:12px}
 #truthPill:hover{background:#4a3c2a}
+#map .occfill{fill-opacity:.92;stroke:rgba(12,14,16,.8);stroke-width:1.2px;pointer-events:none}
+#map{transform-origin:0 0}
+#map{will-change:transform}
+#mapwrap{background:#13171a}

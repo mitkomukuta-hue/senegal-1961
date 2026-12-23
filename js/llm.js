@@ -32,8 +32,22 @@ async function geminiModels(key) {
   const body = await res.text();
   if (!res.ok) throw new Error(geminiError(null, res.status, body));
   const j = JSON.parse(body);
-  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name))
+  /* только текстовые модели Gemini; без картинок, голоса, эмбеддингов, экспериментов и служебных */
+  const all = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /^models\/gemini-/i.test(m.name)
+    && !/image|tts|audio|live|embed|exp|robotics|computer|thinking|learnlm|nano|banana|veo|aqa|-\d{3}$|latest/i.test(m.name))
     .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName || m.name }));
+  /* проверяем каждую коротким запросом: остаются только те, что реально отвечают на этом ключе */
+  const probe = async m => {
+    try {
+      const r = await fetch(GEMINI_BASE + '/models/' + encodeURIComponent(m.id) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 4 } }) });
+      return r.ok;
+    } catch (e) { return false; }
+  };
+  const ok = await Promise.all(all.map(probe));
+  const ver = id => { const v = /gemini-(\d+(?:\.\d+)?)/.exec(id); return v ? +v[1] : 0; };
+  const rank = id => ver(id) * 10 + (/pro/.test(id) ? 2 : /flash-lite/.test(id) ? 0 : /flash/.test(id) ? 1 : 0) - (/preview/.test(id) ? 0.5 : 0);
+  return all.filter((_, i) => ok[i]).sort((x, y) => rank(y.id) - rank(x.id));
 }
 
 /* та же сигнатура, что у встроенного sample(): (prompt, {signal}) → {text, truncated} */
@@ -99,13 +113,14 @@ function openAISettings() {
     const bar = el('div', 'aibar');
     const check = el('button', 'aibtn', 'Проверить ключ'); check.type = 'button';
     check.onclick = async () => {
-      st.textContent = 'Проверяю…';
+      st.textContent = 'Проверяю ключ и какие модели на нём отвечают…';
       try {
         const list = await geminiModels(key.value.trim());
-        if (!list.length) { st.textContent = 'Ключ принят, но моделей Gemini для генерации текста нет.'; return; }
-        const flash = list.find(m => /flash/i.test(m.id) && !/lite|image|tts|live|exp|preview/i.test(m.id)) || list[0];
-        setModels(list, c.model && list.some(m => m.id === c.model) ? c.model : flash.id);
-        st.textContent = 'Ключ работает. Моделей: ' + list.length + '.';
+        if (!list.length) { st.textContent = 'Ключ принят, но ни одна текстовая модель Gemini на нём сейчас не отвечает (возможно, исчерпан дневной лимит).'; return; }
+        /* для частых ходов лучше самая новая flash (у pro на бесплатном ключе очень мало запросов в день) */
+        const best = list.find(m => /flash/i.test(m.id) && !/lite|preview/i.test(m.id)) || list.find(m => /flash/i.test(m.id)) || list[0];
+        setModels(list, best.id);
+        st.textContent = 'Ключ работает. Отвечают моделей: ' + list.length + '. Выбрана ' + best.label + '.';
       } catch (e) { st.textContent = e.message; }
     };
     const ok = el('button', 'aibtn main', 'Сохранить'); ok.type = 'button';

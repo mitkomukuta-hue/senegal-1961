@@ -1,0 +1,173 @@
+'use strict';
+/* ============================================================
+   interwar.js — война между двумя государствами.
+   Две армии, общая граница — линия фронта. Сетка покрывает обе страны;
+   каждая клетка принадлежит той стране, чьи войска её держат.
+   Удары идут вдоль фронта по направлениям главного удара (к столице
+   противника, к выступам), инициатива меняется медленно и зависит от
+   сил сторон и растянутости. Занятая земля рисуется цветом захватчика
+   со штриховкой. Война кончается перемирием по линии фронта, мирным
+   договором (возврат земли) или капитуляцией одной из сторон.
+   ============================================================ */
+const InterWar = (() => {
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const chance = p => Math.random() < p;
+  const clampv = (v, a, b) => v < a ? a : v > b ? b : v;
+  const ST = new Map();
+  function area(r) { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a / 2); }
+  function scan(ring, x0, y0, dx, nx, ny, mark, val) {
+    for (let j = 0; j < ny; j++) {
+      const y = y0 + j * dx, xs = [];
+      for (let k = 0, m = ring.length - 1; k < ring.length; m = k++) { const a = ring[k], b = ring[m]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) { const i0 = Math.max(0, Math.ceil((xs[k] - x0) / dx)), i1 = Math.min(nx - 1, Math.floor((xs[k + 1] - x0) / dx)); for (let i = i0; i <= i1; i++) if (!mark[j * nx + i]) mark[j * nx + i] = val; }
+    }
+  }
+  /* сетка пары стран: own — чья это земля по праву (1 — A, 2 — B), 0 — вне обеих */
+  function statics(key, ringA, ringB) {
+    if (ST.has(key)) return ST.get(key);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    ringA.concat(ringB).forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    const dx = clampv(Math.sqrt(area(ringA) + area(ringB)) / 85, 0.03, 0.12);
+    const nx = Math.ceil((x1 - x0) / dx) + 3, ny = Math.ceil((y1 - y0) / dx) + 3; x0 -= dx; y0 -= dx;
+    const N = nx * ny, own = new Uint8Array(N);
+    scan(ringA, x0, y0, dx, nx, ny, own, 1); scan(ringB, x0, y0, dx, nx, ny, own, 2);
+    const kx = dx * 111.2 * Math.cos(((y0 + y1) / 2) * Math.PI / 180), ky = dx * 111.2;
+    let nA = 0, nB = 0; for (let k = 0; k < N; k++) { if (own[k] === 1) nA++; else if (own[k] === 2) nB++; }
+    const s = { key, x0, y0, dx, nx, ny, N, own, kx, ky, kd: Math.hypot(kx, ky), nA, nB };
+    ST.set(key, s); return s;
+  }
+  const nbr4 = (s, k) => { const i = k % s.nx, o = []; if (i > 0) o.push(k - 1); if (i < s.nx - 1) o.push(k + 1); if (k >= s.nx) o.push(k - s.nx); if (k + s.nx < s.N) o.push(k + s.nx); return o; };
+  /* общая граница, км: клетки A, соседствующие с клетками B */
+  function borderKm(s) { let n = 0; for (let k = 0; k < s.N; k++) if (s.own[k] === 1 && nbr4(s, k).some(q => s.own[q] === 2)) n++; return n * (s.kx + s.ky) / 2; }
+  function encode(g) { let out = '', cur = g[0], n = 0; for (let k = 0; k < g.length; k++) { if (g[k] === cur) n++; else { out += cur + ':' + n + ','; cur = g[k]; n = 1; } } return out + cur + ':' + n; }
+  function decode(s, rle) {
+    if (!rle) return null; const g = new Uint8Array(s.N); let k = 0;
+    for (const part of rle.split(',')) { const [v, n] = part.split(':').map(Number); g.fill(v, k, Math.min(s.N, k + n)); k += n; }
+    return k === s.N ? g : null;
+  }
+  function pinch(s, g, k, side, r) {
+    const i0 = k % s.nx, j0 = Math.floor(k / s.nx); let a = 0, t = 0;
+    for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) { if (i < 0 || j < 0 || i >= s.nx || j >= s.ny) continue; const q = j * s.nx + i; if (!g[q]) continue; t++; if (g[q] === side) a++; }
+    return t ? a / t : 0;
+  }
+  /* удар: участок фронта выбирается по направлению главного удара и по «клещам», затем наступление расходится от него по дальности */
+  function op(s, g, side, budgetKm, aim) {
+    const tgt = side === 1 ? 2 : 1, front = [];
+    for (let k = 0; k < s.N; k++) if (g[k] === tgt && nbr4(s, k).some(q => g[q] === side)) front.push(k);
+    if (!front.length) return 0;
+    const pick = []; for (let t = 0; t < 40; t++) pick.push(front[Math.floor(Math.random() * front.length)]);
+    const near = k => { const dx = (k % s.nx) - (aim % s.nx), dy = Math.floor(k / s.nx) - Math.floor(aim / s.nx); return 1 / (1 + Math.hypot(dx, dy) / 10); };
+    const ws = pick.map(k => Math.pow(0.25 + pinch(s, g, k, side, 3), 3) * Math.pow(near(k), 2)), tot = ws.reduce((a, b) => a + b, 0);
+    let r = Math.random() * tot, seed = pick[0]; for (let t = 0; t < pick.length; t++) { r -= ws[t]; if (r <= 0) { seed = pick[t]; break; } }
+    const salt = Math.random() * 1000, jit = k => 0.75 + 0.5 * ((Math.sin(k * 12.9898 + salt) * 43758.5453 % 1 + 1) % 1);
+    const dist = new Map([[seed, 0]]), h = [[0, seed]], taken = [];
+    while (h.length) {
+      h.sort((a, b) => b[0] - a[0]); const [d, k] = h.pop(); if (d > dist.get(k)) continue;
+      taken.push(k); if (taken.length > 3000) break;
+      const i = k % s.nx, j = Math.floor(k / s.nx);
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        if (!a && !b) continue; const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= s.nx || jj >= s.ny) continue;
+        const q = jj * s.nx + ii; if (g[q] !== tgt) continue;
+        /* своя земля обороняется упорнее чужой */
+        const home = s.own[q] === tgt ? 1.35 : 0.8;
+        const c = (a && b ? s.kd : a ? s.kx : s.ky) * jit(q) * home * (1.2 - 0.8 * pinch(s, g, q, side, 2));
+        const nd = d + c; if (nd > budgetKm) continue;
+        if (!dist.has(q) || nd < dist.get(q)) { dist.set(q, nd); h.push([nd, q]); }
+      }
+    }
+    taken.forEach(k => { g[k] = side; });
+    return taken.length;
+  }
+  function clean(s, g) {
+    const src = g.slice();
+    for (let k = 0; k < s.N; k++) {
+      if (!src[k]) continue; const i = k % s.nx; if (i === 0 || i === s.nx - 1 || k < s.nx || k >= s.N - s.nx) continue;
+      let a = 0, b = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { if (!x && !y) continue; const v = src[k + y * s.nx + x]; if (v === 1) a++; else if (v === 2) b++; }
+      if (src[k] === 1 && b >= 6) g[k] = 2; else if (src[k] === 2 && a >= 6) g[k] = 1;
+    }
+    /* отрезанные клочки чужой земли без связи со своими сдаются */
+    const seen = new Uint8Array(s.N);
+    for (let k0 = 0; k0 < s.N; k0++) {
+      if (seen[k0] || !g[k0] || g[k0] === s.own[k0]) continue;
+      const side = g[k0], cells = [k0]; seen[k0] = 1; let linked = false;
+      for (let h = 0; h < cells.length; h++) nbr4(s, cells[h]).forEach(q => { if (g[q] === side && s.own[q] === side) linked = true; if (!seen[q] && g[q] === side && s.own[q] !== side) { seen[q] = 1; cells.push(q); } });
+      if (!linked && cells.length < 40) cells.forEach(k => { g[k] = s.own[k]; });
+    }
+  }
+  /* контур занятой земли стороны side внутри страны owner (крупнейший участок) */
+  function ringOf(s, g, side, owner) {
+    const v = new Float32Array(s.N); let any = 0;
+    for (let k = 0; k < s.N; k++) { const on = g[k] === side && s.own[k] === owner; v[k] = on ? -1 : 1; if (on) any++; }
+    if (any < 3) return null;
+    const rings = FrontModel.contours({ nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, dx: s.dx, v }, 0, { iter: 2, minKm2: 30 });
+    if (!rings.length) return null;
+    const best = rings.sort((a, b) => area(b) - area(a))[0];
+    const K = best.map(FrontModel.toKm), P = FrontModel.simplify(K, Math.max(2, s.kx * 0.5));
+    return (P.length >= 4 ? P : K).map(q => { const ll = FrontModel.toLL(q); return [Math.round(ll[0] * 1000) / 1000, Math.round(ll[1] * 1000) / 1000]; });
+  }
+  const cellOf = (s, lon, lat) => { const i = Math.round((lon - s.x0) / s.dx), j = Math.round((lat - s.y0) / s.dx); return i >= 0 && j >= 0 && i < s.nx && j < s.ny ? j * s.nx + i : -1; };
+  /* ближайшая к точке клетка страны */
+  function anchorCell(s, owner, lon, lat) {
+    let k = cellOf(s, lon, lat); if (k >= 0 && s.own[k] === owner) return k;
+    let best = -1, bd = 1e9; for (let q = 0; q < s.N; q++) if (s.own[q] === owner) { const d = Math.hypot((q % s.nx) - (k % s.nx), Math.floor(q / s.nx) - Math.floor(k / s.nx)); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+
+  /* можно ли воевать: нужна общая сухопутная граница не короче ~120 км */
+  function canFight(a, b, ringA, ringB) { const s = statics(a + '|' + b, ringA, ringB); return borderKm(s) >= 120; }
+
+  /* новая война. iw: { a, b, from, mom, str, cap } */
+  function create(a, b, ringA, ringB, capA, capB) {
+    const s = statics(a + '|' + b, ringA, ringB);
+    const sa = Math.sqrt(s.nA) * rnd(0.7, 1.3), sb = Math.sqrt(s.nB) * rnd(0.7, 1.3);
+    const iw = { a, b, str: [sa, sb], mom: rnd(0.15, 0.4), capA: capA ? anchorCell(s, 1, capA[0], capA[1]) : -1, capB: capB ? anchorCell(s, 2, capB[0], capB[1]) : -1, months: 0, grid: null };
+    if (iw.capA < 0) iw.capA = anchorCell(s, 1, ringA[0][0], ringA[0][1]);
+    if (iw.capB < 0) iw.capB = anchorCell(s, 2, ringB[0][0], ringB[0][1]);
+    return iw;
+  }
+  /* шаг войны: месяцы боёв. Возвращает { polyAinB, polyBinA, events } */
+  function step(iw, ringA, ringB, years, ai) {
+    const s = statics(iw.a + '|' + iw.b, ringA, ringB);
+    let g = decode(s, iw.grid); if (!g) g = s.own.slice();
+    const ev = [];
+    const months = Math.max(1, Math.min(600, Math.round(years * 12)));
+    for (let m = 0; m < months && !iw.frozen && !iw.ended; m++) {
+      iw.months++;
+      let inB = 0, inA = 0; for (let k = 0; k < s.N; k++) { if (g[k] === 1 && s.own[k] === 2) inB++; else if (g[k] === 2 && s.own[k] === 1) inA++; }
+      const shB = inB / s.nB, shA = inA / s.nA;
+      /* инициатива: силы сторон, растянутость наступающего, усталость; без ИИ — медленный дрейф */
+      if (!ai) {
+        const base = (iw.str[0] - iw.str[1]) / (iw.str[0] + iw.str[1]);
+        iw.mom = clampv(iw.mom * 0.97 + base * 0.02 - (shB - shA) * 0.08 + rnd(-0.05, 0.05), -1, 1);
+      }
+      const nOps = chance(0.6) ? 2 : 1;
+      for (let t = 0; t < nOps; t++) {
+        const aAtt = chance(clampv(0.5 + 0.45 * iw.mom, 0.08, 0.92));
+        const side = aAtt ? 1 : 2, r = Math.abs(iw.mom);
+        if (!chance(0.35 + 0.4 * (aAtt ? Math.max(0, iw.mom) : Math.max(0, -iw.mom)) + 0.15)) continue;
+        const km = rnd(25, 70) * (0.6 + r) * (s.dx / 0.06);
+        /* главный удар — к столице противника; иногда — чтобы вернуть свою землю */
+        const aim = aAtt ? (shA > 0.02 && chance(0.5) ? iw.capA : iw.capB) : (shB > 0.02 && chance(0.5) ? iw.capB : iw.capA);
+        op(s, g, side, km, aim);
+      }
+      clean(s, g);
+      /* окончание войны */
+      let inB2 = 0, inA2 = 0; for (let k = 0; k < s.N; k++) { if (g[k] === 1 && s.own[k] === 2) inB2++; else if (g[k] === 2 && s.own[k] === 1) inA2++; }
+      const sB2 = inB2 / s.nB, sA2 = inA2 / s.nA, yrs = iw.months / 12;
+      if (!ai) {
+        if (g[iw.capB] === 1 && sB2 > 0.2 && chance(0.25)) { iw.ended = 'capB'; ev.push({ type: 'capitulation', loser: 'b' }); break; }
+        if (g[iw.capA] === 2 && sA2 > 0.2 && chance(0.25)) { iw.ended = 'capA'; ev.push({ type: 'capitulation', loser: 'a' }); break; }
+        if (yrs > 0.4 && sB2 < 0.003 && sA2 < 0.003 && chance(0.15)) { iw.ended = 'status_quo'; ev.push({ type: 'peace', how: 'status_quo' }); break; }
+        if (yrs > 0.6 && Math.abs(iw.mom) < 0.25 && chance(0.03 + 0.01 * Math.min(5, yrs))) {
+          if (chance(0.5)) { iw.ended = 'treaty'; g = s.own.slice(); ev.push({ type: 'peace', how: 'treaty' }); }
+          else { iw.frozen = true; ev.push({ type: 'ceasefire' }); }
+          break;
+        }
+      }
+    }
+    iw.grid = encode(g);
+    return { polyAinB: ringOf(s, g, 1, 2), polyBinA: ringOf(s, g, 2, 1), events: ev, shares: [0, 0] };
+  }
+  return { canFight, create, step };
+})();

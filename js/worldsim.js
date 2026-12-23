@@ -93,6 +93,7 @@ const WorldSim = (() => {
         const lk = lastKey(f); if (Date.parse(lk[0]) > t || isSeed(lk[1])) return;
         const k = keyOf(R, f);
         let d = Wt.sit_dyn[k];
+        if (d && d.iw) return;
         if (!d) d = Wt.sit_dyn[k] = { since: lk[0], poly: lk[1].map(p => p.slice()), mom: rnd(-0.3, 0.15), frozen: false, ended: null };
         if (d.ended) return;
         sides.push({ f, d, idx: i + 1 });
@@ -217,7 +218,7 @@ const WorldSim = (() => {
   const FACTION_NAMES = ['Фронт национального спасения', 'Народная армия освобождения', 'Революционный совет', 'Движение за демократию', 'Союз северных племён', 'Исламский фронт', 'Патриотический фронт', 'Армия сопротивления', 'Объединённый фронт', 'Народное движение за единство', 'Повстанцы мятежного гарнизона', 'Ополчение юга'];
   function addFaction(sid, toISO, opt) {
     opt = opt || {};
-    const def = (W().dyn_sits || []).find(d => d.id === sid); if (!def) return false;
+    const def = (W().dyn_sits || []).find(d => d.id === sid); if (!def || def.iw) return false;
     const R = REGION_SITUATIONS.find(x => x.id === sid); if (!R || (R.fronts || []).length >= 4) return false;
     const ring = mainRing(def.iso); if (!ring) return false;
     const c = centroid(ring), A = area(ring), D = DIRS[Math.floor(Math.random() * 4)];
@@ -243,22 +244,55 @@ const WorldSim = (() => {
     setCountry(iso, { note: how + ' ' + year(toISO) + '; ' + i.split(':')[0] });
     return i;
   }
-  /* война между государствами: наступающая армия занимает приграничный район соседа (штриховка цветом оккупанта) */
+  /* война между государствами (interwar.js): две армии, фронт по общей границе, занятое — цветом захватчика со штриховкой.
+     На карте это две «оккупации»: A в стране B и B в стране A; обе считаются одной сеткой. */
+  const capOf = iso => { const c = typeof AFRICA_CITIES !== 'undefined' && AFRICA_CITIES.find(x => x[3] === iso && x[4] === 1); return c ? [c[1], c[2]] : null; };
   function startInterstate(att, def, toISO, opt) {
     opt = opt || {};
-    const rd = mainRing(def), ra = mainRing(att); if (!rd || !ra) return false;
-    const ca = centroid(ra), cd = centroid(rd), A = area(rd);
-    let best = null, bd = 1e9; rd.forEach(p => { const d = Math.hypot(p[0] - ca[0], p[1] - ca[1]); if (d < bd) { bd = d; best = p; } });
-    const seed = [best[0] + (cd[0] - best[0]) * 0.12, best[1] + (cd[1] - best[1]) * 0.12], r = Math.sqrt(A) * rnd(0.08, 0.16);
-    const poly = []; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, rr = r * rnd(0.7, 1.25); poly.push([seed[0] + Math.cos(a) * rr, seed[1] + Math.sin(a) * rr]); }
-    const n = (W().dyn_sits || []).length + 1, from = toISO.slice(0, 10), na = nameOf(att), nd = nameOf(def);
-    const def0 = { id: 'dyn' + n, iso: def, from, poly, title: opt.title || (na + ' — ' + nd + ': пограничная война'), summary: opt.text || (na + ' атакует соседа: войска перешли границу и заняли приграничный район.'), gov: nd, ins: na, insName: 'Войска: ' + na, govShort: nd, insShort: na, insGen: na, kind: 'foreign', occupier: att };
-    W().dyn_sits = (W().dyn_sits || []).concat([def0]);
-    addDynSituation(def0);
-    W().sit_dyn = W().sit_dyn || {}; W().sit_dyn[def0.id + '|f'] = { since: from, poly: poly.slice(), mom: rnd(-0.1, 0.3), frozen: false, ended: null };
-    W().conflict_status = W().conflict_status || {}; W().conflict_status[def0.id + '|foreign'] = { class: 'occupation', occupier: att };
-    news(toISO, def, 'war', def0.title + '. ' + def0.summary, { name: 'Война', lon: seed[0], lat: seed[1], type: 'war', days: 240 });
+    if (typeof InterWar === 'undefined') return false;
+    const ra = mainRing(att), rd = mainRing(def); if (!ra || !rd) return false;
+    const Wt = W(); Wt.iwars = Wt.iwars || {};
+    if (Object.values(Wt.iwars).some(w => !w.ended && ((w.a === att && w.b === def) || (w.a === def && w.b === att)))) return false;
+    if (!InterWar.canFight(att, def, ra, rd)) return false;
+    const na = nameOf(att), nd = nameOf(def), n = (Wt.dyn_sits || []).length + 1, id = 'iw' + n, from = toISO.slice(0, 10);
+    const iw = InterWar.create(att, def, ra, rd, capOf(att), capOf(def)); iw.id = id; iw.from = from; iw.title = opt.title || (na + ' — ' + nd + ': война');
+    Wt.iwars[id] = iw;
+    const c = centroid(rd), ph = [[c[0], c[1]], [c[0] + 0.01, c[1]], [c[0], c[1] + 0.01]];
+    const mk = (sfx, iso, occ, nOcc, nIso) => ({ id: id + sfx, iso, from, poly: ph, title: iw.title, summary: opt.text || (na + ' начала войну против страны «' + nd + '».'), gov: nIso, ins: 'войска: ' + nOcc, insName: 'Войска: ' + nOcc, govShort: nIso, insShort: nOcc, insGen: nOcc, kind: 'foreign', occupier: occ, iw: id });
+    const sA = mk('a', def, att, na, nd), sB = mk('b', att, def, nd, na);
+    Wt.dyn_sits = (Wt.dyn_sits || []).concat([sA, sB]);
+    [sA, sB].forEach(d => { addDynSituation(d); Wt.sit_dyn = Wt.sit_dyn || {}; Wt.sit_dyn[d.id + '|f'] = { since: from, poly: null, mom: 0, frozen: false, ended: null, iw: id }; });
+    const cp = (() => { const ca = centroid(ra); return [(ca[0] + c[0]) / 2, (ca[1] + c[1]) / 2]; })();
+    news(toISO, def, 'war', iw.title + '. ' + (opt.text || (na + ' атакует соседа; бои идут вдоль общей границы.')), { name: 'Война', lon: cp[0], lat: cp[1], type: 'war', days: 240 });
     return true;
+  }
+  function stepInterwars(toISO, years, ai) {
+    const Wt = W(); if (!Wt.iwars || typeof InterWar === 'undefined') return;
+    Object.values(Wt.iwars).forEach(iw => {
+      if (iw.ended && iw.ended !== 'frozen') return;
+      const ra = mainRing(iw.a), rb = mainRing(iw.b); if (!ra || !rb) return;
+      const dA = (Wt.sit_dyn || {})[iw.id + 'a|f'], dB = (Wt.sit_dyn || {})[iw.id + 'b|f']; if (!dA || !dB) return;
+      /* с ИИ инициативу и исход задаёт режиссёр мира (через trend/end по этим конфликтам) */
+      if (ai) { iw.mom = clampv(((dA.mom || 0) - (dB.mom || 0)) / 2 || iw.mom, -1, 1); if (dA.frozen || dB.frozen) iw.frozen = true; if ((dA.ended || dB.ended) && !iw.ended) iw.ended = 'ai'; }
+      const r = InterWar.step(iw, ra, rb, years, ai);
+      dA.poly = r.polyAinB; dB.poly = r.polyBinA;
+      const na = nameOf(iw.a), nb = nameOf(iw.b), c = centroid(rb);
+      r.events.forEach(e => {
+        if (e.type === 'capitulation') {
+          const loser = e.loser === 'a' ? iw.a : iw.b, winner = e.loser === 'a' ? iw.b : iw.a;
+          dA.frozen = dB.frozen = true;
+          news(toISO, loser, 'war', iw.title + ': ' + nameOf(loser) + ' капитулирует — войска противника у столицы. ' + nameOf(winner) + ' удерживает занятые районы; правительство побеждённых в отставке.', { name: 'Капитуляция', lon: c[0], lat: c[1], type: 'war', days: 300 });
+          setCountry(loser, { note: 'поражение в войне с соседом, ' + year(toISO) });
+        } else if (e.type === 'peace') {
+          dA.ended = dB.ended = toISO; dA.poly = dB.poly = null;
+          news(toISO, iw.b, 'diplomacy', iw.title + ': ' + (e.how === 'treaty' ? 'мирный договор; войска отводятся, граница прежняя.' : 'бои затихли, войска вернулись на свои позиции; граница прежняя.'), { name: 'Мир', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
+        } else if (e.type === 'ceasefire') {
+          dA.frozen = dB.frozen = true;
+          news(toISO, iw.b, 'diplomacy', iw.title + ': перемирие по линии фронта; занятые районы остаются за теми, кто их держит.', { name: 'Перемирие', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
+        }
+      });
+      if (!r.events.length && !iw.frozen && !iw.ended) { if (!dA.poly && !dB.poly) { /* фронт стоит по границе */ } }
+    });
   }
   const warActive = (iso, t) => REGION_SITUATIONS.some(R => R.iso === iso && (!R.from || Date.parse(R.from) <= t) && (!R.to || Date.parse(R.to) > t) && (R.fronts || []).some(f => { if (f.kind === 'gov' || f.nofront) return false; const d = (W().sit_dyn || {})[R.id + '|' + f.id]; if (d) return !d.ended; const lk = lastKey(f); return lk && !isSeed(lk[1]); }));
 
@@ -311,12 +345,12 @@ const WorldSim = (() => {
       if (!atWar && chance(P(pWar))) { startWar(iso, toISO, chance(0.25) ? 'secession' : 'civil'); return; }
       if (atWar && chance(P(0.06))) { const R = REGION_SITUATIONS.filter(x => x.dyn && x.iso === iso && (!x.to || Date.parse(x.to) > t)).pop(); if (R && addFaction(R.id, toISO)) return; }
       /* война с соседом: чаще, когда сосед ослаблен смутой или сменой власти */
-      const nbs = neighbours(iso, isos);
+      const nbs = neighbours(iso, isos).filter(j => typeof InterWar !== 'undefined' && mainRing(j) && InterWar.canFight(iso, j, mainRing(iso), mainRing(j)));
       const weak = nbs.filter(j => warActive(j, t) || recent(Wt.ws.coup[j], 2));
       if (!atWar && nbs.length && chance(P(0.004 + 0.01 * weak.length))) {
         const tg = (weak.length && chance(0.7) ? weak : nbs)[Math.floor(Math.random() * (weak.length && chance(0.7) ? weak.length : nbs.length))] || nbs[0];
         const why = warActive(tg, t) ? 'под предлогом защиты границы от мятежников' : recent(Wt.ws.coup[tg], 2) ? 'воспользовавшись переворотом у соседа' : 'из-за спорного участка границы';
-        if (startInterstate(iso, tg, toISO, { text: nm + ' атакует соседа: войска перешли границу ' + why + ' и заняли приграничный район.' })) return;
+        if (startInterstate(iso, tg, toISO, { text: nm + ' атакует соседа: войска перешли границу ' + why + '; бои идут по обе стороны границы.' })) return;
       }
       if (chance(P(0.05))) {
         const cr = ['массовые забастовки и беспорядки в столице', 'чрезвычайное положение после столкновений на границе', 'тяжёлый экономический кризис: задержки зарплат, очереди за хлебом', 'студенческие волнения, закрыт университет', 'раскол в правящей партии'];
@@ -351,6 +385,7 @@ const WorldSim = (() => {
     const years = Math.max(1, (Date.parse(toISO) - Date.parse(fromISO)) / 3.6e6) / YEAR_H, n0 = (S.news || []).length;
     WIN = [Date.parse(fromISO), Date.parse(toISO)];
     stepSituations(fromISO, toISO, years, !!opt.ai);
+    stepInterwars(toISO, years, !!opt.ai);
     /* с ИИ решения о странах и новых войнах принимает режиссёр мира (aiWorld); здесь — только запасной режим */
     if (!opt.ai) stepCountries(toISO, years);
     if (opt.ai) WIN = null;

@@ -146,6 +146,19 @@ const MapView = (() => {
   }
 
   /* ---------- текстуры: размер в пикселях обновляется только после остановки камеры ---------- */
+  /* цвет страны-захватчика — как она закрашена на карте */
+  function occupierColor(iso) {
+    if (!iso || !/^[A-Z]{3}$/.test(iso) || !svg) return null;
+    const st = typeof countryStatus === 'function' ? countryStatus(iso) : null;
+    if (st && st[0] === 'independent' && typeof INDEP_COL !== 'undefined' && INDEP_COL[iso]) return INDEP_COL[iso];
+    const p = svg.querySelector('.cty.afr[data-iso="' + iso + '"]'); if (!p) return null;
+    const f = getComputedStyle(p).fill; return f && f !== 'none' ? f : null;
+  }
+  function occPattern(iso, col) {
+    const id = 'pOccC' + iso;
+    if (!defs.querySelector('#' + id)) pattern(id, 9, 9, 45, p => sv('line', { x1: 0, y1: 0, x2: 0, y2: 9, stroke: 'rgba(12,14,16,.55)', 'stroke-width': 2.2 }, p)), updatePatterns();
+    return id;
+  }
   function pattern(id, w, h, rot, draw) { const p = sv('pattern', { id, width: w, height: h, patternUnits: 'userSpaceOnUse' }, defs); draw(p); pats.push({ el: p, rot }); return p; }
   function buildDefs() {
     defs = sv('defs', {}, svg);
@@ -1045,6 +1058,17 @@ const MapView = (() => {
     drawSelection();
   }
   /* во время движения: мир — одной матрицей, значки и линии — пересчётом; подписи скрыты */
+  /* зум колесом: между полными перерисовками карта масштабируется как готовая картинка (на видеокарте),
+     полный кадр — не чаще ~7 раз в секунду и сразу после остановки */
+  let cssBase = null, cssT = 0;
+  function cssFrame(now) {
+    /* полный кадр — только когда картинка заметно «поплыла»: сильно отдалились (видны пустые края) или сильно приблизились (размыто) */
+    const kk = cssBase ? cam.s / cssBase.s : 1;
+    if (!cssBase || kk < 0.86 || kk > 2.2) { clearCss(); quickFrame(); cssBase = Object.assign({}, cam); cssT = now; return; }
+    const k = cam.s / cssBase.s, tx = W / 2 - W / 2 * k + (cssBase.x - cam.x) * cam.s, ty = H / 2 - H / 2 * k + (cssBase.y - cam.y) * cam.s;
+    svg.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(5)})`;
+  }
+  function clearCss() { if (cssBase) { cssBase = null; svg.style.transform = ''; } }
   function quickFrame() {
     applyWorld(); updateLevel(); updatePatterns(); updateRiverWidths(); positionItems(); drawLines(); followLabels();
   }
@@ -1410,8 +1434,8 @@ const MapView = (() => {
     settleT = setTimeout(() => requestAnimationFrame(() => {
       /* камера ещё движется (перетаскивание, полёт, зум) — не раскладываем подписи по устаревшему кадру */
       if ((dragging && dragMoved) || fly || tgt || raf) { scheduleSettle(); return; }
-      moving = false; svg.classList.remove('moving'); fullScreen();
-    }), 90);
+      moving = false; svg.classList.remove('moving'); if (cssBase) { clearCss(); quickFrame(); } fullScreen();
+    }), cssBase ? 60 : 90);
   }
   function loop() {
     if (raf) return;
@@ -1431,14 +1455,14 @@ const MapView = (() => {
       }
       if (frontT < 1) { frontT = Math.min(1, frontT + 1 / 54); more = true; if (frontT >= 1) frontDispFrom = null; }
       if (moveT < 1) { moveT = Math.min(1, moveT + 1 / 54); more = true; if (moveT >= 1) items.forEach(it => { it.fx = it.fy = null; }); }
-      quickFrame();
+      if (tgt && !fly && !dragging && frontT >= 1 && moveT >= 1) cssFrame(now); else { clearCss(); quickFrame(); }
       if (more) { startMoving(); loop(); } else scheduleSettle();
     });
   }
   function flyTo(target, ms) {
     target = clampCam(Object.assign({}, target)); tgt = null;
     if (reduceMotion() || !ms) { cam = target; fly = null; quickFrame(); fullScreen(); return; }
-    startMoving();
+    startMoving(); clearCss();
     fly = { from: Object.assign({}, cam), to: target, t0: performance.now(), ms };
     loop();
   }
@@ -1452,7 +1476,7 @@ const MapView = (() => {
     /* мгновенный отклик: часть шага применяется сразу, без ожидания кадра */
     const s1 = Math.exp(Math.log(cam.s) + (Math.log(s) - Math.log(cam.s)) * 0.45);
     cam = clampCam({ x: w[0] - (sx - W / 2) / s1, y: w[1] - (sy - H / 2) / s1, s: s1 });
-    quickFrame();
+    cssFrame(performance.now());
     loop();
   }
   function bindInput() {
@@ -1473,7 +1497,7 @@ const MapView = (() => {
       if (!c) return;
       hideTip(); if (cb.on_select) cb.on_select('country', c.iso, e);
     });
-    svg.addEventListener('pointerdown', e => { if (e.button !== 0) return; fly = null; tgt = null; dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragMoved = false; });
+    svg.addEventListener('pointerdown', e => { if (e.button !== 0) return; fly = null; tgt = null; if (cssBase) { clearCss(); quickFrame(); } dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragMoved = false; });
     window.addEventListener('pointermove', e => {
       if (!dragging) return;
       const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
@@ -1819,7 +1843,12 @@ const MapView = (() => {
         /* гражданская война и объединённые очаги — полноценная заливка цветом стороны; внешняя оккупация — только редкая штриховка цветом оккупанта */
         const cc = ccOf(R, f), solid = cc.cls === 'civil_war' || cc.cls === 'union', col = factionColor(R.id, f);
         const fill = sv('path', { d, class: solid ? 'facfill' : 'sz nos', fill: solid ? col : 'transparent' }, g);
-        if (cc.cls === 'occupation') sv('path', { d, class: 'szh', fill: FAC_COL[cc.occupier] ? 'url(#pOccThin' + cc.occupier + ')' : 'url(#pOccThin)' }, g);
+        if (cc.cls === 'occupation') {
+          /* занятая чужой страной земля: цвет захватчика и штриховка */
+          const oc = occupierColor(cc.occupier);
+          if (oc) { sv('path', { d, class: 'occfill', fill: oc }, g); sv('path', { d, class: 'szh', fill: 'url(#' + occPattern(cc.occupier, oc) + ')' }, g); }
+          else sv('path', { d, class: 'szh', fill: FAC_COL[cc.occupier] ? 'url(#pOccThin' + cc.occupier + ')' : 'url(#pOccThin)' }, g);
+        }
         const mv = frontMoved(f, sitT);
         const tipF = () => ({ t: f.name, l: [(R.sides[f.kind] || '') + ' · на ' + fmtDate(sitT), mv ? 'линия фронта сдвинулась ' + fmtDate(dateMs(mv)) : 'линия фронта без изменений с начала наблюдения'] });
         bindHit(fill, OCC_KINDS.includes(f.kind) ? 'faction' : 'sit', OCC_KINDS.includes(f.kind) ? R.id + '|' + f.kind : id, tipF);
