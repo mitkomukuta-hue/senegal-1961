@@ -102,7 +102,7 @@ function openSettings() {
     const ng = el('button', 'btn danger', 'Новая игра'); ng.type = 'button'; let armed = false;
     ng.onclick = () => {
       if (!armed) { armed = true; ng.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { armed = false; ng.textContent = 'Новая игра'; }, 3500); return; }
-      S = newGame(); WorldSim.restore(); staffTab = 'brief'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
+      S = newGame(); WorldSim.restore(); staffView = 'main'; staffMode = 'talk'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
     };
     row.append(ng); g.append(row);
     /* ИИ-ведущий: подключение здесь, а не в штабе */
@@ -268,7 +268,7 @@ function renderDebug() {
    очередь и исполнение прошлых) и «Ведущий» (вне игры). Названия мест в тексте ведут на карту. */
 const TAB_KINDS = { inbox: ['sum', 'disp', 'sys', 'ask'], talk: ['me', 'npc'], gm: ['meooc', 'gm'] };
 const tabOf = m => m.tab || Object.keys(TAB_KINDS).find(t => TAB_KINDS[t].includes(m.kind)) || 'inbox';
-let staffTab = 'brief', inboxFrom = '';
+let inboxFrom = '';
 const pins = () => (S.ui.pins = S.ui.pins || []);
 /* места, известные карте: точки Сенегала и города Африки; ищем по основе слова, чтобы ловить падежи */
 let placeRx = null, placeMap = null;
@@ -314,7 +314,9 @@ function msgEl(m, opt) {
   opt = opt || {};
   const d = el('div', 'msg ' + (m.kind === 'disp' ? 'disp' : m.kind));
   if (m.kind === 'sum') {
-    const h = el('div', 'mh'); h.append(el('span', '', 'Итог хода · ' + fmtDT(m.time))); if (m.seq) h.append(pinBtn(m));
+    const h = el('div', 'mh'); h.append(el('span', '', 'Итог хода · ' + fmtDT(m.time)));
+    if (m.src) h.append(el('span', 'srcTag ' + (m.src === 'gemini' ? 'ok' : 'loc'), m.src === 'gemini' ? 'составил Gemini' : 'составлен локально, без ИИ'));
+    if (m.seq) h.append(pinBtn(m));
     d.append(h); if (m.headline) d.append(el('b', '', m.headline));
     d.append(richText('p', m.text));
   } else if (m.kind === 'disp') {
@@ -361,46 +363,72 @@ function avatar(p) { const i = el('i', 'av', p.id ? initials(p.name) : '∗'); l
 function frontShare() {
   try { const L = S.player_known.map.political; if (!L || !L.ctl || typeof WarSim === 'undefined') return null; const g = WarSim.gridOf(L); return g ? WarSim.share(g) : null; } catch (e) { return null; }
 }
-/* правая колонка штаба: положение дел коротко — война в Сенегале, решения, приказы, мир */
+/* ===== штаб: одна лента «что происходит» + поле ввода; справа — положение, очередь приказов, люди, кнопка хода ===== */
 function enemyName() { return 'Сторонники Фаля'; }
-function renderBoard() {
-  const b = $('#sboard'); b.textContent = '';
-  const card = (cls, title, fn) => { const c = el(fn ? 'button' : 'div', 'scard ' + (cls || '')); if (fn) { c.type = 'button'; c.onclick = fn; } c.append(el('small', '', title)); b.append(c); return c; };
-  /* война у нас: кто противник, сколько держит, куда идёт */
-  const sh = frontShare(), prev = S.ui.shareBefore;
-  const E = S.world_truth && S.world_truth.enemy;
-  if (sh != null) {
-    const c = card('war', 'Война в Сенегале', () => { if (typeof setView === 'function') setView('sen'); else MapView.focus(-14.4, 14.4, 60); });
-    if (sh < 0.005 || (E && E.defeated)) { c.append(el('b', '', 'Боёв нет'), el('em', '', 'противник разбит; остатки могут уйти в подполье')); }
-    else {
-      const pct = Math.round(sh * 1000) / 10, d = prev != null ? Math.round((sh - prev) * 1000) / 10 : 0;
-      c.append(el('span', 'who', enemyName()), el('b', '', 'держат ' + pct + '% страны'));
-      const bar = el('div', 'sbar'); const fill = el('i'); fill.style.width = Math.min(100, sh * 100) + '%'; bar.append(fill); c.append(bar);
-      c.append(el('em', d > 0 ? 'bad' : d < 0 ? 'good' : '', prev == null ? 'после первого хода будет видно, куда идёт фронт' : d > 0 ? 'противник продвинулся: +' + d + '% за ход' : d < 0 ? 'наши продвинулись: −' + (-d) + '% у противника' : 'фронт стоит'));
-    }
-  }
-  const ask = lastAsk();
-  if (ask) { const c = card('ask', 'Ждёт решения', () => setStaffTab('brief')); c.append(el('b', '', String(ask.text).replace(/^Ждут? вашего решения:\s*/i, '').slice(0, 90) + (String(ask.text).length > 90 ? '…' : ''))); }
-  { const c = card('', 'Приказы к исполнению', () => setStaffTab('orders')); c.append(el('b', '', S.pending.length ? String(S.pending.length) : 'нет'), el('em', '', S.pending.length ? 'выполнятся при «Далее»' : 'запишите в разделе «Приказы»')); }
-  { const nn = S.news_unread || 0; const c = card(nn ? 'news' : '', 'Мир', () => setStaffTab('world')); c.append(el('b', '', nn ? nn + ' ' + plural(nn, 'новость', 'новости', 'новостей') : 'без новостей'), el('em', '', nn ? 'с прошлого просмотра' : 'всё прочитано')); }
-}
+let staffMode = 'talk';
 function plural(n, a, b, c) { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; }
 function lastAsk() {
   for (let i = S.chat.length - 1; i >= 0; i--) { const m = S.chat[i]; if (m.kind === 'ask') return m.time === S.clock ? m : null; if (m.kind === 'sum') return null; }
   return null;
 }
+function renderBoard() {
+  const b = $('#sboard'); b.textContent = '';
+  const box = (cls, title) => { const c = el('section', 'scard ' + (cls || '')); c.append(el('h5', '', title)); b.append(c); return c; };
+  if (aiErr) {
+    const c = box('err', 'Ход не сделан');
+    c.append(el('p', 'sub', aiErr.text));
+    const r = el('div', 'brow');
+    if (aiErr.retry) { const a = el('button', 'act main', 'Повторить ход'); a.type = 'button'; a.onclick = () => advance(); r.append(a); }
+    const s2 = el('button', 'act', 'Настройки ИИ'); s2.type = 'button'; s2.onclick = () => openAISettings(); r.append(s2);
+    c.append(r);
+  }
+  /* война в Сенегале: кто, сколько, куда */
+  const sh = frontShare(), prev = S.ui.shareBefore, E = S.world_truth && S.world_truth.enemy;
+  if (sh != null) {
+    const c = box('war', 'Война в Сенегале');
+    if (sh < 0.005 || (E && E.defeated)) c.append(el('p', 'big', 'Боёв нет'), el('p', 'sub', 'противник разбит'));
+    else {
+      const pct = Math.round(sh * 1000) / 10, d = prev != null ? Math.round((sh - prev) * 1000) / 10 : 0;
+      c.append(el('p', 'who', enemyName() + ' держат ' + pct + '% страны'));
+      const bar = el('div', 'sbar'); const fill = el('i'); fill.style.width = Math.min(100, sh * 100) + '%'; bar.append(fill); c.append(bar);
+      c.append(el('p', 'sub ' + (d > 0 ? 'bad' : d < 0 ? 'good' : ''), prev == null ? 'изменения будут видны после хода' : d > 0 ? 'за ход противник занял ещё ' + d + '%' : d < 0 ? 'за ход наши отбили ' + (-d) + '%' : 'за ход фронт не сдвинулся'));
+      const a = el('button', 'lnk', 'показать на карте'); a.type = 'button'; a.onclick = () => MapView.focus(-14.4, 14.4, 60); c.append(a);
+    }
+  }
+  /* очередь приказов — прямо здесь */
+  const q = box('queue', 'Приказы к «Далее»' + (S.pending.length ? ' · ' + S.pending.length : ''));
+  if (!S.pending.length) q.append(el('p', 'sub', 'Пусто. Переключите поле ввода на «Приказ».'));
+  S.pending.forEach((o, i) => {
+    const r = el('div', 'qrow'); r.append(el('span', 'qn', String(i + 1)), el('span', 'qt', o.text));
+    const x = el('button', 'qx', '×'); x.type = 'button'; x.title = 'Отменить приказ'; x.onclick = () => { S.pending.splice(i, 1); save(); renderStaff(true); }; r.append(x); q.append(r);
+  });
+  /* люди: щелчок — говорить с этим человеком */
+  const pp = box('people', 'Люди');
+  const g = el('div', 'pchips');
+  rosterList().forEach(p => {
+    const c = el('button', 'pchip' + ((S.ui.talkTo || '') === p.id && staffView === 'main' ? ' on' : '')); c.type = 'button'; c.title = p.name + (p.role ? ' — ' + p.role : '');
+    c.append(avatar(p), el('span', '', p.id ? surname(p.name) : 'Весь штаб'));
+    c.onclick = () => { S.ui.talkTo = p.id; staffView = 'main'; staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
+    g.append(c);
+  });
+  pp.append(g);
+  /* мир коротко */
+  const nn = S.news_unread || 0, last = (S.news || []).slice(-3).reverse();
+  const w = box('world', 'В мире' + (nn ? ' · ' + nn + ' ' + plural(nn, 'новость', 'новости', 'новостей') : ''));
+  if (!last.length) w.append(el('p', 'sub', 'ничего заметного'));
+  last.forEach(n => { const r = el('p', 'wline k-' + (n.kind || 'x')); r.append(el('i', 'kd'), document.createTextNode(String(n.text).slice(0, 110) + (String(n.text).length > 110 ? '…' : ''))); w.append(r); });
+  if (last.length) { const a = el('button', 'lnk', 'вся лента'); a.type = 'button'; a.onclick = () => setStaffTab('world'); w.append(a); }
+}
 
-/* ---- обстановка: решение, итог хода, донесения коротко, мир коротко ---- */
+/* строки донесений и новостей */
 function dispRow(m) {
   const r = el('div', 'drow'); r.tabIndex = 0;
   const p = { id: m.from || '', name: m.from || 'Штаб' };
   const h = el('div', 'dh'); h.append(el('b', '', m.from || 'Штаб'), el('span', '', (m.channel ? m.channel + ' · ' : '') + fmtTime(m.time)));
   if (m.rel) h.append(el('em', '', m.rel));
   if (m.seq) h.append(pinBtn(m));
-  const t = richText('p', m.text);
-  const body = el('div', 'db'); body.append(h, t);
+  const body = el('div', 'db'); body.append(h, richText('p', m.text));
   r.append(avatar(p), body);
-  r.onclick = e => { if (e.target.closest('button')) return; r.classList.toggle('open'); };
   return r;
 }
 function newsRow(n) {
@@ -409,7 +437,7 @@ function newsRow(n) {
   const cn = n.iso && typeof MapView !== 'undefined' && MapView.countryGeom && MapView.countryGeom(n.iso);
   if (cn) { const a = el('button', 'cn', countryLabel(n.iso, cn.name)); a.type = 'button'; a.title = 'Показать на карте'; a.onclick = () => focusCountry(n.iso); h.append(a); }
   h.append(el('small', '', fmtDate(n.t)));
-  r.append(h, richText('p', String(n.text).replace(/^[^:]{2,40}:\s*/, m => cn && m.indexOf(cn.name.split(' ')[0]) === 0 ? '' : m)));
+  r.append(h, richText('p', n.text));
   return r;
 }
 function countryLabel(iso, nm) { try { return typeof countryNameNow === 'function' ? countryNameNow(iso, nm) : nm; } catch (e) { return nm; } }
@@ -418,32 +446,35 @@ function focusCountry(iso) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; g.rings.forEach(r => r.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }));
   MapView.focus((x0 + x1) / 2, (y0 + y1) / 2, Math.max(6, 260 / Math.max(1, Math.max(x1 - x0, y1 - y0))));
 }
-function renderBrief(v) {
+
+/* главная лента: решение, итог хода, донесения хода, затем разговор с выбранным человеком */
+function renderMain(v) {
   let sumI = -1; for (let i = S.chat.length - 1; i >= 0; i--) if (S.chat[i].kind === 'sum') { sumI = i; break; }
-  const sec = (t, cls, more) => { const s = el('section', 'bsec ' + (cls || '')); const h = el('h6', ''); h.append(el('span', '', t)); if (more) { const b = el('button', 'more', more[0]); b.type = 'button'; b.onclick = more[1]; h.append(b); } s.append(h); v.append(s); return s; };
   const ask = lastAsk();
+  if (sumI >= 0) v.append(msgEl(S.chat[sumI]));
+  else v.append(el('div', 'intro', 'Ночь на 12 июня 1961 года. Время стоит, пока вы не нажмёте «Далее». Прочитайте донесения, поговорите с людьми, отдайте приказы.'));
   if (ask) {
-    const s = sec('Ждёт вашего решения', 'ask'); s.append(richText('p', String(ask.text).replace(/^Ждут? вашего решения:\s*/i, '')));
+    const s = el('section', 'askc'); s.append(el('h6', '', 'Ждёт вашего решения'), richText('p', String(ask.text).replace(/^Ждут? вашего решения:\s*/i, '')));
     const r = el('div', 'brow');
-    const b1 = el('button', 'act', 'Обсудить со штабом'); b1.type = 'button'; b1.onclick = () => { S.ui.talkTo = ''; S.ui.peopleGrid = false; setStaffTab('talk'); $('#chatin').focus(); };
-    const b2 = el('button', 'act main', 'Записать приказ'); b2.type = 'button'; b2.onclick = () => { setStaffTab('orders'); $('#chatin').focus(); };
-    r.append(b1, b2); s.append(r);
+    const b1 = el('button', 'act', 'Обсудить'); b1.type = 'button'; b1.onclick = () => { staffMode = 'talk'; S.ui.talkTo = ''; renderStaff(); $('#chatin').focus(); };
+    const b2 = el('button', 'act main', 'Отдать приказ'); b2.type = 'button'; b2.onclick = () => { staffMode = 'order'; renderStaff(); $('#chatin').focus(); };
+    r.append(b1, b2); s.append(r); v.append(s);
   }
-  if (sumI >= 0) { const s = sec('Итог хода'); s.append(msgEl(S.chat[sumI])); }
-  else { const s = sec('Обстановка'); s.append(el('p', 'dim', 'Ход ещё не сделан. Время стоит, пока вы не нажмёте «Далее». Донесения первых часов — ниже, с людьми можно говорить в разделе «Люди».')); }
   const fresh = S.chat.slice(sumI + 1).filter(m => m.kind === 'disp');
   const pool = fresh.length ? fresh : S.chat.filter(m => m.kind === 'disp').slice(-5);
   if (pool.length) {
-    const s = sec(fresh.length ? 'Донесения за ход · ' + fresh.length : 'Последние донесения', 'disps', ['все донесения', () => setStaffTab('inbox')]);
-    const l = el('div', 'dlist'); pool.slice(-6).forEach(m => l.append(dispRow(m))); s.append(l);
+    const h = el('h6', 'feedh'); h.append(el('span', '', fresh.length ? 'Донесения за ход' : 'Последние донесения'));
+    const a = el('button', 'lnk', 'архив'); a.type = 'button'; a.onclick = () => setStaffTab('inbox'); h.append(a); v.append(h);
+    const l = el('div', 'dlist'); pool.slice(-8).forEach(m => l.append(dispRow(m))); v.append(l);
   }
-  const lastT = sumI > 0 ? (S.chat.slice(0, sumI).reverse().find(m => m.kind === 'sum') || {}).time : null;
-  const wn = (S.news || []).filter(n => !lastT || n.t > lastT).slice(-4).reverse();
-  if (wn.length) { const s = sec('В мире за ход', 'wnews', ['вся лента', () => setStaffTab('world')]); wn.forEach(n => s.append(newsRow(n))); }
-  const P = pins(); if (P.length) {
-    const s = sec('Папка · ' + P.length, 'pins', ['открыть', () => { inboxFrom = '★'; setStaffTab('inbox'); }]);
-    const l = el('div', 'dlist'); S.chat.filter(m => P.includes(m.seq) && m.kind === 'disp').slice(-4).reverse().forEach(m => l.append(dispRow(m))); s.append(l);
-  }
+  /* разговор */
+  const id = S.ui.talkTo || '', p = rosterList().find(x => x.id === id) || rosterList()[0];
+  const th = threadOf(id).filter(m => !sumI || sumI < 0 || true);
+  const h2 = el('h6', 'feedh'); h2.append(el('span', '', 'Разговор: ' + p.name + (p.role && p.id ? ' · ' + p.role : ''))); v.append(h2);
+  const conv = el('div', 'conv');
+  if (!th.length) conv.append(el('p', 'dim', p.id ? 'Вы ещё не говорили. Спросите, прикажите или выслушайте.' : 'Обращение ко всему штабу: ответит тот, кто знает. Выбрать собеседника — справа, в «Людях».'));
+  th.slice(-40).forEach(m => conv.append(msgEl(m, { thread: true })));
+  v.append(conv);
 }
 
 /* ---- мир: лента по месяцам, фильтр по типу событий, страна — ссылка на карту ---- */
@@ -544,51 +575,69 @@ function renderGM(v) {
   list.forEach(m => v.append(msgEl(m)));
 }
 
+let staffView = 'main';
 function unreadOf(t) {
   const seen = (S.ui.seen || {})[t] || 0;
-  if (t === 'orders') return S.pending.length;
-  if (t === 'brief') return 0;
   if (t === 'world') return S.news_unread || 0;
+  if (t === 'main') return 0;
   return S.chat.filter(m => tabOf(m) === t && m.kind !== 'me' && m.kind !== 'meooc' && (m.seq || 0) > seen).length;
 }
 function renderStaffTabs() {
   document.querySelectorAll('#stabs button').forEach(b => {
-    const t = b.dataset.t, on = t === staffTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
-    const n = on && t !== 'orders' ? 0 : unreadOf(t);
+    const t = b.dataset.t, on = t === staffView; b.classList.toggle('on', on);
+    const n = on || t === 'main' ? 0 : unreadOf(t);
     $('b', b).textContent = n ? String(n > 99 ? '99+' : n) : '';
   });
+  document.querySelectorAll('#cmode button').forEach(b => { const on = b.dataset.m === staffMode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
 }
-const PLACEHOLDER = { talk: () => 'Сказать: ' + talkName() + '… (Enter — отправить)', orders: () => 'Текст приказа… (Enter — в очередь)', gm: () => 'Вопрос, совет или жалоба ведущему. Персонажи не слышат, время не идёт.' };
+function renderTowho() {
+  const w = $('#towho'); w.textContent = '';
+  if (staffMode !== 'talk' || staffView !== 'main') return;
+  w.append(el('span', 'tl', 'кому:'));
+  const p = rosterList().find(x => x.id === (S.ui.talkTo || '')) || rosterList()[0];
+  const b = el('button', 'tw on'); b.type = 'button'; b.append(avatar(p), el('span', '', p.name)); b.title = 'Сменить собеседника — справа, в «Людях»';
+  b.onclick = () => { const r = rosterList(), k = r.findIndex(x => x.id === (S.ui.talkTo || '')); S.ui.talkTo = r[(k + 1) % r.length].id; renderStaff(); };
+  w.append(b);
+}
+const PLACEHOLDER = { talk: () => 'Сказать: ' + talkName() + '… (Enter — отправить)', order: () => 'Приказ: что, кому и к какому сроку… (Enter — в очередь)', gm: () => 'Вопрос, совет или жалоба ведущему. Персонажи не слышат, время не идёт.' };
 function renderStaff(keepScroll) {
-  const v = $('#sview'), top = v.scrollTop; v.textContent = ''; v.className = 'sv-' + staffTab;
-  if (staffTab === 'talk' && S.ui.talkTo == null) S.ui.peopleGrid = true;
-  ({ brief: renderBrief, inbox: renderInbox, talk: renderPeople, orders: renderOrders, world: renderWorld, gm: renderGM }[staffTab] || renderBrief)(v);
-  if (keepScroll) v.scrollTop = top; else v.scrollTop = staffTab === 'brief' || staffTab === 'world' || (staffTab === 'talk' && S.ui.peopleGrid) || staffTab === 'orders' ? 0 : v.scrollHeight;
-  const showForm = staffTab === 'gm' || staffTab === 'orders' || (staffTab === 'talk' && !S.ui.peopleGrid);
-  $('#chatform').hidden = !showForm;
-  const ok = $('#okinds'); ok.textContent = ''; ok.hidden = staffTab !== 'orders';
+  const v = $('#sview'), top = v.scrollTop; v.textContent = ''; v.className = 'sv-' + staffView;
+  ({ main: renderMain, inbox: renderInbox, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
+  if (keepScroll) v.scrollTop = top; else v.scrollTop = staffView === 'world' ? 0 : v.scrollHeight;
+  const showForm = staffView === 'main' || staffView === 'gm';
+  $('#compose').hidden = !showForm;
+  $('#cmode').hidden = staffView !== 'main';
+  const mode = staffView === 'gm' ? 'gm' : staffMode;
+  const ok = $('#okinds'); ok.textContent = ''; ok.hidden = mode !== 'order';
   if (!ok.hidden) ORDER_KINDS.forEach(([l, pre]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => { const i = $('#chatin'); i.value = pre + i.value.replace(/^[^:]{2,40}:\s*/, ''); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }; ok.append(b); });
-  $('#chatin').placeholder = (PLACEHOLDER[staffTab] || PLACEHOLDER.talk)();
-  $('#chatsend').textContent = staffTab === 'gm' ? 'Спросить' : staffTab === 'orders' ? 'В очередь' : 'Сказать';
-  renderChips(); renderBoard();
-  S.ui.seen = S.ui.seen || {}; S.ui.seen[staffTab] = S.msgSeq || 0;
-  if (staffTab === 'brief') S.ui.seen.inbox = S.msgSeq || 0;
+  $('#chatin').placeholder = PLACEHOLDER[mode]();
+  $('#chatsend').textContent = mode === 'gm' ? 'Спросить' : mode === 'order' ? 'В очередь' : 'Сказать';
+  $('#chatform').classList.toggle('order', mode === 'order');
+  renderTowho(); renderChips(); renderBoard();
+  S.ui.seen = S.ui.seen || {}; S.ui.seen[staffView] = S.msgSeq || 0;
+  if (staffView === 'main') S.ui.seen.inbox = S.msgSeq || 0;
   renderStaffTabs();
 }
-function setStaffTab(t) { staffTab = t; if (t === 'talk' && S.ui.talkTo != null && !S.ui.peopleGrid) S.ui.peopleGrid = false; renderStaff(); }
+/* старые названия разделов ведут в новые места */
+function setStaffTab(t) {
+  if (t === 'orders') { staffView = 'main'; staffMode = 'order'; }
+  else if (t === 'talk' || t === 'brief' || t === 'main') { staffView = 'main'; if (t === 'talk') staffMode = 'talk'; }
+  else staffView = t;
+  renderStaff();
+}
 function renderChat() { renderStaff(); }
 function pushMsg(m) {
   m.time = m.time || S.clock; S.msgSeq = (S.msgSeq || 0) + 1; m.seq = S.msgSeq; S.chat.push(m);
   if (S.chat.length > 400) S.chat.splice(0, S.chat.length - 400);
   const t = tabOf(m);
-  if (t === staffTab || (staffTab === 'brief' && t === 'inbox')) renderStaff();
+  if (staffView === 'main' ? t !== 'gm' : t === staffView) renderStaff();
   else { renderStaffTabs(); renderBoard(); }
   if (!document.body.classList.contains('chat-open') && m.kind !== 'me' && m.kind !== 'meooc') $('#unread').hidden = false;
 }
-function renderPending() { renderStaffTabs(); renderBoard(); if (staffTab === 'orders') renderStaff(true); }
+function renderPending() { renderStaffTabs(); renderBoard(); }
 function renderChips() {
   const c = $('#chips'); c.textContent = '';
-  if (S.turn > 0 || staffTab !== 'talk' || S.ui.peopleGrid) return;
+  if (S.turn > 0 || staffView !== 'main' || staffMode !== 'talk') return;
   [['Доклад начальника штаба', 'diallo', 'Доложите состояние армии и что нужно в ближайшие трое суток.'],
    ['Принять парламентёра', 'konate', 'Парламентёра принять, письмо доставить мне под охраной; уступок на месте не делать.'],
    ['Что известно о юго-востоке', 'kamara', 'Всё, что вы знаете о юго-востоке и о том, кто вокруг Фаля. Отделите проверенное от слухов.'],
@@ -603,7 +652,7 @@ function openChat(on) {
 }
 /* действия из карточек на карте: открыть совещание с готовой фразой */
 function prefill(text) {
-  closeWin(); openChat(true); S.ui.peopleGrid = false; if (S.ui.talkTo == null) S.ui.talkTo = ''; staffTab = 'talk'; renderStaff();
+  closeWin(); openChat(true); if (S.ui.talkTo == null) S.ui.talkTo = ''; staffView = 'main'; staffMode = 'talk'; renderStaff();
   const i = $('#chatin'); i.value = text; i.focus(); i.setSelectionRange(text.length, text.length);
 }
 function setBusy(on, label) {
@@ -613,7 +662,7 @@ function setBusy(on, label) {
   const c = $('#cpause'); c.classList.toggle('busy', on);
   $('span', c).textContent = on ? (label || 'ведущий думает…') : 'время стоит';
 }
-function renderAIBadge() { $('#aibadge').textContent = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); }
+function renderAIBadge() { const ab = $('#aibadge'); ab.classList.toggle('ok', !!AI && !/^не ответил/.test(AI_LAST)); ab.classList.toggle('bad', !AI || /^не ответил/.test(AI_LAST)); ab.textContent = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); }
 
 function str(v, n) { return String(v == null ? '' : v).slice(0, n || 400); }
 
@@ -632,9 +681,9 @@ async function sendGM(text) {
 async function sendChat() {
   const inp = $('#chatin'), text = inp.value.trim();
   if (busy || !text) return;
-  if (staffTab === 'gm') { inp.value = ''; return sendGM(text); }
-  if (staffTab === 'orders') { inp.value = ''; if (S.pending.length < 12) S.pending.push({ text: str(text, 240) }); renderStaff(true); save(); return; }
-  if (staffTab !== 'talk' || S.ui.peopleGrid) { S.ui.peopleGrid = false; if (S.ui.talkTo == null) S.ui.talkTo = ''; staffTab = 'talk'; renderStaff(); }
+  if (staffView === 'gm') { inp.value = ''; return sendGM(text); }
+  if (staffMode === 'order') { inp.value = ''; if (S.pending.length < 12) S.pending.push({ text: str(text, 240) }); renderStaff(true); save(); return; }
+  if (staffView !== 'main') { staffView = 'main'; renderStaff(); }
   const to = S.ui.talkTo || '', toName = to ? talkName() : '', thr = to || '*';
   inp.value = ''; pushMsg({ kind: 'me', text, to: toName, thr });
   setBusy(true, 'штаб обдумывает…');
@@ -642,8 +691,9 @@ async function sendChat() {
   try {
     if (AI) {
       try { r = await aiChat(text, to); }
-      catch (e) { pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'ИИ-ведущий не ответил (' + str(e && e.message, 80) + '). Ответ дан в упрощённом режиме.' }); r = localChat(text, to); }
-    } else r = localChat(text, to);
+      catch (e) { const m = str(e && e.message, 120).replace(/^Gemini:\s*/, ''); AI_LAST = 'не ответил: ' + m; renderAIBadge(); pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не ответил: ' + m + '. Ответа нет — попробуйте ещё раз.' }); return; }
+    } else if (localAllowed()) r = localChat(text, to);
+    else { pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не подключён: люди не отвечают. Вставьте ключ в настройках (шестерёнка вверху справа).' }); return; }
     applyCommon(r, S.clock);
     (Array.isArray(r.replies) ? r.replies : []).slice(0, 3).forEach(x => { if (x && x.text) pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }); });
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
@@ -662,7 +712,10 @@ async function advance() {
   /* переход к дате — один ход нужной длины: механика считает всё время, ведущему сообщается ближайший по длине шаг */
   const jumpH = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6;
   const step = S.ui.step !== 'to' ? S.ui.step : jumpH >= 24 * 300 ? 'year' : jumpH >= 24 * 25 ? 'month' : jumpH >= 24 * 6 ? 'week' : 'day';
-  setBusy(true, 'идёт ход…');
+  if (!AI && !localAllowed()) { aiFail('Gemini не подключён. Вставьте ключ в настройках (шестерёнка вверху справа) — без него ход не делается.', true); return; }
+  aiErr = null;
+  setBusy(true, AI ? 'Gemini считает ход…' : 'идёт ход…');
+  const snap = JSON.stringify(S);
   const prevKnown = clone(S.player_known.metrics);
   let r;
   try {
@@ -672,9 +725,9 @@ async function advance() {
     /* люди действуют сами: проход по персонажам до расчёта боёв, их решения идут в механику */
     let npcOut = null;
     if (AI && typeof aiNPCs === 'function') {
-      setBusy(true, 'люди принимают решения…');
+      setBusy(true, 'Gemini: люди принимают решения…');
       try { npcOut = applyNPCs(await aiNPCs(S.clock, newClock), newClock, flags); }
-      catch (e) { S.hidden_log.push({ t: newClock, what: 'Проход по людям не удался: ' + str(e && e.message, 120) }); }
+      catch (e) { throw aiStop(e, 'решения людей'); }
       setBusy(true, 'идёт ход…');
     }
     S.turn++;
@@ -687,17 +740,25 @@ async function advance() {
     const n0 = (S.news || []).length;
     S.world_from = S.world_from || S.clock;
     if (AI && Date.parse(newClock) - Date.parse(S.world_from) >= 25 * 864e5) {
-      setBusy(true, 'мир живёт своей жизнью…');
-      try { const wr = await aiWorld(S.world_from, newClock); WorldSim.applyDirector(wr, S.world_from, newClock); }
-      catch (e) { WorldSim.fallback(S.world_from, newClock); pushMsg({ kind: 'sys', text: 'Режиссёр мира не ответил (' + str(e && e.message, 80) + '); события в мире рассчитаны упрощённо.' }); }
+      /* долгий период режиссёр проходит по кускам примерно в квартал: каждый следующий кусок видит, что уже случилось */
+      const t0 = Date.parse(S.world_from), t1 = Date.parse(newClock), parts = Math.max(1, Math.min(8, Math.round((t1 - t0) / (91 * 864e5))));
+      for (let k = 0; k < parts; k++) {
+        const a = new Date(t0 + (t1 - t0) * k / parts).toISOString(), b = k === parts - 1 ? newClock : new Date(t0 + (t1 - t0) * (k + 1) / parts).toISOString();
+        setBusy(true, 'Gemini: мир живёт своей жизнью' + (parts > 1 ? ' (' + (k + 1) + ' из ' + parts + ')' : '') + '…');
+        try { const wr = await aiWorld(a, b); WorldSim.applyDirector(wr, a, b); }
+        catch (e) { throw aiStop(e, 'события в мире'); }
+      }
       S.world_from = newClock;
       setBusy(true, 'идёт ход…');
     } else if (!AI) S.world_from = newClock;
     const nNew = (S.news || []).length - n0 + ((wmech && wmech.news) || 0);
     S.mech = { fronts: mech, news: (S.news || []).slice(-Math.min(15, nNew)).map(n => n.text) };
+    let src = 'local';
     if (AI) {
-      try { r = await aiAdvance(step, newClock); }
-      catch (e) { pushMsg({ kind: 'sys', text: 'ИИ-ведущий не ответил (' + str(e && e.message, 80) + '). Ход рассчитан упрощённым локальным движком.' }); r = localAdvance(step, newClock); }
+      setBusy(true, 'Gemini: итог хода и донесения…');
+      try { r = await aiAdvance(step, newClock); src = 'gemini'; AI_LAST = 'работает'; }
+      catch (e) { throw aiStop(e, 'итог хода'); }
+      renderAIBadge();
     } else r = localAdvance(step, newClock);
     S.clock = newClock; S.turn++; S.ui.prevKnown = prevKnown;
     S.lastStep = step;
@@ -709,7 +770,7 @@ async function advance() {
     const CLS = s => /сорван|не выполн|отказ|провал/.test(s) ? 'bad' : /выполн|исполн/.test(s) ? 'ok' : 'mid';
     S.orders_log = (S.orders_log || []).concat(S.pending.map((o, i) => { const x = ost[i] || {}; const st = str(x.status || 'отдан; итог не доложен', 40); return { text: o.text, t: newClock, status: st, note: str(x.note, 160), cls: CLS(st) }; })).slice(-60);
     S.pending = [];
-    pushMsg({ kind: 'sum', time: newClock, headline: str(r.headline, 80), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' });
+    pushMsg({ kind: 'sum', src, time: newClock, headline: str(r.headline, 80), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' });
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, 8).forEach(d => {
       if (d && d.text) pushMsg({ kind: 'disp', time: newClock, from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
     });
@@ -720,8 +781,25 @@ async function advance() {
     hideCard(); renderAll(true); renderPending(); renderChips();
     if (debugOn) renderDebug();
   } catch (e) {
-    pushMsg({ kind: 'sys', text: 'Ход не удался: ' + str(e && e.message, 120) });
-  } finally { setBusy(false); save(); }
+    /* ход не состоялся: всё возвращается как было до нажатия «Далее» */
+    S = JSON.parse(snap); WorldSim.restore();
+    if (e && e.aiStop) aiFail(e.message);
+    else aiFail('Ход не удался: ' + str(e && e.message, 120) + '. Всё осталось как до хода.');
+    setBusy(false); renderAll(true); renderChat(); return;
+  } finally { if (busy) setBusy(false); save(); }
+}
+
+/* ---------- ошибка ИИ: ход не делается, причина видна, можно повторить ---------- */
+let aiErr = null;
+function localAllowed() { return !!navigator.webdriver; }
+function aiStop(e, what) {
+  const m = str(e && e.message, 140).replace(/^Gemini:\s*/, '');
+  AI_LAST = 'не ответил: ' + m;
+  const x = new Error('Gemini не ответил (' + what + '): ' + m + '. Ход не сделан, всё осталось как было.'); x.aiStop = true; return x;
+}
+function aiFail(text, noRetry) {
+  aiErr = { text, retry: !noRetry };
+  renderAIBadge(); openChat(true); renderStaff();
 }
 
 /* ---------- время ---------- */
@@ -792,6 +870,7 @@ function boot(data) {
   applyMapFont(); if (document.fonts) document.fonts.ready.then(() => renderMap(false));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (!devOn() && S.ui.step === 'year') S.ui.step = 'month';
   document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => setStaffTab(b.dataset.t); });
+  document.querySelectorAll('#cmode button').forEach(b => { b.onclick = () => { staffMode = b.dataset.m; renderStaff(true); $('#chatin').focus(); }; });
   $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeWin(); });
   $('#chatTab').onclick = () => openChat(true);
   $('#chatClose').onclick = () => openChat(false);

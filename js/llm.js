@@ -7,7 +7,7 @@
 
 const AI_CFG_KEY = 'senegal61_ai_cfg';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-let AI_SOURCE = 'local', BUILTIN_STATE = 'не проверен';   // gemini | claude | local — кто сейчас ведёт
+let AI_SOURCE = 'local', BUILTIN_STATE = 'не проверен', AI_LAST = '';   // gemini | claude | local — кто сейчас ведёт
 
 function aiCfg() {
   try { return Object.assign({ provider: 'auto', key: '', model: '' }, JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}')); }
@@ -20,52 +20,52 @@ function geminiError(e, status, body) {
   if (status === 429) return 'Gemini: исчерпан лимит запросов, подождите минуту или до завтра';
   if (status === 400 && /API key/i.test(body || '')) return 'Gemini: ключ не принят';
   if (status === 403) return 'Gemini: доступ запрещён для этого ключа';
-  if (status === 404) return 'Gemini: модель не найдена, выберите другую в настройках';
+  if (status === 404) return 'Gemini: модель ' + GEMINI_MODEL + ' недоступна для этого ключа';
+  if (status === 503 || status === 500) return 'Gemini: сервер Google перегружен, повторите через минуту';
   if (status) return 'Gemini: ошибка ' + status;
   return 'Gemini: браузер не пропустил запрос (на странице артефакта внешние запросы могут быть закрыты; на своём сайте это заработает)';
 }
 
-async function geminiModels(key) {
-  let res;
-  try { res = await fetch(GEMINI_BASE + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); }
-  catch (e) { throw new Error(geminiError(e)); }
-  const body = await res.text();
-  if (!res.ok) throw new Error(geminiError(null, res.status, body));
-  const j = JSON.parse(body);
-  /* только текстовые модели Gemini; без картинок, голоса, эмбеддингов, экспериментов и служебных */
-  const all = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /^models\/gemini-/i.test(m.name)
-    && !/image|tts|audio|live|embed|exp|robotics|computer|thinking|learnlm|nano|banana|veo|aqa|-\d{3}$|latest/i.test(m.name))
-    .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName || m.name }));
-  /* проверяем каждую коротким запросом: остаются только те, что реально отвечают на этом ключе */
-  const probe = async m => {
-    try {
-      const r = await fetch(GEMINI_BASE + '/models/' + encodeURIComponent(m.id) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 4 } }) });
-      return r.ok;
-    } catch (e) { return false; }
-  };
-  const ok = await Promise.all(all.map(probe));
-  const ver = id => { const v = /gemini-(\d+(?:\.\d+)?)/.exec(id); return v ? +v[1] : 0; };
-  const rank = id => ver(id) * 10 + (/pro/.test(id) ? 2 : /flash-lite/.test(id) ? 0 : /flash/.test(id) ? 1 : 0) - (/preview/.test(id) ? 0.5 : 0);
-  return all.filter((_, i) => ok[i]).sort((x, y) => rank(y.id) - rank(x.id));
+/* одна постоянная модель: игра всегда работает на ней, выбирать ничего не нужно */
+const GEMINI_MODEL = 'gemini-3.8-flash', GEMINI_LABEL = 'Gemini 3.8 Flash';
+/* проверка ключа — один короткий запрос к этой модели */
+async function geminiCheck(key) {
+  let r;
+  try {
+    r = await fetch(GEMINI_BASE + '/models/' + GEMINI_MODEL + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 4 } }) });
+  } catch (e) { throw new Error(geminiError(e)); }
+  if (!r.ok) throw new Error(geminiError(null, r.status, await r.text()));
+  return true;
 }
 
 /* та же сигнатура, что у встроенного sample(): (prompt, {signal}) → {text, truncated} */
+let GEMINI_NO_THINKCFG = false;   // если модель не принимает настройку «глубины размышления», больше её не шлём
 function makeGemini(key, model) {
-  return async function (prompt, opts) {
+  const once = async (prompt, opts, think) => {
+    const gc = { responseMimeType: 'application/json', temperature: 1 };
+    if (think && !GEMINI_NO_THINKCFG) gc.thinkingConfig = { thinkingLevel: think };
     let res;
     try {
       res = await fetch(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST', signal: opts && opts.signal,
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.9 } })
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gc })
       });
     } catch (e) { if (e && e.name === 'AbortError') throw new Error('Gemini: нет ответа слишком долго'); throw new Error(geminiError(e)); }
     const body = await res.text();
+    return { res, body };
+  };
+  return async function (prompt, opts) {
+    const think = opts && opts.think;
+    let { res, body } = await once(prompt, opts, think);
+    if (res.status === 400 && think && /thinking/i.test(body)) { GEMINI_NO_THINKCFG = true; ({ res, body } = await once(prompt, opts)); }
+    /* перегрузка на стороне Google — одна повторная попытка через пару секунд */
+    if (res.status === 503 || res.status === 500) { await new Promise(r => setTimeout(r, 2500)); ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think)); }
     if (!res.ok) throw new Error(geminiError(null, res.status, body));
     const j = JSON.parse(body), c = (j.candidates || [])[0];
     if (!c) throw new Error('Gemini: пустой ответ' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : ''));
-    const text = ((c.content && c.content.parts) || []).map(p => p.text || '').join('');
+    const text = ((c.content && c.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('');
     return { text, truncated: c.finishReason === 'MAX_TOKENS' };
   };
 }
@@ -73,59 +73,35 @@ function makeGemini(key, model) {
 /* выбор ведущего по настройкам: Gemini → встроенный ИИ страницы → локальный движок */
 async function resolveAI() {
   const c = aiCfg();
-  let claudeSample = null;
-  if (c.provider !== 'gemini' && c.provider !== 'local') {
-    /* встроенный ИИ страницы появляется не сразу: ждём, пока окно его подключит */
-    for (let i = 0; i < 25 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 200));
-    try { if (window.claude && window.claude.use) { const s = await window.claude.use('sample'); claudeSample = typeof s === 'function' ? s : null; } } catch (e) { }
-    BUILTIN_STATE = claudeSample ? 'есть' : (window.claude && window.claude.use ? 'это окно его не даёт' : 'не найден в этом окне');
-  }
-  if ((c.provider === 'gemini' || c.provider === 'auto') && c.key && c.model) { AI_SOURCE = 'gemini'; return makeGemini(c.key, c.model); }
-  if ((c.provider === 'claude' || c.provider === 'auto') && claudeSample) { AI_SOURCE = 'claude'; return claudeSample; }
+  if (c.key) { AI_SOURCE = 'gemini'; return makeGemini(c.key, GEMINI_MODEL); }
   AI_SOURCE = 'local'; return null;
 }
 function aiBadgeText() {
   const c = aiCfg();
-  if (AI_SOURCE === 'gemini') return 'ведущий: Gemini · ' + c.model + ' · настройки';
-  if (AI_SOURCE === 'claude') return 'ведущий: встроенный ИИ · настройки';
-  return 'ведущий: локальный режим · подключить ИИ';
+  if (AI_SOURCE === 'gemini') return 'ведущий: ' + GEMINI_LABEL + (AI_LAST ? ' · ' + AI_LAST : '');
+  return 'Gemini не подключён — ходы не делаются';
 }
 
 /* окно настроек ведущего */
 function openAISettings() {
   openWin(box => {
     const c = aiCfg();
-    box.append(winHead('Ведущий', 'кто считает ходы и отвечает в штабе'));
+    box.append(winHead('Ведущий: Gemini', 'считает ходы, ведёт людей и мир; без него ход не делается'));
     const f = el('div', 'aiset');
     const row = (label, ctl, hint) => { const r = el('label', 'airow'); r.append(el('span', 'ail', label), ctl); if (hint) r.append(el('small', 'aih', hint)); f.append(r); return ctl; };
-    const prov = document.createElement('select');
-    [['auto', 'Авто: Gemini, если указан ключ, иначе встроенный ИИ, иначе локальный'], ['gemini', 'Gemini'], ['claude', 'Встроенный ИИ страницы'], ['local', 'Локальный движок (без ИИ)']]
-      .forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; prov.append(o); });
-    prov.value = c.provider;
-    row('Ведущий', prov, 'Встроенный ИИ страницы: ' + BUILTIN_STATE + '. Если его нет — нужен ключ Gemini.');
     const key = document.createElement('input'); key.type = 'password'; key.value = c.key; key.placeholder = 'AIza…'; key.autocomplete = 'off'; key.spellcheck = false;
     row('Ключ Gemini API', key, 'Хранится только в этом браузере и не попадает в сохранение партии. Получить ключ: aistudio.google.com/apikey');
-    const model = document.createElement('select');
-    const setModels = (list, cur) => { model.textContent = ''; if (!list.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '— сначала проверьте ключ —'; model.append(o); } list.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.label + ' (' + m.id + ')'; model.append(o); }); if (cur && list.some(m => m.id === cur)) model.value = cur; };
-    setModels(c.model ? [{ id: c.model, label: c.model }] : [], c.model);
-    row('Модель', model, 'Список приходит от Google по вашему ключу: нажмите «Проверить ключ».');
-    const st = el('p', 'aist', '');
+    const st = el('p', 'aist', 'Модель всегда одна: ' + GEMINI_LABEL + '. Проверка — один короткий запрос.');
     const bar = el('div', 'aibar');
     const check = el('button', 'aibtn', 'Проверить ключ'); check.type = 'button';
     check.onclick = async () => {
-      st.textContent = 'Проверяю ключ и какие модели на нём отвечают…';
-      try {
-        const list = await geminiModels(key.value.trim());
-        if (!list.length) { st.textContent = 'Ключ принят, но ни одна текстовая модель Gemini на нём сейчас не отвечает (возможно, исчерпан дневной лимит).'; return; }
-        /* для частых ходов лучше самая новая flash (у pro на бесплатном ключе очень мало запросов в день) */
-        const best = list.find(m => /flash/i.test(m.id) && !/lite|preview/i.test(m.id)) || list.find(m => /flash/i.test(m.id)) || list[0];
-        setModels(list, best.id);
-        st.textContent = 'Ключ работает. Отвечают моделей: ' + list.length + '. Выбрана ' + best.label + '.';
-      } catch (e) { st.textContent = e.message; }
+      st.textContent = 'Проверяю…';
+      try { await geminiCheck(key.value.trim()); st.textContent = 'Ключ работает: ' + GEMINI_LABEL + ' отвечает.'; }
+      catch (e) { st.textContent = e.message; }
     };
     const ok = el('button', 'aibtn main', 'Сохранить'); ok.type = 'button';
     ok.onclick = async () => {
-      saveAiCfg({ provider: prov.value, key: key.value.trim(), model: model.value || '' });
+      saveAiCfg({ provider: 'gemini', key: key.value.trim(), model: GEMINI_MODEL }); AI_LAST = '';
       AI = await resolveAI(); renderAIBadge(); closeWin();
     };
     bar.append(check, ok);

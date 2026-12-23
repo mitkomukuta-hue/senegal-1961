@@ -819,7 +819,7 @@ function conflictClass(R, f, ov) {
   else if ((f.kind === 'foreign' || occ) && !treaty) cls = 'occupation';
   else if (SIT_UNIONS[key]) cls = 'union';
   else cls = 'civil_war';
-  return { key, cls, occupier: cls === 'occupation' ? occ : null, treaty, union: SIT_UNIONS[key] || null };
+  return { key, cls, occupier: cls === 'occupation' || cls === 'annexed' ? occ : null, treaty, union: SIT_UNIONS[key] || null };
 }
 function conflictOverrides() {
   try { const w = typeof S !== 'undefined' && S && S.world_truth; return (w && w.conflict_status) || null; } catch (e) { return null; }

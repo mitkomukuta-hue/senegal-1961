@@ -184,7 +184,7 @@ const InterWar = (() => {
         if (g[iw.capA] === 2 && sA2 > 0.2 && chance(0.25)) { iw.ended = 'capA'; ev.push({ type: 'capitulation', loser: 'a' }); break; }
         if (yrs > 1 && sB2 < 0.003 && sA2 < 0.003 && Math.abs(iw.mom) < 0.3 && chance(0.1)) { iw.ended = 'status_quo'; ev.push({ type: 'peace', how: 'status_quo' }); break; }
         if (yrs > 0.6 && Math.abs(iw.mom) < 0.25 && chance(0.03 + 0.01 * Math.min(5, yrs))) {
-          if (chance(0.5)) { iw.ended = 'treaty'; g = s.own.slice(); ev.push({ type: 'peace', how: 'treaty' }); }
+          if (chance(0.5)) { iw.ended = 'treaty'; ev.push({ type: 'peace', how: 'treaty' }); }   /* по договору занятое отходит тому, кто его держит */
           else { iw.frozen = true; ev.push({ type: 'ceasefire' }); }
           break;
         }

@@ -20,8 +20,8 @@ const MapView = (() => {
   const LON0 = -14.5, LAT0 = 14.5, K = 100, KX = K * Math.cos(14 * Math.PI / 180);
   const prj = (lon, lat) => [(lon - LON0) * KX, (LAT0 - lat) * K];
   const KM = K / 111;
-  const VIEWS = { sen: [-17.75, 12.05, -11.15, 16.85], wa: [-21.0, 7.0, -4.5, 20.5], afr: [-19, -35, 52, 38], world: [-165, -56, 191, 78] };
-  const PAN = [-168, -56, 192, 76];
+  const VIEWS = { sen: [-17.75, 12.05, -11.15, 16.85], wa: [-21.0, 7.0, -4.5, 20.5], afr: [-19, -35, 52, 38], world: [-171, -56, 194, 78] };
+  const PAN = [-172, -58, 196, 78];
   /* уровни: afr < WA_IN ≤ wa < SEN_IN ≤ sen; гистерезис ±9 % */
   const LOD = { wa: 26, sen: 85 }, HYST = 0.09, PPD_MAX = 1300;
   const CAP_PPD = 32;   /* столицы подписываются с того же масштаба, на котором исчезают названия стран */
@@ -149,8 +149,7 @@ const MapView = (() => {
   /* цвет страны-захватчика — как она закрашена на карте */
   function occupierColor(iso) {
     if (!iso || !/^[A-Z]{3}$/.test(iso) || !svg) return null;
-    const st = typeof countryStatus === 'function' ? countryStatus(iso) : null;
-    if (st && st[0] === 'independent' && typeof INDEP_COL !== 'undefined' && INDEP_COL[iso]) return INDEP_COL[iso];
+    /* ровно тот цвет, которым страна сейчас закрашена на карте */
     const p = svg.querySelector('.cty.afr[data-iso="' + iso + '"]'); if (!p) return null;
     const f = getComputedStyle(p).fill; return f && f !== 'none' ? f : null;
   }
@@ -1071,24 +1070,24 @@ const MapView = (() => {
   /* прямоугольник окна карты: не зависит от временного масштабирования svg */
   function wrapRect() { return (svg.parentNode && svg.parentNode.getBoundingClientRect) ? svg.parentNode.getBoundingClientRect() : svg.getBoundingClientRect(); }
   /* на время зума колесом карта рисуется с запасом по краям — при отдалении края не пустые */
-  const OVF = 0.34;
+  const OVF = 0.2;
   function setOverscan(on) {
     if (on === ovOn) return; ovOn = on;
     const st = svg.style;
     if (on) {
       const ox = Math.round(W * OVF), oy = Math.round(H * OVF);
       st.position = 'absolute'; st.left = -ox + 'px'; st.top = -oy + 'px'; st.width = (W + 2 * ox) + 'px'; st.height = (H + 2 * oy) + 'px';
-      st.transformOrigin = ox + 'px ' + oy + 'px';
+      st.transformOrigin = ox + 'px ' + oy + 'px'; st.willChange = 'transform';
       svg.setAttribute('viewBox', `${-ox} ${-oy} ${W + 2 * ox} ${H + 2 * oy}`);
     } else {
-      st.position = st.left = st.top = st.width = st.height = st.transformOrigin = '';
+      st.position = st.left = st.top = st.width = st.height = st.transformOrigin = st.willChange = '';
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     }
   }
   function cssFrame(now) {
     /* полный кадр — только когда картинка заметно «поплыла»: сильно отдалились (видны пустые края) или сильно приблизились (размыто) */
     const kk = cssBase ? cam.s / cssBase.s : 1;
-    if (!cssBase || kk < 0.64 || kk > 2.2) { clearCss(); setOverscan(true); quickFrame(); cssBase = Object.assign({}, cam); cssT = now; return; }
+    if (!cssBase || kk < 0.72 || kk > 2.2) { clearCss(); setOverscan(true); quickFrame(); cssBase = Object.assign({}, cam); cssT = now; return; }
     const k = cam.s / cssBase.s, tx = W / 2 - W / 2 * k + (cssBase.x - cam.x) * cam.s, ty = H / 2 - H / 2 * k + (cssBase.y - cam.y) * cam.s;
     svg.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(5)})`;
   }
@@ -1393,10 +1392,29 @@ const MapView = (() => {
 
   /* ---------- ввод ---------- */
   /* только подсказка при наведении, без открытия карточки */
+  let hovEl = null, hovCur = null;
+  /* одна подсвеченная страна за раз: при новом наведении предыдущая гасится, даже если браузер не прислал «уход» при быстром движении мыши */
+  function setHov(elx) {
+    if (hovCur === elx) return;
+    if (hovCur) hovCur.classList.remove('hov');
+    hovCur = elx || null;
+    if (hovCur) hovCur.classList.add('hov');
+    hovLine(hovCur && hovCur.classList.contains('cty') ? hovCur : null);
+  }
+  function hovSync(e) {
+    const t = e.target && e.target.closest ? e.target.closest('.hov-able') : null;
+    if (t !== hovCur) setHov(t && t.isConnected ? t : null);
+  }
+  function hovLine(src) {
+    if (!hovEl || !hovEl.isConnected) { const g = svg.querySelector('.L-hovline') || sv('g', { class: 'L-hovline' }, gWorld); hovEl = sv('path', { class: 'hovline', d: '' }, g); }
+    if (src) { hovEl.setAttribute('d', src.getAttribute('d')); hovEl.style.display = ''; } else { hovEl.style.display = 'none'; }
+  }
   function bindTip(el, tipf) {
     /* страна при наведении поднимается над соседями, чтобы её граница была видна целиком, а не наполовину под соседними */
-    el.addEventListener('pointerenter', () => { el.classList.add('hov'); if (el.classList.contains('cty') && el.parentNode && el.parentNode.lastChild !== el) el.parentNode.appendChild(el); });
-    el.addEventListener('pointerleave', () => el.classList.remove('hov'));
+    /* страна при наведении: её контур рисуется отдельной линией поверх соседей (сама страна в DOM не двигается — иначе подсветка «залипает») */
+    el.classList.add('hov-able');
+    el.addEventListener('pointerenter', () => setHov(el));
+    el.addEventListener('pointerleave', () => { if (hovCur === el) setHov(null); });
     el.addEventListener('pointerenter', e => { clearTimeout(tipTimer); if (moving || dragging) return; tipTimer = setTimeout(() => { if (!moving && !dragging) showTip(tipf(e), e.clientX, e.clientY); }, 200); });
     el.addEventListener('pointermove', e => { if (!tip.hidden) moveTip(e.clientX, e.clientY); });
     el.addEventListener('pointerleave', () => { clearTimeout(tipTimer); hideTip(); });
@@ -1474,7 +1492,7 @@ const MapView = (() => {
         if (t >= 1) { fly = null; tgt = null; } else more = true;
       } else if (tgt) {
         /* сглаженный зум к курсору: экспоненциальное приближение к цели, якорь под курсором неподвижен */
-        const k = 1 - Math.exp(-(now - (tgt.t || now)) / 45); tgt.t = now;
+        const k = 1 - Math.exp(-(now - (tgt.t || now)) / 32); tgt.t = now;
         const ls = Math.log(cam.s) + (Math.log(tgt.s) - Math.log(cam.s)) * Math.min(1, k || 0.25);
         const s = Math.exp(ls);
         cam = clampCam({ x: tgt.wx - (tgt.sx - W / 2) / s, y: tgt.wy - (tgt.sy - H / 2) / s, s });
@@ -1507,6 +1525,8 @@ const MapView = (() => {
     loop();
   }
   function bindInput() {
+    svg.addEventListener('pointermove', hovSync, { passive: true });
+    svg.addEventListener('pointerleave', () => setHov(null));
     svg.addEventListener('wheel', e => {
       e.preventDefault();
       const r = wrapRect();
@@ -1871,6 +1891,10 @@ const MapView = (() => {
         /* гражданская война и объединённые очаги — полноценная заливка цветом стороны; внешняя оккупация — только редкая штриховка цветом оккупанта */
         const cc = ccOf(R, f), solid = cc.cls === 'civil_war' || cc.cls === 'union', col = factionColor(R.id, f);
         const fill = sv('path', { d, class: solid ? 'facfill' : 'sz nos', fill: solid ? col : 'transparent' }, g);
+        if (cc.cls === 'annexed') {
+          /* присоединено по договору: сплошной цвет новой страны-хозяйки, как её собственная земля */
+          const oc = occupierColor(cc.occupier); if (oc) sv('path', { d, class: 'annexfill', fill: oc }, g);
+        }
         if (cc.cls === 'occupation') {
           /* занятая чужой страной земля: цвет захватчика и штриховка */
           const oc = occupierColor(cc.occupier);
@@ -1880,7 +1904,7 @@ const MapView = (() => {
         const mv = frontMoved(f, sitT);
         const tipF = () => ({ t: f.name, l: [(R.sides[f.kind] || '') + ' · на ' + fmtDate(sitT), mv ? 'линия фронта сдвинулась ' + fmtDate(dateMs(mv)) : 'линия фронта без изменений с начала наблюдения'] });
         bindHit(fill, OCC_KINDS.includes(f.kind) ? 'faction' : 'sit', OCC_KINDS.includes(f.kind) ? R.id + '|' + f.kind : id, tipF);
-        if (!f.nofront) sitFronts.push({ id, kind: f.kind, poly, runs: frontRuns(poly, cr, 0.04), tip: tipF });
+        if (!f.nofront && cc.cls !== 'annexed') sitFronts.push({ id, kind: f.kind, poly, runs: frontRuns(poly, cr, 0.04), tip: tipF });
         /* сторона с территорией — как страна: подпись по своей территории (объединённые очаги — одна подпись) */
         if (solid && !(cc.union && cc.union.members[0] !== f.id)) {
           const nm = ((cc.union && cc.union.name) || R.sides[f.kind] || f.name).replace(/\s*\([^)]*\)/g, '');

@@ -73,30 +73,37 @@
 <aside id="chat" aria-label="Штаб">
   <div class="chead">
     <div class="ctitle">Штаб</div>
-    <button type="button" class="csub" id="aibadge" title="Кто ведёт игру. Подключение ИИ — в настройках"></button>
     <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
+    <nav id="stabs" aria-label="Разделы штаба">
+      <button type="button" data-t="main">Обстановка<b></b></button>
+      <button type="button" data-t="inbox">Архив донесений<b></b></button>
+      <button type="button" data-t="world">Лента мира<b></b></button>
+      <button type="button" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт.">Ведущий<b></b></button>
+    </nav>
     <button id="chatClose" class="cbtn" title="Свернуть штаб (Esc)" aria-label="Свернуть штаб">›</button>
   </div>
-  <nav id="stabs" role="tablist" aria-label="Разделы штаба">
-    <button type="button" role="tab" data-t="brief"><span>Обстановка</span><b></b></button>
-    <button type="button" role="tab" data-t="inbox"><span>Донесения</span><b></b></button>
-    <button type="button" role="tab" data-t="talk"><span>Люди</span><b></b></button>
-    <button type="button" role="tab" data-t="orders"><span>Приказы</span><b></b></button>
-    <button type="button" role="tab" data-t="world"><span>Мир</span><b></b></button>
-    <button type="button" role="tab" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт."><span>Ведущий</span><b></b></button>
-  </nav>
   <div id="smain">
     <div id="sview"></div>
-    <div id="okinds" hidden></div>
-    <div id="chips"></div>
-    <form id="chatform" autocomplete="off">
-      <textarea id="chatin" rows="2" placeholder="" aria-label="Сообщение"></textarea>
-      <button id="chatsend" type="submit">Сказать</button>
-    </form>
+    <div id="compose">
+      <div id="crow">
+        <div id="cmode" role="radiogroup" aria-label="Что пишете">
+          <button type="button" data-m="talk">Разговор</button>
+          <button type="button" data-m="order">Приказ</button>
+        </div>
+        <div id="towho" aria-label="Кому"></div>
+      </div>
+      <div id="okinds" hidden></div>
+      <div id="chips"></div>
+      <form id="chatform" autocomplete="off">
+        <textarea id="chatin" rows="2" placeholder="" aria-label="Сообщение"></textarea>
+        <button id="chatsend" type="submit">Сказать</button>
+      </form>
+    </div>
   </div>
   <div id="sside">
     <div id="sboard" aria-label="Положение"></div>
     <div id="tslot"></div>
+    <button type="button" class="csub" id="aibadge" title="Кто ведёт игру. Подключение ИИ — в настройках"></button>
   </div>
 </aside>
 

@@ -1125,5 +1125,5 @@ body.chat-open{--chatw:440px}
 #truthPill:hover{background:#4a3c2a}
 #map .occfill{fill-opacity:.92;stroke:rgba(12,14,16,.8);stroke-width:1.2px;pointer-events:none}
 #map{transform-origin:0 0}
-#map{will-change:transform}
+
 #mapwrap{background:#13171a}

@@ -296,6 +296,12 @@ const WorldSim = (() => {
     news(toISO, def, 'war', iw.title + '. ' + (opt.text || (na + ' атакует соседа; бои идут вдоль общей границы.')), { name: 'Война', lon: cp[0], lat: cp[1], type: 'war', days: 240 });
     return true;
   }
+  /* присоединение по итогам войны: занятое рисуется как часть страны-победителя, без штриховки и без линии фронта */
+  function annex(iw) {
+    const cs = W().conflict_status = W().conflict_status || {};
+    cs[iw.id + 'a|foreign'] = { class: 'annexed', occupier: iw.a };
+    cs[iw.id + 'b|foreign'] = { class: 'annexed', occupier: iw.b };
+  }
   function stepInterwars(toISO, years, ai) {
     const Wt = W(); if (!Wt.iwars || typeof InterWar === 'undefined') return;
     Object.values(Wt.iwars).forEach(iw => {
@@ -310,12 +316,17 @@ const WorldSim = (() => {
       r.events.forEach(e => {
         if (e.type === 'capitulation') {
           const loser = e.loser === 'a' ? iw.a : iw.b, winner = e.loser === 'a' ? iw.b : iw.a;
-          dA.frozen = dB.frozen = true;
+          dA.frozen = dB.frozen = true; annex(iw);
           news(toISO, loser, 'war', iw.title + ': ' + nameOf(loser) + ' капитулирует — войска противника у столицы. ' + nameOf(winner) + ' удерживает занятые районы; правительство побеждённых в отставке.', { name: 'Капитуляция', lon: c[0], lat: c[1], type: 'war', days: 300 });
           setCountry(loser, { note: 'поражение в войне с соседом, ' + year(toISO) });
+        } else if (e.type === 'peace' && e.how === 'treaty') {
+          /* мирный договор: занятые районы отходят к тем, кто их держит, — это новые границы */
+          annex(iw); dA.frozen = dB.frozen = true;
+          const who = [dA.poly ? na + ' получает занятые районы страны «' + nb + '»' : '', dB.poly ? nb + ' получает занятые районы страны «' + na + '»' : ''].filter(Boolean).join('; ');
+          news(toISO, iw.b, 'diplomacy', iw.title + ': мирный договор. ' + (who ? who + ' — граница проходит по линии фронта.' : 'Граница прежняя.'), { name: 'Мирный договор', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
         } else if (e.type === 'peace') {
           dA.ended = dB.ended = toISO; dA.poly = dB.poly = null;
-          news(toISO, iw.b, 'diplomacy', iw.title + ': ' + (e.how === 'treaty' ? 'мирный договор; войска отводятся, граница прежняя.' : 'бои затихли, войска вернулись на свои позиции; граница прежняя.'), { name: 'Мир', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
+          news(toISO, iw.b, 'diplomacy', iw.title + ': бои затихли, войска вернулись на свои позиции; граница прежняя.', { name: 'Мир', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
         } else if (e.type === 'ceasefire') {
           dA.frozen = dB.frozen = true;
           news(toISO, iw.b, 'diplomacy', iw.title + ': перемирие по линии фронта; занятые районы остаются за теми, кто их держит.', { name: 'Перемирие', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
@@ -391,7 +402,6 @@ const WorldSim = (() => {
       const aA = area(mainRing(iso) || []);
       const motive = j => {
         const aB = area(mainRing(j) || []); if (aA < aB * 0.4) return null;
-        if (warActive(j, t)) return [0.014, 'под предлогом защиты границы от мятежников соседа'];
         if (recent(Wt.ws.coup[j], 2)) return [0.01, 'воспользовавшись переворотом у соседа'];
         if (recent(Wt.ws.coup[iso], 2) && Wt.ws.ideo && Wt.ws.ideo[iso] && Wt.ws.ideo[j] && Wt.ws.ideo[iso] !== Wt.ws.ideo[j]) return [0.005, 'обвинив соседа в поддержке заговорщиков против новой власти'];
         return [0.0012, 'из-за спорного участка границы'];
