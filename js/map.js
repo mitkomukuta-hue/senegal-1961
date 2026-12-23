@@ -220,7 +220,7 @@ const MapView = (() => {
       const d = ringsD(p.rings); nprovD[p.id] = d;
       let x0 = 1e9, x1 = -1e9; p.rings.forEach(r => r.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); }));
       const el = sv('path', { d, class: 'np' + (x1 - x0 < 0.35 ? ' tiny' : ''), 'data-id': p.id }, gNp);
-      bindHit(el, 'nprov', p.id, () => nprovTip(p));
+      bindHit(el, 'nprov', p.id, e => nprovTip(p, e));
     });
 
 
@@ -231,7 +231,7 @@ const MapView = (() => {
     geo.regions.forEach(r => {
       const d = ringsD(r.rings); regionD[r.id] = d;
       const p = sv('path', { d, class: 'reg', 'data-id': r.id }, gReg);
-      bindHit(p, 'region', r.id, () => regionTip(r));
+      bindHit(p, 'region', r.id, e => regionTip(r, e));
     });
     sv('path', { d: ringD(geo.sen_outer), class: 'senline' }, gWorld);
 
@@ -300,7 +300,7 @@ const MapView = (() => {
     staticLabels.push({ text: 'ИНДИЙСКИЙ  ОКЕАН', lon: 66, lat: -14, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
     WA_LABELS.forEach(l => staticLabels.push({ text: l[0], lon: l[1], lat: l[2], cls: 'lb-cty', size: l[3], lv: ['wa'], prio: 4.6, fallback: true }));   /* запасная подпись, только если основная не поместилась */
     staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -19.1, lat: 14.6, cls: 'lb-sea', size: 11, lv: ['wa', 'sen'], prio: 9, rot: -90 });
-    staticLabels.push({ text: 'СЕНЕГАЛ', lon: -14.6, lat: 14.6, cls: 'lb-sen', size: 14, lv: ['wa'], prio: 0 });
+    /* у Сенегала, как у других стран, на среднем приближении названия нет */
     /* регіони й провінції не підписуються: назва — при наведенні та натисканні */
     const SEN = geo.wa.find(c => c.iso === 'SEN');
     staticLabels.forEach(l => { if (l.cls === 'lb-sen' && SEN) l.poly = SEN.rings; });
@@ -315,18 +315,25 @@ const MapView = (() => {
     if (far) return { t: countryNameNow(iso, (f && f.name) || name || iso), l: ['вне театра · ' + (f && f.attitude ? 'к Дакару: ' + f.attitude : 'точки кризисов на карте кликабельны')] };
     return { t: countryNameNow(iso, (f && f.name) || name || iso), l: f ? [stLine || (f.regime || ''), f.attitude ? 'к Дакару: ' + f.attitude : ''] : [stLine] };
   }
-  function nprovTip(p) {
-    /* чужая провинция при наведении — только название; подробности — по клику */
-    return { t: p.name, l: [] };
+  /* провинция при наведении: название, местность, ниже мелко — кто её держит */
+  function terrLine(tr) { if (!tr) return ''; const b = tr.biome_name || '', r = tr.relief_name || ''; return b && r ? b[0].toUpperCase() + b.slice(1) + ', ' + r : (b || r); }
+  function ownerAt(ll, iso) {
+    const fk = ll ? factionAt(ll) : null;
+    if (fk === 'sen|enemy') return 'Сторонники Фаля';
+    if (fk) { const [rid, kind] = fk.split('|'); const R = (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).find(x => x.id === rid); const f = R && (R.fronts || []).find(x => x.kind === kind); if (f && f.name) return f.name; }
+    return iso ? countryNameNow(iso, countryName(iso)) : '';
   }
-  function regionTip(r) {
+  function nprovTip(p, e) {
+    return { t: p.name, l: [terrLine(p.terrain)], small: ownerAt(e ? s2llEv(e) : null, p.iso) };
+  }
+  function regionTip(r, e) {
     const k = (P().regions || {})[r.id] || {};
     if (mode === 'unite') {
       const inf = Object.values(U().influence || {}).filter(i => i.region === r.id).map(i => T.holder[i.holder] + ' · ' + Math.round((i.intensity || 0) * 100) + '%');
       const cells = Object.values(U().cells || {}).filter(c => c.region === r.id).length;
       return { t: 'Область ' + r.name, l: ['область · ячеек: ' + cells].concat(inf.length ? inf : ['влияние сети не оценено']) };
     }
-    return { t: 'Область ' + r.name, l: ['область · ' + (k.status_text || T.reg[k.status] || 'под контролем'), confWord(k.conf)] };
+    return { t: r.name, l: [terrLine(r.terrain)], small: ownerAt(e ? s2llEv(e) : null, 'SEN') };
   }
 
   /* ---------- динамические мировые слои (кэшируются до смены данных) ---------- */
@@ -577,7 +584,7 @@ const MapView = (() => {
     try { supplyK = FrontModel.supply(P(), ctlK, { date: typeof S !== 'undefined' && S ? S.clock : null }); } catch (err) { supplyK = null; }
     try { cityArcs = FrontModel.cityContacts(P(), ctlK); } catch (err) { cityArcs = []; }
   }
-  function s2llEv(e) { const r = svg.getBoundingClientRect(); return s2ll(e.clientX - r.left, e.clientY - r.top); }
+  function s2llEv(e) { const r = wrapRect(); return s2ll(e.clientX - r.left, e.clientY - r.top); }
   function renderNprov() {
     const st = P().nprov || {};
     svg.querySelectorAll('.L-nprov .np').forEach(el => {
@@ -1060,15 +1067,33 @@ const MapView = (() => {
   /* во время движения: мир — одной матрицей, значки и линии — пересчётом; подписи скрыты */
   /* зум колесом: между полными перерисовками карта масштабируется как готовая картинка (на видеокарте),
      полный кадр — не чаще ~7 раз в секунду и сразу после остановки */
-  let cssBase = null, cssT = 0;
+  let cssBase = null, cssT = 0, ovOn = false;
+  /* прямоугольник окна карты: не зависит от временного масштабирования svg */
+  function wrapRect() { return (svg.parentNode && svg.parentNode.getBoundingClientRect) ? svg.parentNode.getBoundingClientRect() : svg.getBoundingClientRect(); }
+  /* на время зума колесом карта рисуется с запасом по краям — при отдалении края не пустые */
+  const OVF = 0.34;
+  function setOverscan(on) {
+    if (on === ovOn) return; ovOn = on;
+    const st = svg.style;
+    if (on) {
+      const ox = Math.round(W * OVF), oy = Math.round(H * OVF);
+      st.position = 'absolute'; st.left = -ox + 'px'; st.top = -oy + 'px'; st.width = (W + 2 * ox) + 'px'; st.height = (H + 2 * oy) + 'px';
+      st.transformOrigin = ox + 'px ' + oy + 'px';
+      svg.setAttribute('viewBox', `${-ox} ${-oy} ${W + 2 * ox} ${H + 2 * oy}`);
+    } else {
+      st.position = st.left = st.top = st.width = st.height = st.transformOrigin = '';
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    }
+  }
   function cssFrame(now) {
     /* полный кадр — только когда картинка заметно «поплыла»: сильно отдалились (видны пустые края) или сильно приблизились (размыто) */
     const kk = cssBase ? cam.s / cssBase.s : 1;
-    if (!cssBase || kk < 0.86 || kk > 2.2) { clearCss(); quickFrame(); cssBase = Object.assign({}, cam); cssT = now; return; }
+    if (!cssBase || kk < 0.64 || kk > 2.2) { clearCss(); setOverscan(true); quickFrame(); cssBase = Object.assign({}, cam); cssT = now; return; }
     const k = cam.s / cssBase.s, tx = W / 2 - W / 2 * k + (cssBase.x - cam.x) * cam.s, ty = H / 2 - H / 2 * k + (cssBase.y - cam.y) * cam.s;
     svg.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(5)})`;
   }
   function clearCss() { if (cssBase) { cssBase = null; svg.style.transform = ''; } }
+  function endCss() { if (cssBase || ovOn) { clearCss(); setOverscan(false); quickFrame(); } }
   function quickFrame() {
     applyWorld(); updateLevel(); updatePatterns(); updateRiverWidths(); positionItems(); drawLines(); followLabels();
   }
@@ -1231,7 +1256,7 @@ const MapView = (() => {
     for (let i = 0; i < frontScreen.length - 1; i++) { const a = frontScreen[i], b = frontScreen[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= L; t += 5) addPt(a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L); }
     if (level !== 'afr') for (let i = 0; i < senRing.length; i += 2) { const p = ll2s(senRing[i][0], senRing[i][1]); addPt(p[0], p[1]); }
     const over = (r, q) => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y;
-    const insp = document.getElementById('insp'), wr = svg.getBoundingClientRect();
+    const insp = document.getElementById('insp'), wr = wrapRect();
     if (insp && !insp.hidden) { const ir = insp.getBoundingClientRect(); placed.push({ x: ir.left - wr.left - 4, y: ir.top - wr.top - 4, w: ir.width + 8, h: ir.height + 8 }); }
     const ctl = document.getElementById('zoomctl');
     if (ctl) { const cr = ctl.getBoundingClientRect(); placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); }
@@ -1401,10 +1426,11 @@ const MapView = (() => {
     tip.textContent = '';
     const b = document.createElement('b'); b.textContent = t.t; tip.appendChild(b);
     (t.l || []).filter(Boolean).forEach(line => { const d = document.createElement('div'); d.textContent = line; tip.appendChild(d); });
+    if (t.small) { const d = document.createElement('small'); d.className = 'tsmall'; d.textContent = t.small; tip.appendChild(d); }
     tip.hidden = false; moveTip(x, y);
   }
   function moveTip(x, y) {
-    const r = svg.getBoundingClientRect(), w = tip.offsetWidth || 180, h = tip.offsetHeight || 40;
+    const r = wrapRect(), w = tip.offsetWidth || 180, h = tip.offsetHeight || 40;
     let lx = x - r.left + 14, ly = y - r.top + 16;
     if (lx + w > r.width - 6) lx = x - r.left - w - 12;
     if (ly + h > r.height - 6) ly = y - r.top - h - 12;
@@ -1435,7 +1461,7 @@ const MapView = (() => {
     settleT = setTimeout(() => requestAnimationFrame(() => {
       /* камера ещё движется (перетаскивание, полёт, зум) — не раскладываем подписи по устаревшему кадру */
       if ((dragging && dragMoved) || fly || tgt || raf) { scheduleSettle(); return; }
-      moving = false; svg.classList.remove('moving'); if (cssBase) { clearCss(); quickFrame(); } fullScreen();
+      moving = false; svg.classList.remove('moving'); endCss(); fullScreen();
     }), cssBase ? 60 : 90);
   }
   function loop() {
@@ -1456,14 +1482,14 @@ const MapView = (() => {
       }
       if (frontT < 1) { frontT = Math.min(1, frontT + 1 / 54); more = true; if (frontT >= 1) frontDispFrom = null; }
       if (moveT < 1) { moveT = Math.min(1, moveT + 1 / 54); more = true; if (moveT >= 1) items.forEach(it => { it.fx = it.fy = null; }); }
-      if (tgt && !fly && !dragging && frontT >= 1 && moveT >= 1) cssFrame(now); else { clearCss(); quickFrame(); }
+      if (tgt && !fly && !dragging && frontT >= 1 && moveT >= 1) cssFrame(now); else { if (cssBase || ovOn) endCss(); else quickFrame(); }
       if (more) { startMoving(); loop(); } else scheduleSettle();
     });
   }
   function flyTo(target, ms) {
     target = clampCam(Object.assign({}, target)); tgt = null;
     if (reduceMotion() || !ms) { cam = target; fly = null; quickFrame(); fullScreen(); return; }
-    startMoving(); clearCss();
+    startMoving(); endCss();
     fly = { from: Object.assign({}, cam), to: target, t0: performance.now(), ms };
     loop();
   }
@@ -1483,7 +1509,7 @@ const MapView = (() => {
   function bindInput() {
     svg.addEventListener('wheel', e => {
       e.preventDefault();
-      const r = svg.getBoundingClientRect();
+      const r = wrapRect();
       const dy = Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode === 1 ? 30 : 1)));
       zoomAt(Math.pow(1.0016, -dy), e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
@@ -1498,7 +1524,7 @@ const MapView = (() => {
       if (!c) return;
       hideTip(); if (cb.on_select) cb.on_select('country', c.iso, e);
     });
-    svg.addEventListener('pointerdown', e => { if (e.button !== 0) return; fly = null; tgt = null; if (cssBase) { clearCss(); quickFrame(); } dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragMoved = false; });
+    svg.addEventListener('pointerdown', e => { if (e.button !== 0) return; fly = null; tgt = null; endCss(); dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragMoved = false; });
     window.addEventListener('pointermove', e => {
       if (!dragging) return;
       const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
@@ -1507,13 +1533,14 @@ const MapView = (() => {
     });
     window.addEventListener('pointerup', () => { if (!dragging) return; const moved = dragMoved; dragging = null; svg.classList.remove('drag'); if (moved) scheduleSettle(); setTimeout(() => { dragMoved = false; }, 0); });
     svg.addEventListener('click', () => { if (!dragMoved && cb.on_empty) cb.on_empty(); });
-    svg.addEventListener('dblclick', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
+    svg.addEventListener('dblclick', e => { e.preventDefault(); const r = wrapRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
     window.addEventListener('resize', resize);
-    if (window.ResizeObserver) new ResizeObserver(resize).observe(svg);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(svg.parentNode || svg);
   }
   function resize() {
-    const r = svg.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const r = wrapRect(); if (!r.width || !r.height) return;
     if (Math.abs(r.width - W) < 1 && Math.abs(r.height - H) < 1) return;
+    if (ovOn) { clearCss(); setOverscan(false); }
     W = r.width; H = r.height; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); cam = clampCam(cam); quickFrame(); fullScreen();
   }
 
@@ -1902,10 +1929,9 @@ const MapView = (() => {
   /* ---------- API ---------- */
   function init(svgEl, tipEl, geoData, callbacks) {
     svg = svgEl; tip = tipEl; geo = geoData; cb = callbacks || {}; senRing = geo.sen_outer; requestAnimationFrame(phaseLoop);
-    /* Чукотка за 180-м меридианом: переносим её к остальной России на правый край, а не на левый */
-    (geo.africa || []).forEach(c => { if (!c.rings || c.afr) return; c.rings = c.rings.map(r => { const mx = Math.max(...r.map(p => p[0])); return mx < -160 && ['RUS', 'FJI'].includes(c.iso) ? r.map(p => [p[0] + 360, p[1]]) : r; }); });
+
     if (typeof FrontModel !== 'undefined') FrontModel.configure({ boundary: geo.sen_outer, rivers: geo.rivers, roads: geo.roads, rail: geo.rail });
-    const r = svg.getBoundingClientRect(); W = r.width || 1000; H = r.height || 700;
+    const r = wrapRect(); W = r.width || 1000; H = r.height || 700;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     buildStatic(); bindInput();
     cam = clampCam(boundsCam(VIEWS.sen, 0.04));
@@ -1985,12 +2011,12 @@ const MapView = (() => {
   function ensureVisible(lon, lat) {
     const pw = panelW(); if (!pw) return;
     const p = prj(lon, lat), sp = toScreen(p[0], p[1]);
-    const ins = document.getElementById('insp').getBoundingClientRect(), wr = svg.getBoundingClientRect();
+    const ins = document.getElementById('insp').getBoundingClientRect(), wr = wrapRect();
     if (sp[0] < ins.right - wr.left + 30 && sp[1] > ins.top - wr.top - 30) flyTo({ x: cam.x - (ins.right - wr.left + 80 - sp[0]) / cam.s, y: cam.y, s: cam.s }, 500);
   }
   function getLevel() { return level; }
   /* геометрия страны для мировых событий (worldsim.js) */
   function countryGeom(iso) { const c = geo && geo.africa && geo.africa.find(x => x.iso === iso); return c ? { name: c.name, rings: c.rings } : null; }
   function countryIsos() { return geo && geo.africa ? geo.africa.map(c => c.iso) : []; }
-  return { pickColor, repaintCountries: () => paintCountries(), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
+  return { pickColor, repaintCountries: () => paintCountries(), s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
 })();

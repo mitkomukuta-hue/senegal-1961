@@ -76,31 +76,34 @@
 </main>
 
 <button id="chatTab" aria-label="Открыть штаб"><span>Штаб</span><i id="unread" hidden></i></button>
-<aside id="chat" aria-label="Штаб: диалог с ведущим">
+<aside id="chat" aria-label="Штаб">
   <div class="chead">
-    <div>
-      <div class="ctitle">Штаб <span>Дакар</span></div>
-      <button type="button" class="csub" id="aibadge" title="Кто ведёт игру. Подключение ИИ — в настройках (шестерёнка вверху)"></button>
-    </div>
+    <div class="ctitle">Штаб</div>
+    <button type="button" class="csub" id="aibadge" title="Кто ведёт игру. Подключение ИИ — в настройках"></button>
     <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
-    <button id="chatBig" class="cbtn" title="Развернуть штаб во всё окно" aria-label="Развернуть штаб"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
-    <button id="chatClose" class="cbtn" title="Свернуть" aria-label="Свернуть окно штаба">›</button>
+    <button id="chatClose" class="cbtn" title="Свернуть штаб (Esc)" aria-label="Свернуть штаб">›</button>
   </div>
-  <div id="sboard" aria-label="Обстановка"></div>
-  <div id="stabs" role="tablist" aria-label="Разделы штаба">
-    <button type="button" role="tab" data-t="brief">Сводка<b></b></button>
-    <button type="button" role="tab" data-t="inbox">Донесения<b></b></button>
-    <button type="button" role="tab" data-t="talk">Люди<b></b></button>
-    <button type="button" role="tab" data-t="orders">Приказы<b></b></button>
-    <button type="button" role="tab" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт.">Ведущий<b></b></button>
+  <nav id="stabs" role="tablist" aria-label="Разделы штаба">
+    <button type="button" role="tab" data-t="brief"><span>Обстановка</span><b></b></button>
+    <button type="button" role="tab" data-t="inbox"><span>Донесения</span><b></b></button>
+    <button type="button" role="tab" data-t="talk"><span>Люди</span><b></b></button>
+    <button type="button" role="tab" data-t="orders"><span>Приказы</span><b></b></button>
+    <button type="button" role="tab" data-t="world"><span>Мир</span><b></b></button>
+    <button type="button" role="tab" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт."><span>Ведущий</span><b></b></button>
+  </nav>
+  <div id="smain">
+    <div id="sview"></div>
+    <div id="okinds" hidden></div>
+    <div id="chips"></div>
+    <form id="chatform" autocomplete="off">
+      <textarea id="chatin" rows="2" placeholder="" aria-label="Сообщение"></textarea>
+      <button id="chatsend" type="submit">Сказать</button>
+    </form>
   </div>
-  <div id="sview"></div>
-  <div id="okinds" hidden></div>
-  <div id="chips"></div>
-  <form id="chatform" autocomplete="off">
-    <textarea id="chatin" rows="2" placeholder="" aria-label="Сообщение"></textarea>
-    <button id="chatsend" type="submit">Сказать</button>
-  </form>
+  <div id="sside">
+    <div id="sboard" aria-label="Положение"></div>
+    <div id="tslot"></div>
+  </div>
 </aside>
 
 <div id="timectl">
