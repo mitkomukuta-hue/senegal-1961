@@ -431,7 +431,7 @@ function renderBoard() {
 function dispRow(m) {
   const r = el('div', 'drow'); r.tabIndex = 0;
   const p = { id: m.from || '', name: m.from || 'Штаб' };
-  const h = el('div', 'dh'); h.append(el('b', '', m.from || 'Штаб'), el('span', '', (m.channel ? m.channel + ' · ' : '') + fmtTime(m.time)));
+  const h = el('div', 'dh'); h.append(el('b', '', m.from || 'Штаб'), el('span', '', (m.channel ? m.channel + ' · ' : '') + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time))));
   if (m.rel) h.append(el('em', '', m.rel));
   if (m.seq) h.append(pinBtn(m));
   const body = el('div', 'db'); body.append(h, richText('p', m.text));
@@ -472,7 +472,7 @@ function renderMain(v) {
   if (pool.length) {
     const h = el('h6', 'feedh'); h.append(el('span', '', fresh.length ? 'Донесения за ход' : 'Последние донесения'));
     const a = el('button', 'lnk', 'архив'); a.type = 'button'; a.onclick = () => setStaffTab('inbox'); h.append(a); v.append(h);
-    const l = el('div', 'dlist'); pool.slice(-8).forEach(m => l.append(dispRow(m))); v.append(l);
+    const l = el('div', 'dlist'); pool.slice(-12).sort((a, b) => Date.parse(a.time) - Date.parse(b.time)).forEach(m => l.append(dispRow(m))); v.append(l);
   }
   /* разговор */
   const id = S.ui.talkTo || '', p = rosterList().find(x => x.id === id) || rosterList()[0];
@@ -774,6 +774,7 @@ async function advance() {
       catch (e) { throw aiStop(e, 'итог хода'); }
       renderAIBadge();
     } else r = localAdvance(step, newClock);
+    const prevClock = S.clock;
     S.clock = newClock; S.turn++; S.ui.prevKnown = prevKnown;
     S.lastStep = step;
     applyCommon(r, newClock);
@@ -786,10 +787,10 @@ async function advance() {
     S.pending = [];
     pushMsg({ kind: 'sum', src, time: newClock, headline: str(r.headline, 80), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' });
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, 8).forEach(d => {
-      if (d && d.text) pushMsg({ kind: 'disp', time: newClock, from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
+      if (d && d.text) pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
     });
     (mech && mech.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
-    (npcOut && npcOut.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
+    (npcOut && npcOut.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200) });
     renderNewsBadge();
     hideCard(); renderAll(true); renderPending(); renderChips();
@@ -803,6 +804,13 @@ async function advance() {
   } finally { if (busy) setBusy(false); save(); }
 }
 
+/* время донесения от ведущего: внутри периода хода; непонятное — конец хода */
+function inPeriod(t, a, b) {
+  const A = Date.parse(a), B = Date.parse(b); if (!t) return b;
+  let x = Date.parse(String(t).trim().replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(t)) ? '' : 'Z'));
+  if (!isFinite(x)) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); if (m) { x = Date.parse(b.slice(0, 11) + m[1].padStart(2, '0') + ':' + m[2] + ':00Z'); if (x > B) x -= 864e5; } }
+  return isFinite(x) && x > A && x <= B ? new Date(x).toISOString() : b;
+}
 /* ---------- ошибка ИИ: ход не делается, причина видна, можно повторить ---------- */
 let aiErr = null;
 function localAllowed() { return !!navigator.webdriver; }
