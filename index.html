@@ -7,8 +7,9 @@
 <meta name="claude:search" content="Нескриптовый политико-военный симулятор о Сенегале начала 1960-х: игрок — Исмаил Сарра на следующее утро после переворота. Строгая тёмно-серая штабная карта Западной и всей Африки с плавным масштабом, областями, реками и свободной линией фронта с вклинениями и котлами, которую меняет ИИ-ведущий. Похож на гранд-стратегию с ролевым диалогом.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Alegreya+Sans+SC:wght@500&family=Oswald:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Alegreya+Sans+SC:wght@500&family=Oswald:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 
@@ -16,6 +17,7 @@
   <button id="flagBtn" class="flagbtn" title="Страна: Сенегал — окно страны" aria-label="Открыть окно страны"></button>
   <div class="ctry"><b>Республика Сенегал</b><small>Временное руководство · Дакар</small></div>
   <div id="metrics" aria-label="Ключевые показатели"></div>
+  <button id="setBtn" class="gear" title="Настройки: новая игра, шрифт карты, режим разработчика" aria-label="Настройки"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M10.3 2.8h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.8c.1.6.1 1.3 0 1.9l2 1.8-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.8a6 6 0 0 1 0-1.9l-2-1.8 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
   <div id="clock" title="Время идёт только по кнопке «Далее»">
     <div id="cdate"></div>
     <div id="ctime"></div>
@@ -48,7 +50,6 @@
         <button id="newsBtn" class="zbtn">Новости<b id="newsN" hidden></b></button>
         <button id="railBtn" class="zbtn" title="Режим карты железных дорог" aria-pressed="false">Ж/д</button>
         <button id="keyBtn" class="zbtn" title="Обозначения" aria-label="Обозначения">?</button>
-        <button id="setBtn" class="zbtn" title="Настройки: новая игра, режим разработчика">Настройки</button>
       </div>
     </div>
   </div>
@@ -78,11 +79,12 @@
 <aside id="chat" aria-label="Штаб: диалог с ведущим">
   <div class="chead">
     <div>
-      <div class="ctitle">Штаб · Дакар</div>
-      <button type="button" class="csub" id="aibadge" title="Кто ведёт игру: Gemini, встроенный ИИ или локальный движок"></button>
+      <div class="ctitle">Штаб <span>Дакар</span></div>
+      <button type="button" class="csub" id="aibadge" title="Кто ведёт игру. Подключение ИИ — в настройках (шестерёнка вверху)"></button>
     </div>
     <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
-    <button id="chatClose" title="Свернуть" aria-label="Свернуть окно штаба">›</button>
+    <button id="chatBig" class="cbtn" title="Развернуть штаб во всё окно" aria-label="Развернуть штаб"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <button id="chatClose" class="cbtn" title="Свернуть" aria-label="Свернуть окно штаба">›</button>
   </div>
   <div id="sboard" aria-label="Обстановка"></div>
   <div id="stabs" role="tablist" aria-label="Разделы штаба">
@@ -125,6 +127,7 @@
 <script src="js/front.js"></script>
 <script src="js/mapdata.js"></script>
 <script src="js/cities.js"></script>
+<script src="js/ops.js"></script>
 <script src="js/war.js"></script>
 <script src="js/sitwar.js"></script>
 <script src="js/interwar.js"></script>

@@ -188,7 +188,8 @@ const WarSim = (() => {
     if (!front.length) return null;
     const nodes = nodesOf(layer).filter(n => g[n.k] === tgt);
     let seed;
-    if (o.at) { const c = cellOf(o.at[0], o.at[1]); let bd = 1e18; front.forEach(k => { const d = (k % nx - c % nx) ** 2 + (Math.floor(k / nx) - Math.floor(c / nx)) ** 2; if (d < bd) { bd = d; seed = k; } }); }
+    if (o.plan) seed = o.plan.seed;
+    else if (o.at) { const c = cellOf(o.at[0], o.at[1]); let bd = 1e18; front.forEach(k => { const d = (k % nx - c % nx) ** 2 + (Math.floor(k / nx) - Math.floor(c / nx)) ** 2; if (d < bd) { bd = d; seed = k; } }); }
     else {
       /* место удара: вдоль дорог и к узлам противника чаще, но не всегда */
       const pick = []; for (let t = 0; t < 60; t++) pick.push(front[Math.floor(Math.random() * front.length)]);
@@ -201,7 +202,8 @@ const WarSim = (() => {
     const si = seed % nx, sj = Math.floor(seed / nx);
     /* направление: на заданную точку, иначе на ближайший узел противника, иначе вглубь от своих */
     let dir = null;
-    if (o.to) dir = [(o.to[0] - lonOf(si)) / DX, (o.to[1] - latOf(sj)) / DX];
+    if (o.plan) dir = o.plan.dir.slice();
+    else if (o.to) dir = [(o.to[0] - lonOf(si)) / DX, (o.to[1] - latOf(sj)) / DX];
     else {
       let bn = null, bd = 1e9; nodes.forEach(n => { const d = Math.hypot((n.k % nx - si) * ST.kx, (Math.floor(n.k / nx) - sj) * ST.ky); if (d < bd && d < 120) { bd = d; bn = n; } });
       if (bn && chance(0.7)) dir = [bn.k % nx - si, Math.floor(bn.k / nx) - sj];
@@ -361,6 +363,8 @@ const WarSim = (() => {
       let n = H < 12 ? 0 : H < 168 ? (chance(0.25 * H / 24) ? 1 : 0) : Math.max(1, Math.round(H / 168 * rnd(0.6, 1.05)));
       /* между операциями обе стороны восполняют потери: армия — к уровню, который держат казна и порядок; противник — к уровню, который кормит его земля */
       const rec = 1 - Math.pow(0.5, H / 8760 / Math.max(1, n));
+      /* темп волнами: недели рывков сменяются затишьем */
+      E.tempo = clampv((E.tempo || 1) * Math.exp(rnd(-0.4, 0.4) * Math.min(1, Math.sqrt(H / 720))) * 0.85 + 0.15, 0.25, 2.6);
       for (let t = 0; t < n; t++) {
         const eS = share(g);
         W.metrics.army = clampv(W.metrics.army + ((40 + W.metrics.stability * 0.3) - W.metrics.army) * rec, 0, 100);
@@ -384,11 +388,22 @@ const WarSim = (() => {
         const pS = clampv((r * 1.15 - 0.08) * (govAtt ? 0.8 : 1) - (!govAtt && flags.defend ? 0.15 : 0), 0.06, 0.9);
         out.ops++;
         if (chance(pS)) {
-          let budget = rnd(5, 16) * (0.6 + r) * (raid ? 0.4 : 1);
+          let budget = rnd(5, 16) * (0.6 + r) * (raid ? 0.4 : 1) * (E.tempo || 1);
           /* последние районы повстанцев — леса и горы: добивать их долго */
-          if (govAtt) budget *= clampv(0.3 + 7 * eS, 0.3, 1) * (flags.attack ? 1 : 0.55);
+          if (govAtt) budget *= clampv(0.65 + 4 * eS, 0.65, 1) * (flags.attack ? 1 : 0.55);
           if (chance(0.07 + 0.1 * Math.max(0, r - 0.6))) budget *= 2.6;
-          const res = op(g, pol, side, budget, { profile: chance(0.5) ? 'tongue' : 'broad' });
+          /* замысел: котёл, добить окружённых, к узлу противника или развить прежнее направление */
+          let pl = null;
+          if (typeof Ops !== 'undefined') {
+            const lock = lockedFor(side), nodes = nodesOf(pol);
+            const G = { nx: ST.nx, ny: ST.ny, N: ST.N, g, ok: k => ST.ins[k] && !(lock && lock.has(k) && g[k] === -side) };
+            const aims = nodes.filter(n => g[n.k] === -side).map(n => [n.k, Math.min(1.5, (n.w || 1) / 2)]);
+            const dak = cellOf(-17.44, 14.69);
+            pl = Ops.plan(G, side, -side, { depth: budget / ((ST.kx + ST.ky) / 2), anchorT: side < 0 && dak >= 0 && g[dak] === 1 ? dak : null, aims, prev: E[govAtt ? 'planG' : 'planE'] });
+          }
+          const res = op(g, pol, side, budget * (pl && pl.kind === 'pocket' ? 1.5 : 1), pl ? { plan: pl, profile: pl.kind === 'pocket' ? 'broad' : 'tongue' } : { profile: chance(0.5) ? 'tongue' : 'broad' });
+          E[govAtt ? 'planG' : 'planE'] = res && res.cells && pl ? { i: pl.seed % ST.nx, j: Math.floor(pl.seed / ST.nx), ok: true } : null;
+          if (res && res.cells && pl && pl.kind === 'cut' && pl.cut * ST.kx * ST.ky > 400) out.notes.push(govAtt ? 'наши части прорвались и отрезали часть сил противника' : 'противник прорвался и отрезал часть наших сил');
           if (!res || !res.cells) { out.failed++; continue; }
           if (govAtt) { out.won++; out.km2_gov += res.km2; pyr = clampv(pyr - 0.6 - res.km2 / 900, 0, 100); }
           else { out.lost++; out.km2_enemy += res.km2; W.metrics.army = clampv(W.metrics.army - 0.3 - res.km2 / 1500, 0, 100); }
@@ -400,17 +415,20 @@ const WarSim = (() => {
       }
       /* окружённые очаги без связи с границей и без снабжения со временем сдаются */
       const months = H / 720;
-      components(g).forEach(c => {
-        if (c.border || c.size > 2500 || months < 0.2) return;
-        const others = c.side;
-        if (chance(Math.min(0.9, 0.12 * months * (c.size < 200 ? 2 : 1)))) { c.cells.forEach(k => { g[k] = -others; }); out.notes.push((c.side < 0 ? 'окружённый очаг противника' : 'окружённые наши части') + ' (' + Math.round(c.size * ST.kx * ST.ky) + ' км²) ' + (c.side < 0 ? 'сложил оружие' : 'прекратили сопротивление')); }
+      const cAll = components(g), big = { 1: 0, '-1': 0 }; cAll.forEach(c => { if (c.size > big[c.side]) big[c.side] = c.size; });
+      cAll.forEach(c => {
+        /* основной район стороны не «окружён»; повстанцев у границы снабжают через границу — им легче держаться */
+        if (c.size === big[c.side] || months < 0.2) return;
+        const others = c.side, small = 1 - Math.min(1, c.size / 1500);
+        const pM = (0.1 + 0.4 * small) * (c.side < 0 && c.border ? 0.3 : 1);
+        if (chance(Math.min(0.95, 1 - Math.pow(1 - pM, months)))) { c.cells.forEach(k => { g[k] = -others; }); out.notes.push((c.side < 0 ? 'окружённый очаг противника' : 'окружённые наши части') + ' (' + Math.round(c.size * ST.kx * ST.ky) + ' км²) ' + (c.side < 0 ? 'сложил оружие' : 'прекратили сопротивление')); }
       });
       const years = H / 8760;
       const eS = share(g);
       /* территория кормит армию: противник набирает людей там, где держит землю */
       pyr = clampv(pyr + (6 + 55 * eS + 10 * (E.fortune || 0) - pyr) * Math.min(1, 0.45 * years), 0, 100);
       /* капитуляция: у противника почти не осталось земли и сил — дальнейшая борьба теряет смысл */
-      const capP = eS < 0.03 ? 1 - Math.pow(1 - clampv((0.03 - eS) / 0.03, 0, 1) * 0.6, Math.max(0.1, years)) : 0;
+      const capP = eS < 0.05 ? 1 - Math.pow(1 - clampv((0.05 - eS) / 0.05, 0, 1) * 0.85, Math.max(0.1, years)) : 0;
       if (eS < 0.004 || (eS < 0.02 && pyr < 8) || chance(capP)) {
         const lk = lockedFor(1) || new Set();
         for (let k = 0; k < ST.N; k++) if (ST.ins[k] && g[k] < 0 && !lk.has(k)) g[k] = 1;

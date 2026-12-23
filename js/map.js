@@ -20,8 +20,8 @@ const MapView = (() => {
   const LON0 = -14.5, LAT0 = 14.5, K = 100, KX = K * Math.cos(14 * Math.PI / 180);
   const prj = (lon, lat) => [(lon - LON0) * KX, (LAT0 - lat) * K];
   const KM = K / 111;
-  const VIEWS = { sen: [-17.75, 12.05, -11.15, 16.85], wa: [-21.0, 7.0, -4.5, 20.5], afr: [-19, -35, 52, 38], world: [-168, -56, 178, 78] };
-  const PAN = [-170, -56, 180, 76];
+  const VIEWS = { sen: [-17.75, 12.05, -11.15, 16.85], wa: [-21.0, 7.0, -4.5, 20.5], afr: [-19, -35, 52, 38], world: [-165, -56, 191, 78] };
+  const PAN = [-168, -56, 192, 76];
   /* уровни: afr < WA_IN ≤ wa < SEN_IN ≤ sen; гистерезис ±9 % */
   const LOD = { wa: 26, sen: 85 }, HYST = 0.09, PPD_MAX = 1300;
   const CAP_PPD = 32;   /* столицы подписываются с того же масштаба, на котором исчезают названия стран */
@@ -316,8 +316,8 @@ const MapView = (() => {
     return { t: countryNameNow(iso, (f && f.name) || name || iso), l: f ? [stLine || (f.regime || ''), f.attitude ? 'к Дакару: ' + f.attitude : ''] : [stLine] };
   }
   function nprovTip(p) {
-    const s = (P().nprov || {})[p.id] || {};
-    return { t: p.name, l: ['провинция соседа · ' + (T.np[s.status] || 'спокойно') + (s.pressure != null ? ' · давление ' + Math.round(s.pressure * 100) + '%' : ''), confWord(s.conf)] };
+    /* чужая провинция при наведении — только название; подробности — по клику */
+    return { t: p.name, l: [] };
   }
   function regionTip(r) {
     const k = (P().regions || {})[r.id] || {};
@@ -1369,7 +1369,8 @@ const MapView = (() => {
   /* ---------- ввод ---------- */
   /* только подсказка при наведении, без открытия карточки */
   function bindTip(el, tipf) {
-    el.addEventListener('pointerenter', () => el.classList.add('hov'));
+    /* страна при наведении поднимается над соседями, чтобы её граница была видна целиком, а не наполовину под соседними */
+    el.addEventListener('pointerenter', () => { el.classList.add('hov'); if (el.classList.contains('cty') && el.parentNode && el.parentNode.lastChild !== el) el.parentNode.appendChild(el); });
     el.addEventListener('pointerleave', () => el.classList.remove('hov'));
     el.addEventListener('pointerenter', e => { clearTimeout(tipTimer); if (moving || dragging) return; tipTimer = setTimeout(() => { if (!moving && !dragging) showTip(tipf(e), e.clientX, e.clientY); }, 200); });
     el.addEventListener('pointermove', e => { if (!tip.hidden) moveTip(e.clientX, e.clientY); });
@@ -1901,6 +1902,8 @@ const MapView = (() => {
   /* ---------- API ---------- */
   function init(svgEl, tipEl, geoData, callbacks) {
     svg = svgEl; tip = tipEl; geo = geoData; cb = callbacks || {}; senRing = geo.sen_outer; requestAnimationFrame(phaseLoop);
+    /* Чукотка за 180-м меридианом: переносим её к остальной России на правый край, а не на левый */
+    (geo.africa || []).forEach(c => { if (!c.rings || c.afr) return; c.rings = c.rings.map(r => { const mx = Math.max(...r.map(p => p[0])); return mx < -160 && ['RUS', 'FJI'].includes(c.iso) ? r.map(p => [p[0] + 360, p[1]]) : r; }); });
     if (typeof FrontModel !== 'undefined') FrontModel.configure({ boundary: geo.sen_outer, rivers: geo.rivers, roads: geo.roads, rail: geo.rail });
     const r = svg.getBoundingClientRect(); W = r.width || 1000; H = r.height || 700;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1914,8 +1917,31 @@ const MapView = (() => {
     if (!svg) return;
     svg.querySelectorAll('.cty.afr[data-iso]').forEach(p => {
       const iso = p.getAttribute('data-iso'), st = countryStatus(iso);
-      p.style.fill = st && st[0] === 'independent' && INDEP_COL[iso] ? INDEP_COL[iso] : '';
+      const ov = typeof countryColorOverride === 'function' ? countryColorOverride(iso) : null;
+      p.style.fill = ov || (st && st[0] === 'independent' && INDEP_COL[iso] ? INDEP_COL[iso] : '');
     });
+  }
+  /* новый цвет страны (после победы повстанцев): приглушённый, как у остальных, и как можно дальше от цветов соседей */
+  function pickColor(iso) {
+    if (!svg) return null;
+    const me = svg.querySelector('.cty.afr[data-iso="' + iso + '"]'); if (!me) return null;
+    const b = me.getBBox(), pad = Math.max(b.width, b.height) * 0.25;
+    const rgb = c => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return m ? [+m[1], +m[2], +m[3]] : null; };
+    const nb = [];
+    svg.querySelectorAll('.cty.afr[data-iso]').forEach(p => {
+      if (p === me) return; const q = p.getBBox();
+      if (q.x > b.x + b.width + pad || q.x + q.width < b.x - pad || q.y > b.y + b.height + pad || q.y + q.height < b.y - pad) return;
+      const c = rgb(getComputedStyle(p).fill); if (c) nb.push(c);
+    });
+    const own = rgb(getComputedStyle(me).fill);
+    const hsl = (h, sat, l) => { const f = n => { const k = (n + h / 30) % 12, a = sat * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; };
+    let best = null, bv = -1;
+    for (let h = 0; h < 360; h += 12) for (const [sat, l] of [[0.3, 0.42], [0.36, 0.48], [0.26, 0.36]]) {
+      const c = hsl(h, sat, l); let m = 1e9;
+      nb.concat(own ? [own] : []).forEach(x => { const d = Math.hypot(c[0] - x[0], c[1] - x[1], c[2] - x[2]); if (d < m) m = d; });
+      const v = m + Math.random() * 6; if (v > bv) { bv = v; best = c; }
+    }
+    return best ? '#' + best.map(v => v.toString(16).padStart(2, '0')).join('') : null;
   }
   function setData(known, truthMap, chg, opts) {
     const prevFront = frontDisp && Object.keys(frontDisp).length ? frontDisp : null;
@@ -1966,5 +1992,5 @@ const MapView = (() => {
   /* геометрия страны для мировых событий (worldsim.js) */
   function countryGeom(iso) { const c = geo && geo.africa && geo.africa.find(x => x.iso === iso); return c ? { name: c.name, rings: c.rings } : null; }
   function countryIsos() { return geo && geo.africa ? geo.africa.map(c => c.iso) : []; }
-  return { countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
+  return { pickColor, repaintCountries: () => paintCountries(), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
 })();

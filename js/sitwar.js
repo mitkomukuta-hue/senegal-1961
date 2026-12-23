@@ -134,24 +134,45 @@ const SitWar = (() => {
         if (!cnt) { x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'territory' }); return; }
         if (x.d.bias == null) x.d.bias = rnd(-0.008, 0.012);
         /* инициатива меняется медленно: удачи и земля копятся, резких разворотов за месяц не бывает */
-        if (!ai) x.d.mom = clampv(x.d.mom * 0.985 + rnd(-0.045, 0.045) + x.d.bias * 0.5 + (sh - 0.25) * 0.012, -1, 1);
+        if (!ai) x.d.mom = clampv(x.d.mom * 0.985 + rnd(-0.025, 0.025) + x.d.bias * 0.5 + (sh - 0.25) * 0.012, -1, 1);
         /* направления ударов обеих сторон дрейфуют понемногу */
         if (x.d.axS == null) { x.d.axS = rnd(0, 6.283); x.d.axG = rnd(0, 6.283); }
         x.d.axS += rnd(-0.12, 0.12); x.d.axG += rnd(-0.12, 0.12);
         let cx = 0, cy = 0, cn = 0; for (let k = 0; k < s.N; k += 3) if (g[k] === idx) { cx += k % s.nx; cy += Math.floor(k / s.nx); cn++; }
         const axS = cn ? { cx: cx / cn, cy: cy / cn, a: x.d.axS } : null, axG = cn ? { cx: cx / cn, cy: cy / cn, a: x.d.axG } : null;
+        /* темп войны волнами: месяцы рывков сменяются затишьем (распутица, перегруппировка, нехватка горючего) */
+        x.d.tempo = clampv((x.d.tempo || 1) * Math.exp(rnd(-0.4, 0.4)) * 0.85 + 0.15, 0.25, 2.6);
         const n = chance(0.5) ? 2 : 1;
+        const G = { nx: s.nx, ny: s.ny, N: s.N, g, ok: k => g[k] >= 0, kx: s.kx, ky: s.ky, kd: s.kd };
         for (let t = 0; t < n; t++) {
           /* инициатива решает, кто бьёт; маленькая сторона слабеет (меньше людей и снабжения) */
           const pGov = clampv(0.5 - 0.38 * x.d.mom + (sh < 0.08 ? 0.12 : 0), 0.08, 0.92);
           const govAtt = chance(pGov);
           const succ = chance(govAtt ? clampv(0.5 - 0.3 * x.d.mom, 0.1, 0.9) : clampv(0.5 + 0.3 * x.d.mom, 0.1, 0.9));
-          if (!succ) continue;
-          const km = rnd(15, 45) * (s.dx / 0.08);
-          const toCap = !govAtt && cap != null && x.d.mom > 0.15 && chance(0.4);
-          const got = govAtt ? op(s, g, 0, idx, km, null, axG) : op(s, g, idx, 0, km * (toCap ? 1.5 : 1), toCap ? cap : null, toCap ? null : axS);
+          if (!succ) { if (govAtt) x.d.planG = null; else x.d.planS = null; continue; }
+          const km = rnd(15, 45) * (s.dx / 0.08) * x.d.tempo;
+          /* замысел: котёл, добивание окружённых, удар к столице или развитие прежнего направления */
+          const side = govAtt ? 0 : idx, tgt = govAtt ? idx : 0, prevKey = govAtt ? 'planG' : 'planS';
+          const pl = typeof Ops !== 'undefined' ? Ops.plan(G, side, tgt, { depth: km / ((s.kx + s.ky) / 2), anchorT: govAtt ? null : cap, aims: !govAtt && cap != null ? [[cap, 1]] : [], prev: x.d[prevKey] }) : null;
+          let got = 0;
+          if (pl) {
+            const before0 = govAtt ? null : g.reduce((a, v) => a + (v === 0 ? 1 : 0), 0);
+            got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : pl.kind === 'aim' && x.d.mom > 0.2 ? 1.3 : 1)).length;
+            x.d[prevKey] = got ? { i: pl.seed % s.nx, j: Math.floor(pl.seed / s.nx), ok: true, kind: pl.kind } : null;
+            /* удачный котёл ломает противнику фронт — инициатива переходит к наступающему */
+            if (got && pl.kind === 'cut' && !ai) x.d.mom = clampv(x.d.mom + (govAtt ? -0.07 : 0.07), -1, 1);
+          } else got = govAtt ? op(s, g, 0, idx, km, null, axG) : op(s, g, idx, 0, km, null, axS);
           /* удача прибавляет инициативы — войны идут волнами */
           if (got && !ai) x.d.mom = clampv(x.d.mom + (govAtt ? -0.02 : 0.02), -1, 1);
+        }
+        /* окружённые без снабжения слабеют: чем меньше котёл, тем скорее он сдаётся; у повстанцев у границы — тропы через границу */
+        if (typeof Ops !== 'undefined') {
+          const edgeOf = c => c.some(k => nbr4(s, k).some(q => g[q] < 0));
+          const pk = (v, anc, sup) => Ops.pockets(G, v, anc, sup).forEach(c => {
+            const small = 1 - Math.min(1, c.length / (0.05 * s.total)), pS = (0.1 + 0.45 * small) * (v === idx && edgeOf(c) ? 0.35 : 1);
+            if (chance(pS)) { const to = v === 0 ? idx : 0; c.forEach(k => { g[k] = to; }); if (!ai) x.d.mom = clampv(x.d.mom + (v === 0 ? 0.04 : -0.04), -1, 1); }
+          });
+          pk(idx, null, null); pk(0, cap != null && g[cap] === 0 ? cap : null, null);
         }
         /* зажатые в нескольких городах: армия собирает силы и штурмует, а не ждёт годами */
         { const c1 = g.reduce((a, v) => a + (v === idx ? 1 : 0), 0) / s.total;
@@ -163,12 +184,15 @@ const SitWar = (() => {
           else if (!held && x.d.capT) { x.d.capT = 0; if (!ai) x.d.mom = clampv(x.d.mom - rnd(0.2, 0.4), -1, 1); ev.push({ type: 'capital', side: x, lost: false }); }
         }
         /* отрезанные очаги стороны сдаются */
-        components(s, g, idx).slice(1).forEach(c => { if (chance(0.3)) c.forEach(k => { g[k] = 0; }); });
         const cnt2 = g.reduce((a, v) => a + (v === idx ? 1 : 0), 0), sh2 = cnt2 / s.total;
         /* капитуляция: почти ничего не осталось — сопротивление прекращается */
-        if (sh2 < 0.015 || (sh2 < 0.05 && x.d.mom < -0.25 && chance(0.15)) || (sh2 < 0.03 && chance(0.3))) {
+        if (sh2 < 0.015 || (sh2 < 0.08 && x.d.mom < -0.2 && chance(0.18)) || (sh2 < 0.04 && chance(0.35))) {
           for (let k = 0; k < s.N; k++) if (g[k] === idx) g[k] = 0;
           x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'capitulation' });
+        } else if ((x.f.kind === 'secession' || x.f.sec) && !ai && sh2 >= (x.d.claim = x.d.claim || clampv(sh * 1.8, 0.12, 0.45)) && !x.d.claimDone) {
+          /* отделившиеся взяли свой край: чаще останавливаются и требуют признания, иногда идут дальше */
+          if (chance(0.7)) { x.d.claimDone = 1; x.d.frozen = true; ev.push({ type: 'end', side: x, winner: 'side', reason: 'claim' }); }
+          else x.d.claim = Math.min(0.9, x.d.claim * 1.5);
         } else if (x.f.kind === 'foreign' && sh2 > 0.3 && chance(0.05)) {
           /* оккупант удержал свой район: перемирие по линии фронта */
           x.d.frozen = true; ev.push({ type: 'end', side: x, winner: 'side', reason: 'hold' });

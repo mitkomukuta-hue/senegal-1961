@@ -68,7 +68,15 @@ const WorldSim = (() => {
 
   /* ---------- конфликты после истории ---------- */
   const keyOf = (R, f) => R.id + '|' + f.id;
-  function lastKey(f) { return f.keys && f.keys.length ? f.keys[f.keys.length - 1] : null; }
+  /* мир свободен с начала игры: история — только исходное положение. Живая фаза конфликта начинается
+     с последнего известного кадра на день начала игры (или с первого появления стороны, если она появляется позже) */
+  const GAME_START = Date.parse('1961-06-12T00:00:00Z');
+  function lastKey(f) {
+    if (!f.keys || !f.keys.length) return null;
+    const t0 = Math.max(GAME_START, Date.parse(f.keys[0][0])); let k = f.keys[0];
+    for (const x of f.keys) if (Date.parse(x[0]) <= t0) k = x;
+    return k;
+  }
   /* многоугольник фронта на момент t: undefined — смотреть ключевые кадры, null — конфликт кончился */
   function dynPoly(f, t) {
     if (typeof S === 'undefined' || !S || !S.world_truth || !f || !f.__rid) return undefined;
@@ -107,8 +115,22 @@ const WorldSim = (() => {
         if (yr > 3 && Math.abs(x.d.mom) < 0.2 && chance(1 - Math.pow(1 - 0.08, years))) {
           const c = centroid(x.d.poly || ring);
           if (x.f.kind === 'foreign') { x.d.ended = toISO; news(toISO, R.iso, 'diplomacy', R.title + ': подписан мирный договор; войска отводятся за прежнюю границу.', { name: 'Мирный договор', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 }); }
-          else if (x.f.kind === 'secession' || x.f.sec || chance(0.4)) { x.d.frozen = true; news(toISO, R.iso, 'diplomacy', R.title + ': перемирие под посредничеством соседей; ' + (x.f.name || 'повстанцы') + ' сохраняют контроль над своим районом.', { name: 'Перемирие', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 }); }
-          else { x.d.ended = toISO; news(toISO, R.iso, 'diplomacy', R.title + ': мирное соглашение — ' + (x.f.name || 'повстанцы') + ' складывают оружие в обмен на амнистию и места в правительстве.', { name: 'Мирное соглашение', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 }); }
+          else {
+            /* условия мира зависят от того, кто сколько держит: у сильных повстанцев — больше, у слабых — меньше */
+            const nm2 = x.f.name || 'повстанцы', sh = SitWar.share(R, ring, Wt.sit_grid, x.idx) || 0, sec = x.f.kind === 'secession' || x.f.sec;
+            const opts = sec
+              ? [[0.4 + sh, 'frozen', 'перемирие по линии фронта; ' + nm2 + ' фактически управляют своим краем, столица его не признаёт'],
+                 [0.5 - sh * 0.5, 'ended', 'соглашение об автономии: край остаётся в составе страны, получает своё собрание и долю доходов; отряды распущены'],
+                 [sh > 0.25 ? 0.35 : 0.05, 'frozen', 'правительство признало самоуправление края на переходный срок; вопрос о независимости отложен']]
+              : [[0.45 - sh * 0.4, 'ended', nm2 + ' складывают оружие в обмен на амнистию'],
+                 [0.2 + sh, 'ended', 'соглашение о разделе власти: лидеры ' + nm2 + ' входят в правительство, их отряды — в армию'],
+                 [0.15 + sh * 0.8, 'frozen', 'перемирие: стороны остаются на своих позициях, переговоры продолжаются'],
+                 [0.12, 'ended', 'досрочные выборы под наблюдением соседей; ' + nm2 + ' превращаются в партию']];
+            let r0 = Math.random() * opts.reduce((a, o) => a + Math.max(0.01, o[0]), 0), pick = opts[0];
+            for (const o of opts) { r0 -= Math.max(0.01, o[0]); if (r0 <= 0) { pick = o; break; } }
+            if (pick[1] === 'frozen') x.d.frozen = true; else x.d.ended = toISO;
+            news(toISO, R.iso, 'diplomacy', R.title + ': ' + pick[2] + '.', { name: pick[1] === 'frozen' ? 'Перемирие' : 'Мирное соглашение', lon: c[0], lat: c[1], type: 'diplomacy', days: 240 });
+          }
         }
       });
       evs.forEach(e => {
@@ -133,6 +155,8 @@ const WorldSim = (() => {
             sides.forEach(o => { if (o !== e.side && !o.d.ended && !o.d.frozen) { if (chance(0.5)) { o.d.ended = toISO; o.d.winner = 'merged'; } else o.d.mom = clampv((o.d.mom || 0) + 0.1, -1, 1); } });
             let i2 = '';
             if (dep) setCountry(R.iso, { status: 'independent', metropole: null, note: 'независимость с ' + year(toISO) + ' после войны' }); else i2 = newRegime(R.iso, toISO, 'власть у бывших повстанцев с');
+            /* страна перекрашивается в цвет новой власти — заметно отличный от соседей */
+            recolor(R.iso);
             news(toISO, R.iso, 'war', nm + ': ' + (f.name || 'повстанцы') + (dep ? ' победили; страна независима.' : ' взяли столицу; прежнее правительство пало. Новая власть: ' + i2 + '.'), { name: dep ? 'Независимость' : 'Смена власти', lon: c[0], lat: c[1], type: 'milestone', days: 300 }); }
         }
       });
@@ -216,6 +240,12 @@ const WorldSim = (() => {
   }
   /* новая группировка в идущей войне: свой район, своё название, воюет с правительством */
   const FACTION_NAMES = ['Фронт национального спасения', 'Народная армия освобождения', 'Революционный совет', 'Движение за демократию', 'Союз северных племён', 'Исламский фронт', 'Патриотический фронт', 'Армия сопротивления', 'Объединённый фронт', 'Народное движение за единство', 'Повстанцы мятежного гарнизона', 'Ополчение юга'];
+  function recolor(iso) {
+    const Wt = W(); Wt.ws = Wt.ws || { coup: {}, regime: {} }; Wt.ws.col = Wt.ws.col || {};
+    const c = typeof MapView !== 'undefined' && MapView.pickColor ? MapView.pickColor(iso) : null;
+    if (c) { Wt.ws.col[iso] = c; if (MapView.repaintCountries) MapView.repaintCountries(); }
+  }
+  if (typeof window !== 'undefined') window.countryColorOverride = iso => { const w = typeof S !== 'undefined' && S && S.world_truth && S.world_truth.ws; return w && w.col ? w.col[iso] || null : null; };
   function addFaction(sid, toISO, opt) {
     opt = opt || {};
     const def = (W().dyn_sits || []).find(d => d.id === sid); if (!def || def.iw) return false;
@@ -269,7 +299,7 @@ const WorldSim = (() => {
   function stepInterwars(toISO, years, ai) {
     const Wt = W(); if (!Wt.iwars || typeof InterWar === 'undefined') return;
     Object.values(Wt.iwars).forEach(iw => {
-      if (iw.ended && iw.ended !== 'frozen') return;
+      if (iw.ended && iw.ended !== 'frozen') { delete iw.grid; return; }   /* война кончилась: сетка больше не нужна, сохранение не растёт */
       const ra = mainRing(iw.a), rb = mainRing(iw.b); if (!ra || !rb) return;
       const dA = (Wt.sit_dyn || {})[iw.id + 'a|f'], dB = (Wt.sit_dyn || {})[iw.id + 'b|f']; if (!dA || !dB) return;
       /* с ИИ инициативу и исход задаёт режиссёр мира (через trend/end по этим конфликтам) */
@@ -341,16 +371,37 @@ const WorldSim = (() => {
         news(toISO, iso, 'coup', nm + ': после месяцев протестов толпы заняли столицу, правительство бежало. Новая власть: ' + i + '.', at('Революция', 'coup'));
         return;
       }
-      const pWar = 0.006 * (coupNow ? 3 : 1) * (crisisNow ? 2 : 1);
-      if (!atWar && chance(P(pWar))) { startWar(iso, toISO, chance(0.25) ? 'secession' : 'civil'); return; }
+      /* гражданская война не из ничего: после переворота (свергнутые не сдаются), в разгар кризиса (борьба за власть
+         между сторонниками разных курсов) или как выступление окраины за самостоятельность — у каждой стороны своя цель */
+      const pWar = 0.0015 + (coupNow ? 0.014 : 0) + (crisisNow ? 0.009 : 0);
+      if (!atWar && chance(P(pWar))) {
+        const iNow = (Wt.ws.ideo || {})[iso];
+        const rivals = IDEOS.filter(x => x !== iNow), rv = rivals[Math.floor(Math.random() * rivals.length)].split(':')[0].split('«')[0].trim();
+        const why = coupNow && chance(0.6) ? ['civil', 'сторонники свергнутого правительства и верные им части армии не признали переворот и взялись за оружие', 'Сторонники свергнутой власти']
+          : crisisNow && chance(0.6) ? ['civil', 'кризис перерос в борьбу за власть: ' + rv + ' против нынешнего курса', 'Оппозиция (' + rv.slice(0, 34) + ')']
+          : ['secession', 'окраина, давно недовольная столицей, требует самоуправления и выходит из подчинения', null];
+        startWar(iso, toISO, why[0], { text: nameOf(iso) + ': ' + why[1] + '.', rebels: why[2] });
+        return;
+      }
       if (atWar && chance(P(0.06))) { const R = REGION_SITUATIONS.filter(x => x.dyn && x.iso === iso && (!x.to || Date.parse(x.to) > t)).pop(); if (R && addFaction(R.id, toISO)) return; }
       /* война с соседом: чаще, когда сосед ослаблен смутой или сменой власти */
       const nbs = neighbours(iso, isos).filter(j => typeof InterWar !== 'undefined' && mainRing(j) && InterWar.canFight(iso, j, mainRing(iso), mainRing(j)));
-      const weak = nbs.filter(j => warActive(j, t) || recent(Wt.ws.coup[j], 2));
-      if (!atWar && nbs.length && chance(P(0.004 + 0.01 * weak.length))) {
-        const tg = (weak.length && chance(0.7) ? weak : nbs)[Math.floor(Math.random() * (weak.length && chance(0.7) ? weak.length : nbs.length))] || nbs[0];
-        const why = warActive(tg, t) ? 'под предлогом защиты границы от мятежников' : recent(Wt.ws.coup[tg], 2) ? 'воспользовавшись переворотом у соседа' : 'из-за спорного участка границы';
-        if (startInterstate(iso, tg, toISO, { text: nm + ' атакует соседа: войска перешли границу ' + why + '; бои идут по обе стороны границы.' })) return;
+      /* война с соседом — только при поводе и силах: сосед ослаблен смутой, новая власть ищет врага, давний спор у границы.
+         Слабая страна на сильного соседа сама не нападает */
+      const aA = area(mainRing(iso) || []);
+      const motive = j => {
+        const aB = area(mainRing(j) || []); if (aA < aB * 0.4) return null;
+        if (warActive(j, t)) return [0.014, 'под предлогом защиты границы от мятежников соседа'];
+        if (recent(Wt.ws.coup[j], 2)) return [0.01, 'воспользовавшись переворотом у соседа'];
+        if (recent(Wt.ws.coup[iso], 2) && Wt.ws.ideo && Wt.ws.ideo[iso] && Wt.ws.ideo[j] && Wt.ws.ideo[iso] !== Wt.ws.ideo[j]) return [0.005, 'обвинив соседа в поддержке заговорщиков против новой власти'];
+        return [0.0012, 'из-за спорного участка границы'];
+      };
+      if (!atWar && nbs.length) {
+        const ms = nbs.map(j => [j, motive(j)]).filter(x => x[1]).sort((x, y) => y[1][0] - x[1][0]);
+        const m = ms[0];
+        if (m && chance(P(m[1][0] * (crisisNow ? 1.5 : 1)))) {
+          if (startInterstate(iso, m[0], toISO, { text: nm + ' атакует соседа: войска перешли границу ' + m[1][1] + '; бои идут по обе стороны границы.' })) return;
+        }
       }
       if (chance(P(0.05))) {
         const cr = ['массовые забастовки и беспорядки в столице', 'чрезвычайное положение после столкновений на границе', 'тяжёлый экономический кризис: задержки зарплат, очереди за хлебом', 'студенческие волнения, закрыт университет', 'раскол в правящей партии'];

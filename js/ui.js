@@ -105,6 +105,12 @@ function openSettings() {
       S = newGame(); WorldSim.restore(); staffTab = 'brief'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
     };
     row.append(ng); g.append(row);
+    /* ИИ-ведущий: подключение здесь, а не в штабе */
+    const ai = sec('ИИ-ведущий');
+    const ar = el('div', 'setrow'); ar.append(el('span', '', typeof aiBadgeText === 'function' ? aiBadgeText().replace(/ · (настройки|подключить ИИ)$/, '') : 'ведущий: локальный режим'));
+    const ab = el('button', 'btn', 'Подключить / изменить'); ab.type = 'button'; ab.onclick = () => openAISettings();
+    ar.append(ab); ai.append(ar);
+    ai.append(el('p', 'dim', 'Ключ Gemini хранится только в этом браузере. Без ИИ игра идёт в локальном режиме: мир и фронт считает встроенный движок.'));
 
     const mf = sec('Карта');
     const fs = document.createElement('select'); fs.className = 'setsel';
@@ -547,6 +553,13 @@ function renderChips() {
    ['Встреча со Старшими', 'mariam', 'Передайте Секу Ба: я приму Старших до полудня; до этого ничего не публиковать.']
   ].filter(x => (S.ui.talkTo || '') === '' || x[1] === S.ui.talkTo).forEach(([l, who, t]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => { if ((S.world_truth.npcs || {})[who]) S.ui.talkTo = who; prefill(t); }; c.append(b); });
 }
+/* штаб: узкая панель справа или большое окно (карта остаётся видна слева) */
+function setStaffBig(on) {
+  document.body.classList.toggle('staff-big', !!on);
+  if (on) openChat(true);
+  try { localStorage.setItem('senegal1961_staffbig', on ? '1' : '0'); } catch (e) {}
+  const b = $('#chatBig'); if (b) { b.title = on ? 'Вернуть штаб в боковую панель' : 'Развернуть штаб в большое окно'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+}
 function openChat(on) {
   document.body.classList.toggle('chat-open', on);
   if (on) { $('#unread').hidden = true; setTimeout(() => renderStaff(), 30); }
@@ -563,7 +576,7 @@ function setBusy(on, label) {
   const c = $('#cpause'); c.classList.toggle('busy', on);
   $('span', c).textContent = on ? (label || 'ведущий думает…') : 'время стоит';
 }
-function renderAIBadge() { $('#aibadge').textContent = typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим'); }
+function renderAIBadge() { $('#aibadge').textContent = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); }
 
 function str(v, n) { return String(v == null ? '' : v).slice(0, n || 400); }
 
@@ -737,14 +750,17 @@ function boot(data) {
   renderAll(); renderChat();
 
   $('#flagBtn').onclick = openCountry;
-  $('#aibadge').onclick = openAISettings;
+  $('#aibadge').onclick = openSettings;
   $('#newsBtn').onclick = openNews; renderNewsBadge();
   applyMapFont(); if (document.fonts) document.fonts.ready.then(() => renderMap(false));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (!devOn() && S.ui.step === 'year') S.ui.step = 'month';
   document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => setStaffTab(b.dataset.t); });
   $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeWin(); });
   $('#chatTab').onclick = () => openChat(true);
-  $('#chatClose').onclick = () => openChat(false);
+  $('#chatClose').onclick = () => { setStaffBig(false); openChat(false); };
+  $('#chatBig').onclick = () => setStaffBig(!document.body.classList.contains('staff-big'));
+  setStaffBig(localStorage.getItem('senegal1961_staffbig') === '1');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('staff-big') && $('#overlay').hidden) setStaffBig(false); });
   $('#chatform').addEventListener('submit', e => { e.preventDefault(); sendChat(); });
   $('#chatin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
   document.addEventListener('keydown', e => {

@@ -139,17 +139,41 @@ const InterWar = (() => {
       /* инициатива: силы сторон, растянутость наступающего, усталость; без ИИ — медленный дрейф */
       if (!ai) {
         const base = (iw.str[0] - iw.str[1]) / (iw.str[0] + iw.str[1]);
-        iw.mom = clampv(iw.mom * 0.97 + base * 0.02 - (shB - shA) * 0.08 + rnd(-0.05, 0.05), -1, 1);
+        /* растянутость сказывается только при глубоком продвижении */
+        const over = Math.max(0, shB - 0.25) - Math.max(0, shA - 0.25);
+        iw.mom = clampv(iw.mom * 0.98 + base * 0.02 - over * 0.1 + rnd(-0.03, 0.03), -1, 1);
       }
+      iw.tempo = clampv((iw.tempo || 1) * Math.exp(rnd(-0.4, 0.4)) * 0.85 + 0.15, 0.25, 2.6);
       const nOps = chance(0.6) ? 2 : 1;
       for (let t = 0; t < nOps; t++) {
         const aAtt = chance(clampv(0.5 + 0.45 * iw.mom, 0.08, 0.92));
         const side = aAtt ? 1 : 2, r = Math.abs(iw.mom);
         if (!chance(0.35 + 0.4 * (aAtt ? Math.max(0, iw.mom) : Math.max(0, -iw.mom)) + 0.15)) continue;
-        const km = rnd(25, 70) * (0.6 + r) * (s.dx / 0.06);
+        const km = rnd(25, 70) * (0.6 + r) * (s.dx / 0.06) * iw.tempo;
         /* главный удар — к столице противника; иногда — чтобы вернуть свою землю */
         const aim = aAtt ? (shA > 0.02 && chance(0.5) ? iw.capA : iw.capB) : (shB > 0.02 && chance(0.5) ? iw.capB : iw.capA);
-        op(s, g, side, km, aim);
+        if (typeof Ops === 'undefined') { op(s, g, side, km, aim); continue; }
+        /* замысел удара: котёл, добить окружённых, к столице противника или вернуть свою землю */
+        const G = { nx: s.nx, ny: s.ny, N: s.N, g, ok: k => g[k] > 0, kx: s.kx, ky: s.ky, kd: s.kd };
+        const tgt = side === 1 ? 2 : 1, enemyCap = side === 1 ? iw.capB : iw.capA, ownCap = side === 1 ? iw.capA : iw.capB;
+        const lost = side === 1 ? shA : shB;
+        const aims = [[enemyCap, 1]]; if (lost > 0.01) { for (let k = 0; k < s.N; k += 7) if (g[k] === tgt && s.own[k] === side) { aims.push([k, 0.8]); break; } }
+        const pk = 'plan' + side, pl = Ops.plan(G, side, tgt, { depth: km / ((s.kx + s.ky) / 2), anchorT: g[enemyCap] === tgt ? enemyCap : null, aims, prev: iw[pk] });
+        if (!pl) continue;
+        /* своя земля обходится дешевле: местные помогают, дороги знакомы */
+        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1), q => s.own[q] === side ? 0.75 : 1.15).length;
+        iw[pk] = got ? { i: pl.seed % s.nx, j: Math.floor(pl.seed / s.nx), ok: true } : null;
+        if (got && pl.kind === 'cut' && !ai) iw.mom = clampv(iw.mom + (side === 1 ? 0.07 : -0.07), -1, 1);
+        void ownCap;
+      }
+      /* окружённые группировки без снабжения сдаются: маленькие быстро, большие держатся дольше */
+      if (typeof Ops !== 'undefined') {
+        const G = { nx: s.nx, ny: s.ny, N: s.N, g, ok: k => g[k] > 0 };
+        [[1, iw.capA], [2, iw.capB]].forEach(([v, c]) => Ops.pockets(G, v, g[c] === v ? c : null, null).forEach(cs => {
+          const own = cs.filter(k => s.own[k] === v).length, small = 1 - Math.min(1, cs.length / (0.05 * (v === 1 ? s.nA : s.nB)));
+          if (own > cs.length * 0.5) return;   /* на своей земле окружённых кормит население — держатся */
+          if (chance(0.12 + 0.45 * small)) { cs.forEach(k => { g[k] = v === 1 ? 2 : 1; }); if (!ai) iw.mom = clampv(iw.mom + (v === 1 ? -0.05 : 0.05), -1, 1); }
+        }));
       }
       clean(s, g);
       /* окончание войны */
@@ -158,7 +182,7 @@ const InterWar = (() => {
       if (!ai) {
         if (g[iw.capB] === 1 && sB2 > 0.2 && chance(0.25)) { iw.ended = 'capB'; ev.push({ type: 'capitulation', loser: 'b' }); break; }
         if (g[iw.capA] === 2 && sA2 > 0.2 && chance(0.25)) { iw.ended = 'capA'; ev.push({ type: 'capitulation', loser: 'a' }); break; }
-        if (yrs > 0.4 && sB2 < 0.003 && sA2 < 0.003 && chance(0.15)) { iw.ended = 'status_quo'; ev.push({ type: 'peace', how: 'status_quo' }); break; }
+        if (yrs > 1 && sB2 < 0.003 && sA2 < 0.003 && Math.abs(iw.mom) < 0.3 && chance(0.1)) { iw.ended = 'status_quo'; ev.push({ type: 'peace', how: 'status_quo' }); break; }
         if (yrs > 0.6 && Math.abs(iw.mom) < 0.25 && chance(0.03 + 0.01 * Math.min(5, yrs))) {
           if (chance(0.5)) { iw.ended = 'treaty'; g = s.own.slice(); ev.push({ type: 'peace', how: 'treaty' }); }
           else { iw.frozen = true; ev.push({ type: 'ceasefire' }); }
