@@ -176,7 +176,7 @@ function ctxJSON(toISO) {
 function shortStep(toISO) { return Date.parse(toISO) - Date.parse(S.clock) <= 864e5 + 1; }
 async function callAI(prompt, think) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 170000);
+  const timer = setTimeout(() => ctl.abort(), 300000);
   try {
     const res = await AI(prompt, { cache: false, modelTier: 'default', signal: ctl.signal, think });
     if (res && res.truncated) throw new Error('ответ ведущего обрезан');
