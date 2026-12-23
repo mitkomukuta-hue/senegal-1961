@@ -76,11 +76,18 @@ function renderTop() {
 /* карта, режимы и инспектор — см. inspector.js и map.js */
 
 /* ---------- окна ---------- */
-function openWin(build) {
-  const box = $('#winbox'); box.textContent = ''; build(box);
-  $('#overlay').hidden = false;
+/* окно: по центру с затемнением, или (side) — выдвижная панель слева во всю высоту, карта рядом остаётся живой */
+function openWin(build, opt) {
+  const box = $('#winbox'), ov = $('#overlay'); box.textContent = ''; build(box);
+  const side = !!(opt && opt.side);
+  ov.classList.toggle('side', side); document.body.classList.toggle('lside-open', side);
+  ov.hidden = false; ov.classList.remove('in'); void ov.offsetWidth; ov.classList.add('in');
 }
-function closeWin() { $('#overlay').hidden = true; }
+function closeWin() {
+  const ov = $('#overlay'); if (ov.hidden) return;
+  ov.classList.remove('in'); document.body.classList.remove('lside-open');
+  clearTimeout(closeWin.t); closeWin.t = setTimeout(() => { if (!ov.classList.contains('in')) ov.hidden = true; }, 260);
+}
 /* ---------- настройки: новая игра и режим разработчика ----------
    Режим разработчика хранится отдельно от партии и переживает новую игру. */
 const DEV_KEY = 'senegal1961_dev';
@@ -137,6 +144,18 @@ function openSettings() {
     btn('Скачать сохранение', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'senegal1961_' + S.clock.slice(0, 10) + '.json'; a.click(); });
     btn('Загрузить сохранение', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const st = migrateState(JSON.parse(await i.files[0].text())); if (!st) throw new Error('старая или чужая версия'); S = st; WorldSim.restore(); closeWin(); renderAll(); renderChat(); renderNewsBadge(); save(); } catch (e) { alertLine('Не удалось загрузить: ' + str(e && e.message, 80)); } }; i.click(); });
     d.append(tools);
+    /* события: вызвать окно события вручную */
+    d.append(el('h4', 'devh', 'События'));
+    const evt = el('div', 'devgrid');
+    const eb = (label, fn, title) => { const b = el('button', 'btn', label); b.type = 'button'; if (title) b.title = title; b.onclick = fn; evt.append(b); };
+    eb('Конец войны', () => { closeWin(); queueEvent({ t: S.clock, title: 'Война окончена', text: 'Последние отряды сторонников Фаля сложили оружие или ушли за границу. Сплошного фронта больше нет. Страна ждёт, что вы скажете дальше.', options: [{ label: 'Объявить амнистию сдавшимся' }, { label: 'Судить зачинщиков' }, { label: 'Пока ничего не объявлять' }] }); showNextEvent(); }, 'Проба окна: как оно выглядит после окончания войны');
+    eb('Событие от ведущего', async () => {
+      closeWin(); if (!AI) { aiFail('Gemini не подключён: событие от ведущего не придумать.', true); return; }
+      setBusy(true, 'Gemini придумывает событие…');
+      try { const e = await aiEvent(); if (e && e.title) { queueEvent({ t: S.clock, title: str(e.title, 80), text: str(e.text, 900), options: (Array.isArray(e.options) ? e.options : []).slice(0, 4).map(x => ({ label: str(x && (x.label || x), 80) })) }); showNextEvent(); } }
+      catch (er) { aiFail(str(er && er.message, 200), true); } finally { setBusy(false); save(); }
+    }, 'Ведущий сам придумывает поворотное событие из текущей обстановки');
+    d.append(evt);
     /* показатели: правка вручную, чтобы проверить поведение мира */
     const mt = el('div', 'devmet'), Wm = S.world_truth.metrics;
     [['treasury', 'Казна'], ['support', 'Поддержка'], ['stability', 'Порядок'], ['army', 'Армия']].forEach(([k, l]) => {
@@ -178,6 +197,7 @@ function relLine(t, rel) { const d = el('div', 'ln'); d.append(el('span', '', t)
 
 function openCountry() {
   const K = S.player_known;
+  if (!$('#overlay').hidden && $('#overlay').classList.contains('side') && $('#overlay').classList.contains('in')) return closeWin();
   openWin(box => {
     box.append(winHead('Республика Сенегал', 'Положение на ' + fmtDT(S.clock) + ' · по докладам', true));
     const b = el('div', 'wb');
@@ -204,7 +224,7 @@ function openCountry() {
 
     const f = el('div', 'wfoot'); f.append(el('span', '', 'Ход № ' + S.turn));
     b.append(f); box.append(b);
-  });
+  }, { side: true });
 }
 
 function openEnemy() {
@@ -315,7 +335,6 @@ function msgEl(m, opt) {
   const d = el('div', 'msg ' + (m.kind === 'disp' ? 'disp' : m.kind));
   if (m.kind === 'sum') {
     const h = el('div', 'mh'); h.append(el('span', '', 'Итог хода · ' + fmtDT(m.time)));
-    if (m.src) h.append(el('span', 'srcTag ' + (m.src === 'gemini' ? 'ok' : 'loc'), m.src === 'gemini' ? 'составил Gemini' : 'составлен локально, без ИИ'));
     if (m.seq) h.append(pinBtn(m));
     d.append(h); if (m.headline) d.append(el('b', '', m.headline));
     d.append(richText('p', m.text));
@@ -381,19 +400,6 @@ function renderBoard() {
     if (aiErr.retry) { const a = el('button', 'act main', 'Повторить ход'); a.type = 'button'; a.onclick = () => advance(); r.append(a); }
     const s2 = el('button', 'act', 'Настройки ИИ'); s2.type = 'button'; s2.onclick = () => openAISettings(); r.append(s2);
     c.append(r);
-  }
-  /* война в Сенегале: кто, сколько, куда */
-  const sh = frontShare(), prev = S.ui.shareBefore, E = S.world_truth && S.world_truth.enemy;
-  if (sh != null) {
-    const c = box('war', 'Война в Сенегале');
-    if (sh < 0.005 || (E && E.defeated)) c.append(el('p', 'big', 'Боёв нет'), el('p', 'sub', 'противник разбит'));
-    else {
-      const pct = Math.round(sh * 1000) / 10, d = prev != null ? Math.round((sh - prev) * 1000) / 10 : 0;
-      c.append(el('p', 'who', enemyName() + ' держат ' + pct + '% страны'));
-      const bar = el('div', 'sbar'); const fill = el('i'); fill.style.width = Math.min(100, sh * 100) + '%'; bar.append(fill); c.append(bar);
-      c.append(el('p', 'sub ' + (d > 0 ? 'bad' : d < 0 ? 'good' : ''), prev == null ? 'изменения будут видны после хода' : d > 0 ? 'за ход противник занял ещё ' + d + '%' : d < 0 ? 'за ход наши отбили ' + (-d) + '%' : 'за ход фронт не сдвинулся'));
-      const a = el('button', 'lnk', 'показать на карте'); a.type = 'button'; a.onclick = () => MapView.focus(-14.4, 14.4, 60); c.append(a);
-    }
   }
   /* очередь приказов — прямо здесь */
   const q = box('queue', 'Приказы к «Далее»' + (S.pending.length ? ' · ' + S.pending.length : ''));
@@ -606,7 +612,7 @@ function renderTowho() {
   b.onclick = () => { const r = rosterList(), k = r.findIndex(x => x.id === (S.ui.talkTo || '')); S.ui.talkTo = r[(k + 1) % r.length].id; renderStaff(); };
   w.append(b);
 }
-const PLACEHOLDER = { talk: () => 'Сказать: ' + talkName() + '… (Enter — отправить)', order: () => 'Приказ: что, кому и к какому сроку… (Enter — в очередь)', gm: () => 'Вопрос, совет или жалоба ведущему. Персонажи не слышат, время не идёт.' };
+const PLACEHOLDER = { talk: () => 'Сказать: ' + talkName() + '…', order: () => 'Приказ: что, кому и к какому сроку…', gm: () => 'Вопрос, совет или жалоба ведущему. Персонажи не слышат, время не идёт.' };
 function renderStaff(keepScroll) {
   const v = $('#sview'), top = v.scrollTop; v.textContent = ''; v.className = 'sv-' + staffView;
   ({ main: renderMain, inbox: renderInbox, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
@@ -652,10 +658,15 @@ function renderChips() {
   ].filter(x => (S.ui.talkTo || '') === '' || x[1] === S.ui.talkTo).forEach(([l, who, t]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => { if ((S.world_truth.npcs || {})[who]) S.ui.talkTo = who; prefill(t); }; c.append(b); });
 }
 function openChat(on) {
-  document.body.classList.toggle('chat-open', on);
+  const B = document.body; if (B.classList.contains('chat-open') === !!on) { if (on) renderStaff(); return; }
+  /* содержимое готовится до выезда панели, чтобы во время движения ничего не перестраивалось */
+  if (on) { $('#unread').hidden = true; renderStaff(); }
   /* кнопка хода живёт внутри штаба, пока он открыт, и не закрывает собой ничего */
   const tc = $('#timectl'); if (tc) { if (on) $('#tslot').append(tc); else document.body.append(tc); }
-  if (on) { $('#unread').hidden = true; setTimeout(() => renderStaff(), 30); }
+  B.classList.toggle('chat-open', !!on);
+  /* карта меняет ширину не во время движения панели (это дёргало), а после выезда; при закрытии — сразу, под уезжающей панелью */
+  clearTimeout(openChat.t);
+  if (on) openChat.t = setTimeout(() => B.classList.add('map-narrow'), 520); else B.classList.remove('map-narrow');
 }
 /* действия из карточек на карте: открыть совещание с готовой фразой */
 function prefill(text) {
@@ -774,7 +785,7 @@ async function advance() {
       catch (e) { throw aiStop(e, 'итог хода'); }
       renderAIBadge();
     } else r = localAdvance(step, newClock);
-    const prevClock = S.clock;
+    const prevClock = S.clock, warsBefore = ourWars();
     S.clock = newClock; S.turn++; S.ui.prevKnown = prevKnown;
     S.lastStep = step;
     applyCommon(r, newClock);
@@ -792,8 +803,19 @@ async function advance() {
     (mech && mech.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
     (npcOut && npcOut.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200) });
+    /* война кончилась — событие на экране */
+    try {
+      const now = ourWars().map(w => w.id);
+      warsBefore.filter(w => !now.includes(w.id)).forEach(w => {
+        const E = S.world_truth.enemy, won = w.kind === 'civil' ? !!(E && E.defeated) : null;
+        queueEvent({ t: newClock, title: w.kind === 'civil' ? (won ? 'Война окончена' : 'Боёв больше нет') : 'Конец войны: ' + w.enemy,
+          text: (r.war_end_text && str(r.war_end_text, 600)) || (w.kind === 'civil' ? (won ? 'Последние отряды ' + w.enemy.toLowerCase() + ' сложили оружие или ушли за границу. Сплошного фронта больше нет. Страна ждёт, что вы скажете дальше.' : 'Фронт затих. Что будет дальше — решать вам.') : 'Боевые действия с ' + w.enemy + ' прекращены.'),
+          options: Array.isArray(r.war_end_options) && r.war_end_options.length ? r.war_end_options.map(x => ({ label: str(x, 80) })) : [{ label: 'Объявить амнистию сдавшимся' }, { label: 'Судить зачинщиков' }, { label: 'Пока ничего не объявлять' }] });
+      });
+    } catch (e) { }
+    if (r.event && r.event.title) queueEvent({ t: newClock, title: str(r.event.title, 80), text: str(r.event.text, 900), options: (Array.isArray(r.event.options) ? r.event.options : []).slice(0, 4).map(x => ({ label: str(x && (x.label || x), 80) })) });
     renderNewsBadge();
-    hideCard(); renderAll(true); renderPending(); renderChips();
+    hideCard(); renderAll(true); renderPending(); renderChips(); showNextEvent();
     if (debugOn) renderDebug();
   } catch (e) {
     /* ход не состоялся: всё возвращается как было до нажатия «Далее» */
@@ -867,7 +889,94 @@ function renderTime() {
   $('#tnext').textContent = (S.ui.step === 'to' ? 'к ' : 'до ') + fmtDate(addStep(S.clock, S.ui.step)) + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
 }
 
-function renderAll(animate) { renderTop(); renderMap(animate); renderTime(); renderAIBadge(); }
+/* голосовой ввод: речь браузера (Chrome, Edge), по-русски; текст появляется в поле, отправляете вы сами */
+function initVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $('#chatmic'); if (!SR || !mic) return;
+  mic.hidden = false;
+  let rec = null, base = '';
+  const stop = () => { if (rec) { try { rec.stop(); } catch (e) { } } };
+  mic.onclick = () => {
+    if (rec) return stop();
+    rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true;
+    const inp = $('#chatin'); base = inp.value ? inp.value.replace(/\s*$/, ' ') : '';
+    rec.onresult = e => { let fin = '', tmp = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else tmp += t; } inp.value = base + fin + tmp; inp.scrollTop = inp.scrollHeight; };
+    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') pushMsg({ kind: 'sys', tab: 'talk', thr: S.ui.talkTo || '', text: 'Браузер не дал доступ к микрофону. Разрешите микрофон для этой страницы (значок замка в адресной строке).' }); };
+    rec.onend = () => { rec = null; mic.classList.remove('rec'); $('#chatin').focus(); };
+    try { rec.start(); mic.classList.add('rec'); } catch (e) { rec = null; }
+  };
+}
+function renderAll(animate) { renderTop(); renderMap(animate); renderTime(); renderAIBadge(); renderWarBar(); }
+
+/* ===== наши войны: значки в левом нижнем углу карты; война кончилась — значок пропадает ===== */
+function ourWars() {
+  const out = [], E = S.world_truth && S.world_truth.enemy, sh = frontShare();
+  if (E && !E.defeated && !E.victorious && (sh == null || sh >= 0.005)) out.push({ id: 'civil', kind: 'civil', title: 'Гражданская война', enemy: enemyName(), share: sh });
+  const iw = (S.world_truth && S.world_truth.iwars) || {};
+  Object.values(iw).forEach(w => { if (!w || w.ended || (w.a !== 'SEN' && w.b !== 'SEN')) return; const o = w.a === 'SEN' ? w.b : w.a; out.push({ id: 'iw' + o, kind: 'inter', iso: o, title: 'Война: ' + ctyName(o), enemy: ctyName(o), w }); });
+  return out;
+}
+function ctyName(iso) { const g = MapView.countryGeom && MapView.countryGeom(iso); return countryLabel(iso, g ? g.name : iso); }
+const SWORDS = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4l10 10M4 5l1-1M15 14l-2 2M14 15l4 4M18 19l1.5-1.5"/><path d="M19 4L9 14M20 5l-1-1M9 14l2 2M10 15l-4 4M6 19l-1.5-1.5"/></g></svg>';
+const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z" fill="currentColor"/></svg>';
+function renderWarBar() {
+  const b = $('#warbar'); if (!b) return; b.textContent = '';
+  ourWars().forEach(w => {
+    const c = el('button', 'warb ' + w.kind); c.type = 'button'; c.title = w.title + ' — подробнее';
+    const f = el('span', 'wflag');
+    if (w.kind === 'civil') f.innerHTML = flagSVG();
+    else { const col = (MapView.occupierColor && MapView.occupierColor(w.iso)) || '#6a7378'; f.style.background = col; f.textContent = w.iso; }
+    const ic = el('span', 'wic'); ic.innerHTML = w.kind === 'civil' ? SWORDS : FLAME;
+    c.append(f, ic); c.onclick = () => openWarInfo(w.id); b.append(c);
+  });
+}
+function openWarInfo(id) {
+  const w = ourWars().find(x => x.id === id); if (!w) return;
+  openWin(box => {
+    box.append(winHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам'));
+    const b = el('div', 'wb');
+    const sec = (t) => { const d = el('div', 'wsec'); d.append(el('h3', '', t)); b.append(d); return d; };
+    const s1 = sec('Противник');
+    s1.append(el('p', '', w.enemy));
+    if (w.kind === 'civil' && w.share == null) s1.append(el('p', 'dim', 'Линия фронта уточняется: доля занятой земли будет видна после первого хода.'));
+    if (w.kind === 'civil' && w.share != null) {
+      const prev = S.ui.shareBefore, pct = Math.round(w.share * 1000) / 10, d = prev != null ? Math.round((w.share - prev) * 1000) / 10 : null;
+      s1.append(el('p', '', 'Держат ' + pct + '% территории Сенегала' + (d == null ? '.' : d > 0 ? '; за последний ход заняли ещё ' + d + '%.' : d < 0 ? '; за последний ход наши отбили ' + (-d) + '%.' : '; за последний ход фронт не сдвинулся.')));
+      const bar = el('div', 'sbar'); const fill = el('i'); fill.style.width = Math.min(100, w.share * 100) + '%'; bar.append(fill); s1.append(bar);
+    }
+    const s2 = sec('Последние донесения с фронта');
+    const ds = S.chat.filter(m => m.kind === 'disp' && /фронт|армии|бригад|отряд|наступ|отход|котёл|окруж|бой|Фал/i.test(m.text + ' ' + m.from)).slice(-5).reverse();
+    if (!ds.length) s2.append(el('p', 'dim', 'Пока нет.'));
+    ds.forEach(m => s2.append(dispRow(m)));
+    const r = el('div', 'brow');
+    const a1 = el('button', 'act', 'Показать на карте'); a1.type = 'button'; a1.onclick = () => { closeWin(); if (w.kind === 'civil') MapView.focus(-14.4, 14.4, 60); else focusCountry(w.iso); };
+    const a2 = el('button', 'act main', 'Приказ по войне'); a2.type = 'button'; a2.onclick = () => { closeWin(); openChat(true); staffView = 'main'; staffMode = 'order'; renderStaff(); $('#chatin').focus(); };
+    r.append(a1, a2); b.append(r); box.append(b);
+  }, { side: true });
+}
+
+/* ===== события: окно посреди экрана с текстом и, если есть, выбором ===== */
+function queueEvent(ev) { S.ev_queue = (S.ev_queue || []).concat([ev]).slice(-6); }
+function showNextEvent() {
+  const q = S.ev_queue || []; if (!q.length || !$('#evwin').hidden) return;
+  const ev = q[0], box = $('#evbox'); box.textContent = '';
+  box.append(el('div', 'evdate', fmtDT(ev.t || S.clock)), el('h2', '', ev.title || 'Событие'), richText('p', ev.text || ''));
+  const opts = Array.isArray(ev.options) && ev.options.length ? ev.options : [{ label: 'Понятно' }];
+  const r = el('div', 'evopts');
+  opts.slice(0, 4).forEach(o => {
+    const bt = el('button', 'evopt', o.label); bt.type = 'button';
+    if (o.hint) bt.title = o.hint;
+    bt.onclick = () => {
+      S.ev_queue.shift();
+      if (opts.length > 1 || o.order) { const t = 'Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label); if (S.pending.length < 12) S.pending.push({ text: str(t, 240) }); }
+      (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = S.ev_log.slice(-40);
+      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); showNextEvent(); }, 260);
+    };
+    r.append(bt);
+  });
+  box.append(r);
+  const w = $('#evwin'); w.hidden = false; void w.offsetWidth; w.classList.add('in');
+}
+
 
 /* ---------- запуск ---------- */
 async function initAI() {
@@ -898,6 +1007,7 @@ function boot(data) {
   $('#chatClose').onclick = () => openChat(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('chat-open') && $('#overlay').hidden && document.activeElement !== $('#chatin')) openChat(false); });
   $('#chatform').addEventListener('submit', e => { e.preventDefault(); sendChat(); });
+  initVoice();
   $('#chatin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (!$('#overlay').hidden) closeWin(); else closeInspector(); }

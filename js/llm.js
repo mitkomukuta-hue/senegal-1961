@@ -17,7 +17,7 @@ function saveAiCfg(c) { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ 
 
 /* понятное сообщение об ошибке запроса к Gemini */
 function geminiError(e, status, body) {
-  if (status === 429) return /PerDay|per day|daily/i.test(body || '') ? 'Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com' : 'Gemini: лимит запросов в минуту, повторите через минуту';
+  if (status === 429) return isDailyQuota(body) ? 'Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com' : 'Gemini: лимит запросов в минуту, повторите через минуту';
   if (status === 400 && /API key/i.test(body || '')) return 'Gemini: ключ не принят';
   if (status === 403) return 'Gemini: доступ запрещён для этого ключа';
   if (status === 404) return 'Gemini: модель ' + GEMINI_MODEL + ' недоступна для этого ключа';
@@ -33,8 +33,15 @@ const GEMINI_CHAIN = [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.6-fla
 let GEMINI_CUR = GEMINI_CHAIN[0];
 /* сутки лимита Google — по тихоокеанскому времени (сброс около 10:00 по Киеву) */
 const quotaDay = () => new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
-function spentModels() { try { const o = JSON.parse(localStorage.getItem('senegal61_ai_spent') || '{}'); return o.day === quotaDay() ? o.m || {} : {}; } catch (e) { return {}; } }
-function markSpent(id) { const m = spentModels(); m[id] = 1; try { localStorage.setItem('senegal61_ai_spent', JSON.stringify({ day: quotaDay(), m })); } catch (e) { } }
+/* модель, у которой Google сообщил о дневном лимите, пропускается полчаса; потом основная пробуется снова — если сообщение было ошибочным, она сама вернётся */
+const SPENT_MS = 30 * 60e3;
+function spentModels() { try { const o = JSON.parse(localStorage.getItem('senegal61_ai_spent') || '{}'), now = Date.now(), out = {}; if (o.day !== quotaDay()) return {}; Object.keys(o.m || {}).forEach(k => { if (now - (+o.m[k] || 0) < SPENT_MS) out[k] = o.m[k]; }); return out; } catch (e) { return {}; } }
+function markSpent(id) { const m = spentModels(); m[id] = Date.now(); try { localStorage.setItem('senegal61_ai_spent', JSON.stringify({ day: quotaDay(), m })); } catch (e) { } }
+/* дневной ли это лимит: только по идентификатору нарушенной квоты в ответе Google, а не по любому слову в тексте */
+function isDailyQuota(body) {
+  try { const j = JSON.parse(body); const ids = []; ((j.error && j.error.details) || []).forEach(d => (d.violations || []).forEach(v => ids.push(String(v.quotaId || v.quotaMetric || '')))); if (ids.length) return ids.every(x => /PerDay/i.test(x)); } catch (e) { }
+  return /PerDay/.test(body || '') && !/PerMinute/.test(body || '');
+}
 /* проверка ключа — один короткий запрос к этой модели */
 async function geminiCheck(key) {
   let r;
@@ -71,7 +78,7 @@ function makeGemini(key, model) {
     if (res.status === 503 || res.status === 500) { await new Promise(r => setTimeout(r, 2500)); ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think)); }
     /* лимит в минуту: Google сам говорит, сколько подождать — ждём и повторяем; дневной лимит — сразу честная ошибка */
     for (let tries = 0; res.status === 429 && tries < 2; tries++) {
-      if (/PerDay|per day|daily/i.test(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
+      if (isDailyQuota(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
       const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), wait = Math.min(65, m ? +m[1] + 1 : 30);
       for (let left = Math.ceil(wait); left > 0; left--) { if (typeof setBusy === 'function') setBusy(true, 'Gemini: лимит запросов в минуту, жду ' + left + ' с…'); await new Promise(r => setTimeout(r, 1000)); }
       ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think));

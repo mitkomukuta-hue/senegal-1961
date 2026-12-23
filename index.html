@@ -29,6 +29,7 @@
   <div id="maploading">Загрузка карты…</div>
   <div id="maptip" hidden></div>
 
+  <div id="warbar" aria-label="Наши войны"></div>
   <div id="zoomctl" aria-label="Управление картой">
     <div class="zbtns">
       <button id="zin" title="Приблизить" aria-label="Приблизить">+</button>
@@ -96,6 +97,7 @@
       <div id="chips"></div>
       <form id="chatform" autocomplete="off">
         <textarea id="chatin" rows="2" placeholder="" aria-label="Сообщение"></textarea>
+        <button id="chatmic" type="button" title="Голосовой ввод: нажмите и говорите, нажмите ещё раз — стоп" aria-label="Голосовой ввод" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
         <button id="chatsend" type="submit">Сказать</button>
       </form>
     </div>
@@ -118,6 +120,7 @@
   <button id="nextBtn"><span>Далее</span><small id="tnext"></small></button>
 </div>
 
+<div id="evwin" hidden><div id="evbox" role="dialog" aria-modal="true"></div></div>
 <div id="overlay" hidden><div id="winbox" role="dialog" aria-modal="true"></div></div>
 <aside id="dbg" hidden></aside>
 
