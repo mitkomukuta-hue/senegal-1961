@@ -114,6 +114,34 @@ const InterWar = (() => {
     return best;
   }
 
+  /* поле стоимости для войн с участием игрока: местность, реки, дороги и переправы (там, где дорога или ж/д пересекает реку).
+     Чужие войны на фоне считаются по-прежнему упрощённо. */
+  const RIV_PEN = { 1: 3.0, 2: 2.0, 3: 1.4 };
+  function costField(s) {
+    if (s.cf !== undefined) return s.cf;
+    const NET = typeof window !== 'undefined' && window.NET_DATA, TR = typeof TERRAIN !== 'undefined' && TERRAIN.ready() ? TERRAIN : null;
+    if (!NET || !TR) return null;   /* данные ещё грузятся — посчитаем в следующий раз */
+    const move = new Float32Array(s.N).fill(1), riv = new Uint8Array(s.N), road = new Uint8Array(s.N);
+    for (let k = 0; k < s.N; k++) { if (!s.own[k]) continue; const c = TR.at(s.x0 + (k % s.nx) * s.dx, s.y0 + Math.floor(k / s.nx) * s.dx); if (c && c.land) { const m = TR.mods(c); if (m && m.move) move[k] = Math.max(0.35, m.move); } }
+    /* растеризация линий: шаг треть клетки, по диагонали метятся обе соседние клетки — реку нельзя «проскочить» наискось */
+    const burn = (lines, arr, val, keep) => lines.forEach(L => { for (let t = 0; t + 1 < L.length; t++) {
+      const a = L[t], b = L[t + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (s.dx / 3))); let pi = -1, pj = -1;
+      for (let u = 0; u <= n; u++) {
+        const x = a[0] + (b[0] - a[0]) * u / n, y = a[1] + (b[1] - a[1]) * u / n, i = Math.round((x - s.x0) / s.dx), j = Math.round((y - s.y0) / s.dx);
+        if (i < 0 || j < 0 || i >= s.nx || j >= s.ny) { pi = -1; continue; }
+        const set = q => { if (!arr[q] || keep(arr[q], val)) arr[q] = val; };
+        set(j * s.nx + i); if (pi >= 0 && pi !== i && pj !== j) { set(pj * s.nx + i); set(j * s.nx + pi); }
+        pi = i; pj = j;
+      } } });
+    (NET.rivers || []).forEach(r => { if (r.t >= 1 && r.t <= 3) burn(r.lines, riv, r.t, (old, nv) => nv < old); });
+    (NET.roads || []).concat(NET.rail || []).forEach(r => burn(r.lines, road, 1, () => false));
+    return (s.cf = { move, riv, road });
+  }
+  function cellCost(cf, q) {
+    const r = cf.riv[q], rd = cf.road[q];
+    return (1 / cf.move[q]) * (r ? (rd ? 1.15 : RIV_PEN[r]) : 1) * (rd && !r ? 0.8 : 1);
+  }
+
   /* можно ли воевать: нужна общая сухопутная граница не короче ~120 км */
   function canFight(a, b, ringA, ringB) { const s = statics(a + '|' + b, ringA, ringB); return borderKm(s) >= 120; }
 
@@ -163,7 +191,8 @@ const InterWar = (() => {
         const pk = 'plan' + side, pl = Ops.plan(G, side, tgt, { depth: km / ((s.kx + s.ky) / 2), anchorT: g[enemyCap] === tgt ? enemyCap : null, aims, prev: iw[pk] });
         if (!pl) continue;
         /* своя земля обходится дешевле: местные помогают, дороги знакомы */
-        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1), q => s.own[q] === side ? 0.75 : 1.15).length;
+        const cf = iw.a === 'SEN' || iw.b === 'SEN' ? costField(s) : null;
+        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) : 1)).length;
         iw[pk] = got ? { i: pl.seed % s.nx, j: Math.floor(pl.seed / s.nx), ok: true } : null;
         if (got && pl.kind === 'cut' && !ai) iw.mom = clampv(iw.mom + (side === 1 ? 0.07 : -0.07), -1, 1);
         void ownCap;

@@ -762,7 +762,7 @@ function initMap() {
     renderMap(false);
     $('#maploading').hidden = true;
     fetch('data/admin1.json').then(r => r.ok ? r.json() : null).then(a => { if (a) { GEO_ADM = a; MapView.setExtra(a); } }).catch(() => { });
-    fetch('data/net.json').then(r => r.ok ? r.json() : null).then(n => { if (n) MapView.setNet(n); }).catch(() => { });
+    fetch('data/net.json').then(r => r.ok ? r.json() : null).then(n => { if (n) { window.NET_DATA = n; MapView.setNet(n); } }).catch(() => { });
     /* местность: те же данные читают карта (рельеф) и «Штаб» (модификаторы, сводка маршрута) */
     fetch('data/terrain.json').then(r => r.ok ? r.json() : null).then(t => { if (t && typeof TERRAIN !== 'undefined') { TERRAIN.set(t); MapView.refreshRelief(); } }).catch(() => { });
   }).catch(e => { $('#maploading').textContent = 'Карта не загрузилась: ' + str(e && e.message, 80); });
