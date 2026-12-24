@@ -34,8 +34,10 @@ let GEMINI_CUR = GEMINI_CHAIN[0];
 /* разговор с людьми — быстрая лёгкая модель; ход — умнее */
 const GEMINI_CHAT_DEF = 'gemini-3.5-flash-lite', GEMINI_TURN_DEF = 'gemini-3.8-flash';
 /* виды запросов и что выбирает «Адаптивный» */
-const AI_ROLES = [['chat', 'Разговоры в штабе', GEMINI_CHAT_DEF], ['gm', 'Вопросы ведущему', GEMINI_CHAT_DEF], ['short', 'Короткие ходы (час, день)', GEMINI_CHAT_DEF], ['long', 'Длинные ходы (неделя, месяц)', GEMINI_TURN_DEF], ['world', 'События в мире', GEMINI_TURN_DEF], ['until', 'Ход «до события»', GEMINI_TURN_DEF]];
-function modelFor(role) { const c = aiCfg(), R = AI_ROLES.find(r => r[0] === role) || AI_ROLES[3], v = (c.models || {})[R[0]]; return v && v !== 'auto' && GEMINI_CHAIN.some(m => m[0] === v) ? v : R[2]; }
+/* три настройки: разговоры (штаб и ведущий), короткие ходы, длинные ходы (с миром и ходом «до события»); «Адаптивный» — только у длинных */
+const AI_ROLES = [['chat', 'Разговоры', GEMINI_CHAT_DEF], ['short', 'Ходы на час и день', GEMINI_CHAT_DEF], ['long', 'Длинные ходы', 'auto']];
+const ROLE_OF = { chat: 'chat', gm: 'chat', short: 'short', long: 'long', world: 'long', until: 'long' };
+function modelFor(role) { const k = ROLE_OF[role] || 'long', R = AI_ROLES.find(r => r[0] === k), v = (aiCfg().models || {})[k]; return v && v !== 'auto' && GEMINI_CHAIN.some(m => m[0] === v) ? v : (R[2] === 'auto' ? GEMINI_TURN_DEF : R[2]); }
 /* примерные бесплатные лимиты (замеры осени 2026; точные — в AI Studio, у каждого проекта свои) */
 const GEMINI_LIM = { 'gemini-3.8-flash': '≈20 запросов в день', 'gemini-3.6-flash': '≈20 запросов в день', 'gemini-3.5-flash-lite': '≈500 запросов в день' };
 /* сутки лимита Google — по тихоокеанскому времени (сброс около 10:00 по Киеву) */
@@ -138,23 +140,21 @@ function openAISettings() {
     const row = (label, ctl, hint) => { const r = el('label', 'airow'); r.append(el('span', 'ail', label), ctl); if (hint) r.append(el('small', 'aih', hint)); f.append(r); return ctl; };
     const key = document.createElement('input'); key.type = 'password'; key.value = c.key; key.placeholder = 'AIza…'; key.autocomplete = 'off'; key.spellcheck = false;
     row('Ключ Gemini API', key, 'Хранится только в этом браузере и не попадает в сохранение партии. Получить ключ: aistudio.google.com/apikey');
-    /* модель для каждого вида запросов: только три модели и «Адаптивный» (рекомендуется) */
-    const mg = el('div', 'aimodels'); mg.append(el('div', 'ail', 'Модели'));
-    const sels = {};
-    AI_ROLES.forEach(([role, label, def]) => {
+    const mg = el('div', 'aimodels'), sels = {};
+    AI_ROLES.forEach(([role, label, rec]) => {
       const r = el('div', 'aimrow'); r.append(el('span', '', label));
-      const seg = el('div', 'aiseg'), cur = ((c.models || {})[role]) || 'auto';
-      [['auto', 'Адаптивный']].concat(GEMINI_CHAIN.map(m => [m[0], m[1].replace('Gemini ', '')])).forEach(([v, t]) => {
-        const b = el('button', (v === 'auto' ? 'rec' : '') + (v === cur ? ' on' : ''), t); b.type = 'button';
-        b.title = v === 'auto' ? 'Рекомендуется: ' + GEMINI_CHAIN.find(m => m[0] === def)[1] + ' для этого вида запросов, при исчерпании лимита — следующая модель' : (GEMINI_LIM[v] || '');
+      const seg = el('div', 'aiseg'), cur = ((aiCfg().models || {})[role]) || rec;
+      const opts = (role === 'long' ? [['auto', 'Адаптивный']] : []).concat(GEMINI_CHAIN.map(m => [m[0], m[1].replace('Gemini ', '')]));
+      opts.forEach(([v, t]) => {
+        const b = el('button', (v === rec ? 'rec' : '') + (v === cur ? ' on' : ''), t); b.type = 'button';
+        if (v === rec) b.title = 'Рекомендуется';
         b.onclick = () => { sels[role] = v; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
         seg.append(b);
       });
       sels[role] = cur; r.append(seg); mg.append(r);
     });
-    mg.append(el('small', 'aih', 'Адаптивный (рекомендуется): быстрые запросы — 3.5 Flash-Lite (≈500 в день), ходы и мир — 3.8 Flash (≈20 в день). Кончился лимит — берётся следующая модель.'));
-    f.append(mg);
-    const st = el('p', 'aist', 'Когда у выбранной модели кончится дневной лимит, игра сама перейдёт на другую бесплатную модель Gemini. Проверка ключа — один короткий запрос.');
+    f.append(el('div', 'ail', 'Модели'), mg);
+    const st = el('p', 'aist', '');
     const bar = el('div', 'aibar');
     const check = el('button', 'aibtn', 'Проверить ключ'); check.type = 'button';
     check.onclick = async () => {
