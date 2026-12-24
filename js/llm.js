@@ -13,7 +13,7 @@ function aiCfg() {
   try { return Object.assign({ provider: 'auto', key: '', model: '' }, JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}')); }
   catch (e) { return { provider: 'auto', key: '', model: '' }; }
 }
-function saveAiCfg(c) { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ provider: c.provider, key: c.key, model: c.model, turnModel: c.turnModel, chatModel: c.chatModel })); } catch (e) { } }
+function saveAiCfg(c) { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ provider: c.provider, key: c.key, model: c.model, models: c.models || {} })); } catch (e) { } }
 
 /* понятное сообщение об ошибке запроса к Gemini */
 function geminiError(e, status, body) {
@@ -29,10 +29,13 @@ function geminiError(e, status, body) {
 /* одна постоянная модель: игра всегда работает на ней, выбирать ничего не нужно */
 const GEMINI_MODEL = 'gemini-3.8-flash', GEMINI_LABEL = 'Gemini 3.8 Flash';
 /* запасные бесплатные модели Gemini: у каждой свой дневной лимит. Основная — первая; когда её лимит на сегодня кончился, ход идёт на следующей */
-const GEMINI_CHAIN = [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3-flash-preview', 'Gemini 3 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite'], ['gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite']];
+const GEMINI_CHAIN = [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite']];
 let GEMINI_CUR = GEMINI_CHAIN[0];
 /* разговор с людьми — быстрая лёгкая модель; ход — умнее */
 const GEMINI_CHAT_DEF = 'gemini-3.5-flash-lite', GEMINI_TURN_DEF = 'gemini-3.8-flash';
+/* виды запросов и что выбирает «Адаптивный» */
+const AI_ROLES = [['chat', 'Разговоры в штабе', GEMINI_CHAT_DEF], ['gm', 'Вопросы ведущему', GEMINI_CHAT_DEF], ['short', 'Короткие ходы (час, день)', GEMINI_CHAT_DEF], ['long', 'Длинные ходы (неделя, месяц)', GEMINI_TURN_DEF], ['world', 'События в мире', GEMINI_TURN_DEF], ['until', 'Ход «до события»', GEMINI_TURN_DEF]];
+function modelFor(role) { const c = aiCfg(), R = AI_ROLES.find(r => r[0] === role) || AI_ROLES[3], v = (c.models || {})[R[0]]; return v && v !== 'auto' && GEMINI_CHAIN.some(m => m[0] === v) ? v : R[2]; }
 /* примерные бесплатные лимиты (замеры осени 2026; точные — в AI Studio, у каждого проекта свои) */
 const GEMINI_LIM = { 'gemini-3.8-flash': '≈20 запросов в день', 'gemini-3.6-flash': '≈20 запросов в день', 'gemini-3.5-flash-lite': '≈500 запросов в день' };
 /* сутки лимита Google — по тихоокеанскому времени (сброс около 10:00 по Киеву) */
@@ -98,7 +101,7 @@ function makeGemini(key, model) {
   return async function (prompt, opts) {
     let last = null;
     /* своя модель для ходов и для разговоров (настройка); остальные — запасные */
-    const c = aiCfg(), fast = opts && (opts.role === 'chat' || opts.role === 'short'), want = fast ? (c.chatModel || GEMINI_CHAT_DEF) : (c.turnModel || GEMINI_TURN_DEF);
+    const want = modelFor((opts && opts.role) || 'long');
     const order = [GEMINI_CHAIN.find(m => m[0] === want) || GEMINI_CHAIN[0]].concat(GEMINI_CHAIN.filter(m => m[0] !== want));
     for (const m of order) {
       if (spentModels()[m[0]]) continue;
@@ -122,7 +125,7 @@ async function resolveAI() {
 }
 function aiBadgeText() {
   const c = aiCfg();
-  if (AI_SOURCE === 'gemini') { const w = c.turnModel || GEMINI_TURN_DEF, m = !spentModels()[w] ? GEMINI_CHAIN.find(x => x[0] === w) : GEMINI_CUR; return 'ведущий: ' + (m || GEMINI_CUR)[1] + (AI_LAST ? ' · ' + AI_LAST : ''); }
+  if (AI_SOURCE === 'gemini') { const w = modelFor('long'), m = !spentModels()[w] ? GEMINI_CHAIN.find(x => x[0] === w) : GEMINI_CUR; return 'ведущий: ' + (m || GEMINI_CUR)[1] + (AI_LAST ? ' · ' + AI_LAST : ''); }
   return 'Gemini не подключён — ходы не делаются';
 }
 
@@ -135,10 +138,22 @@ function openAISettings() {
     const row = (label, ctl, hint) => { const r = el('label', 'airow'); r.append(el('span', 'ail', label), ctl); if (hint) r.append(el('small', 'aih', hint)); f.append(r); return ctl; };
     const key = document.createElement('input'); key.type = 'password'; key.value = c.key; key.placeholder = 'AIza…'; key.autocomplete = 'off'; key.spellcheck = false;
     row('Ключ Gemini API', key, 'Хранится только в этом браузере и не попадает в сохранение партии. Получить ключ: aistudio.google.com/apikey');
-    const mk = (cur, rec) => { const sel = document.createElement('select'); GEMINI_CHAIN.forEach(([id, lb]) => { const o = document.createElement('option'); o.value = id; o.textContent = lb + (id === rec ? ' — рекомендуется' : '') + (GEMINI_LIM[id] ? ' (' + GEMINI_LIM[id] + ')' : ''); sel.append(o); }); sel.value = cur || rec; return sel; };
-    const turnSel = mk(c.turnModel, GEMINI_TURN_DEF), chatSel = mk(c.chatModel, GEMINI_CHAT_DEF);
-    row('Модель для длинных ходов', turnSel, 'Неделя, месяц, ход до события. Здесь важнее ум. Когда дневной лимит кончится, игра сама перейдёт на 3.6 Flash, потом на Flash-Lite.');
-    row('Модель для разговоров и коротких ходов', chatSel, 'Чаты штаба, ходы на час и день. Здесь важнее скорость и запас запросов.');
+    /* модель для каждого вида запросов: только три модели и «Адаптивный» (рекомендуется) */
+    const mg = el('div', 'aimodels'); mg.append(el('div', 'ail', 'Модели'));
+    const sels = {};
+    AI_ROLES.forEach(([role, label, def]) => {
+      const r = el('div', 'aimrow'); r.append(el('span', '', label));
+      const seg = el('div', 'aiseg'), cur = ((c.models || {})[role]) || 'auto';
+      [['auto', 'Адаптивный']].concat(GEMINI_CHAIN.map(m => [m[0], m[1].replace('Gemini ', '')])).forEach(([v, t]) => {
+        const b = el('button', (v === 'auto' ? 'rec' : '') + (v === cur ? ' on' : ''), t); b.type = 'button';
+        b.title = v === 'auto' ? 'Рекомендуется: ' + GEMINI_CHAIN.find(m => m[0] === def)[1] + ' для этого вида запросов, при исчерпании лимита — следующая модель' : (GEMINI_LIM[v] || '');
+        b.onclick = () => { sels[role] = v; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+        seg.append(b);
+      });
+      sels[role] = cur; r.append(seg); mg.append(r);
+    });
+    mg.append(el('small', 'aih', 'Адаптивный (рекомендуется): быстрые запросы — 3.5 Flash-Lite (≈500 в день), ходы и мир — 3.8 Flash (≈20 в день). Кончился лимит — берётся следующая модель.'));
+    f.append(mg);
     const st = el('p', 'aist', 'Когда у выбранной модели кончится дневной лимит, игра сама перейдёт на другую бесплатную модель Gemini. Проверка ключа — один короткий запрос.');
     const bar = el('div', 'aibar');
     const check = el('button', 'aibtn', 'Проверить ключ'); check.type = 'button';
@@ -149,7 +164,7 @@ function openAISettings() {
     };
     const ok = el('button', 'aibtn main', 'Сохранить'); ok.type = 'button';
     ok.onclick = async () => {
-      saveAiCfg({ provider: 'gemini', key: key.value.trim(), model: GEMINI_MODEL, turnModel: turnSel.value, chatModel: chatSel.value }); AI_LAST = ''; try { if (key.value.trim() !== c.key) localStorage.removeItem('senegal61_ai_spent'); } catch (e) { }
+      saveAiCfg({ provider: 'gemini', key: key.value.trim(), model: GEMINI_MODEL, models: sels }); AI_LAST = ''; try { if (key.value.trim() !== c.key) localStorage.removeItem('senegal61_ai_spent'); } catch (e) { }
       AI = await resolveAI(); renderAIBadge(); closeWin();
     };
     bar.append(check, ok);

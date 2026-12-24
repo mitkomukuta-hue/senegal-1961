@@ -198,7 +198,7 @@ async function aiUntil(maxISO) {
     '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON(maxISO) +
     '\n\nЛЮДИ (JSON):\n' + npcCtx(S.clock, maxISO) +
     '\n\nВерни один JSON: stop_at, поля хода и поле npcs.';
-  return callAI(prompt, null, 'long');
+  return callAI(prompt, null, 'until');
 }
 /* короткий ход — один запрос: итог хода и поступки людей приходят вместе (меньше расход дневного лимита) */
 async function aiAdvanceWithNPCs(step, newClock) {
@@ -241,7 +241,7 @@ async function aiGM(text) {
     '\n\nТЕКУЩАЯ ДАТА: ' + fmtDT(S.clock) +
     '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON() +
     '\n\nИГРОК ПИШЕТ ВЕДУЩЕМУ:\n«' + text.replace(/[\u0000-\u001f]/g, ' ') + '»\n\nВерни JSON.';
-  return callAI(prompt, 'minimal', 'chat');
+  return callAI(prompt, 'minimal', 'gm');
 }
 
 async function aiChat(text, to) {
@@ -297,7 +297,7 @@ function worldCtx(fromISO, toISO) {
 }
 async function aiWorld(fromISO, toISO) {
   const prompt = WORLD_RULES + '\n\nОБСТАНОВКА (JSON):\n' + worldCtx(fromISO, toISO) + '\n\nЧто произошло за период? Верни JSON.';
-  return callAI(prompt, null, 'long');
+  return callAI(prompt, null, 'world');
 }
 
 /* ============================================================

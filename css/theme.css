@@ -469,3 +469,11 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 .tseg button{padding:7px 2px;white-space:nowrap}
 .tseg button[data-k=event]{grid-column:1/-1;border-left:0}
 .trow{min-width:0}
+
+/* настройки моделей ИИ */
+.aimodels{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.aimrow{display:grid;grid-template-columns:200px 1fr;align-items:center;gap:10px;font-size:13px}
+.aiseg{display:flex;flex-wrap:wrap;gap:4px}
+.aiseg button{border:1px solid var(--line2);background:rgba(255,255,255,.03);border-radius:9px;padding:5px 10px;font-size:12px;color:var(--dim)}
+.aiseg button.rec{border-color:rgba(211,180,111,.55);color:var(--brass);box-shadow:0 0 10px rgba(211,180,111,.18)}
+.aiseg button.on{background:var(--brassT);color:#f1ece0;border-color:rgba(211,180,111,.8)}
