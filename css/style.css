@@ -316,7 +316,7 @@ body.chat-open #chatTab{transform:translateX(100%)}
 .wb{padding:14px 16px 18px}
 .prof{display:grid;grid-template-columns:104px 1fr;gap:14px;margin-bottom:16px}
 .prof .ph{border:1px solid var(--line2);background:#1a1d1f;aspect-ratio:3/4}
-.prof .ph svg{display:block;width:100%;height:100%}
+.prof .ph svg,.prof .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .prof .ph+div h4{margin:0;font-size:16px;font-weight:600}
 .prof .role{color:var(--brass);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin:2px 0 8px}
 .prof p{margin:0 0 6px;font-size:13px;color:#bfc3be}
@@ -1068,6 +1068,8 @@ body.chat-open{--chatw:440px}
 .ifilt button:hover{color:var(--text)}
 .ifilt button.on{color:var(--text);border-color:var(--brass);background:#2b2a23}
 .av{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;font-style:normal;font-size:12px;letter-spacing:.03em;color:#e6dfc6;background:hsl(var(--h),18%,27%);border:1px solid hsl(var(--h),20%,40%)}
+.av{position:relative;overflow:hidden}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;transform:scale(1.45);transform-origin:50% 38%}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pcard{display:flex;gap:9px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:#22272a;border-radius:10px;padding:9px;color:var(--text);min-width:0}
 .pcard:hover{border-color:var(--brass);background:var(--panel2)}

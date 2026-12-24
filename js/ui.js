@@ -36,6 +36,13 @@ function portraitSVG(kind) {
     '<path d="M42 101l10 14 10-14" fill="#c4c5bd" opacity=".6"/></svg>';
 }
 
+/* фото персонажа; если файл не загрузился — прежний эскиз */
+function portraitImg(id, sketch) {
+  const im = el('img'); im.alt = 'Портрет';
+  im.onerror = () => { const b = el('div'); b.innerHTML = portraitSVG(sketch); im.replaceWith(b.firstChild); };
+  im.src = portraitFor(id); return im;
+}
+
 /* ---------- верхняя панель ---------- */
 const METRICS = [
   { k: 'treasury', l: 'Казна', u: ' млн', max: 60, full: 'млн франков КФА' },
@@ -200,7 +207,7 @@ function openCountry() {
   openWin(box => {
     box.append(winHead('Республика Сенегал', 'Положение на ' + fmtDT(S.clock) + ' · по докладам', true));
     const b = el('div', 'wb');
-    const prof = el('div', 'prof'), ph = el('div', 'ph'); ph.innerHTML = portraitSVG('sarr');
+    const prof = el('div', 'prof'), ph = el('div', 'ph'); ph.append(portraitImg('sarr', 'sarr'));
     const info = el('div');
     info.append(el('h4', '', 'Исмаил Сарра'), el('div', 'role', 'Руководитель Временного комитета'),
       el('p', '', 'Правая рука покойного вождя подпольной сети L\'Unité. Сторонник африканского единства. Практик, который сам ещё нащупывает линию.'),
@@ -231,7 +238,7 @@ function openEnemy() {
   openWin(box => {
     box.append(winHead('Юго-восточный сектор', 'Остатки прежнего режима · данные на ' + E.updated, false));
     const b = el('div', 'wb');
-    const prof = el('div', 'prof'), ph = el('div', 'ph'); ph.innerHTML = portraitSVG('fal');
+    const prof = el('div', 'prof'), ph = el('div', 'ph'); ph.append(portraitImg('amadou_fal', 'fal'));
     const info = el('div');
     info.append(el('h4', '', E.leader.name), el('div', 'role', E.leader.title + ' · ' + E.leader.age));
     E.leader.lines.forEach(l => {
@@ -375,7 +382,12 @@ function threadOf(id) {
   });
 }
 const initials = n => n.split(/\s+/).map(w => w.replace(/[^А-ЯA-ZЁа-яa-zё]/g, '')[0] || '').slice(0, 2).join('').toUpperCase();
-function avatar(p) { const i = el('i', 'av', p.id ? initials(p.name) : '∗'); let h = 0; for (const ch of p.id || '*') h = (h * 31 + ch.charCodeAt(0)) % 360; i.style.setProperty('--h', h); return i; }
+function avatar(p) {
+  const i = el('i', 'av', p.id ? initials(p.name) : '∗'); let h = 0; for (const ch of p.id || '*') h = (h * 31 + ch.charCodeAt(0)) % 360; i.style.setProperty('--h', h);
+  const src = portraitFor(p.id) || portraitFor(npcIdByName(p.id));
+  if (src) { const im = el('img'); im.alt = ''; im.onerror = () => im.remove(); im.src = src; i.append(im); }
+  return i;
+}
 
 /* верхняя доска: фронт, решения, приказы, новости — щелчок ведёт к нужному разделу */
 function frontShare() {
