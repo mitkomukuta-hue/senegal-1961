@@ -1705,12 +1705,56 @@ const MapView = (() => {
   /* малые очаги (меньше ~3° в поперечнике): те же изломы, но мельче — иначе крупные клинья дают «крючки» во всю ширину очага */
   JAG.afrSmall = Object.assign({}, JAG.afr, { coarse: 0.2, wedge: 0.8, salient: 0.1 });
   function jagAfr(poly) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; poly.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); return Math.max(x1 - x0, y1 - y0) < 3 ? JAG.afrSmall : JAG.afr; }
+  /* рубеж у реки ложится точно по руслу: сетка расчёта (~2,7 км) режет берега, а рисунок — нет.
+     Точки линии ближе порога к реке проецируются на русло; между двумя такими точками на одной реке вставляются её изгибы */
+  let rivIdx = null;
+  function riverIndex() {
+    if (rivIdx || !GEO_DATA || !GEO_DATA.rivers) return rivIdx;
+    const lines = [], bins = new Map(), C = 0.1;
+    GEO_DATA.rivers.forEach(r => (r.lines || []).forEach(l => { if (l.length > 1) lines.push(l); }));
+    lines.forEach((l, li) => { for (let i = 0; i + 1 < l.length; i++) {
+      const x0 = Math.floor(Math.min(l[i][0], l[i + 1][0]) / C) - 1, x1 = Math.floor(Math.max(l[i][0], l[i + 1][0]) / C) + 1, y0 = Math.floor(Math.min(l[i][1], l[i + 1][1]) / C) - 1, y1 = Math.floor(Math.max(l[i][1], l[i + 1][1]) / C) + 1;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ':' + y; (bins.get(k) || bins.set(k, []).get(k)).push([li, i]); }
+    } });
+    return (rivIdx = { lines, bins, C });
+  }
+  function nearRiver(p, J) {
+    const R = riverIndex(); if (!R) return false; const T = (J === JAG.sen ? 0.015 : 0.03) * 1.2;
+    const L = R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return false;
+    for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)); if (Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) < T) return true; }
+    return false;
+  }
+  function densify(P, st) { const out = []; for (let i = 0; i < P.length; i++) { const a = P[i]; out.push(a); const b = P[i + 1]; if (!b) break; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / st); for (let u = 1; u < n; u++) out.push([a[0] + (b[0] - a[0]) * u / n, a[1] + (b[1] - a[1]) * u / n]); } return out; }
+  function riverSnap(P, J) {
+    const R = riverIndex(); if (!R || !P || P.length < 2) return P;
+    const T = J === JAG.sen ? 0.015 : 0.03;
+    const near = (p, TT) => { TT = TT || T;
+      const L = R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return null; let best = null;
+      for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12;
+        const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (d < TT && (!best || d < best.d)) best = { d, q, li, i, t }; }
+      return best;
+    };
+    const H = P.map(p => near(p));
+    for (let k = 1; k + 1 < P.length; k++) if (!H[k] && (H[k - 1] || H[k - 2]) && (H[k + 1] || H[k + 2])) H[k] = near(P[k], T * 2.5);
+    const out = []; let prev = null;
+    for (let k = 0; k < P.length; k++) {
+      const p = P[k], h = H[k];
+      if (h && prev && prev.li === h.li && Math.abs(prev.i - h.i) <= 60) {
+        const L = R.lines[h.li];
+        if (h.i > prev.i) for (let i = prev.i + 1; i <= h.i; i++) out.push(L[i].slice());
+        else if (h.i < prev.i) for (let i = prev.i; i > h.i; i--) out.push(L[i].slice());
+      }
+      out.push(h ? h.q : p); prev = h;
+    }
+    return out;
+  }
   function jagLine(pts, J, border, bkey) {
     if (!pts || pts.length < 2) return pts || [];
     let sx = 0, sy = 0; for (const p of pts) { sx += p[0] * 1.37; sy += p[1] * 0.71; }
     const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4);
     const hit = jagMemo.get(key); if (hit) return hit.map(p => p.slice());
-    const res = jagBuild(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
+    const res = riverSnap(jagBuild(riverSnap(densify(pts, 0.01), J), J, border), J); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
   }
   /* петли и «гармошки» в исходной линии: участок между двумя пересекающимися отрезками вырезается, линия идёт через точку пересечения */
   function untangle(P) {
@@ -1793,6 +1837,7 @@ const MapView = (() => {
       if (!closed && (k === 0 || k === n)) { shifted.push(ctl[k]); continue; }
       const a = at(k - 1), b = at(k + 1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, o = off[closed ? k % n : k];
+      if (nearRiver(ctl[k], J)) o = 0;   /* у реки рубеж не ломается: дальше его положит на русло riverSnap */
       if (pinned[k]) {
         /* наружу от территории стороны */
         const e = J.coarse * 0.2; if (inRing(ctl[k][0] + nx * e, ctl[k][1] + ny * e, pts)) { nx = -nx; ny = -ny; }

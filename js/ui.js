@@ -1082,6 +1082,8 @@ function boot(data) {
   let st = data && data.state;
   if (!st) { try { const raw = localStorage.getItem(SAVE_KEY); if (raw) st = JSON.parse(raw); } catch (e) { } }
   S = migrateState(st) || newGame();
+  /* убранная метка «Подор: дружины и гарнизон…» — удаляется и из старых сохранений */
+  [S.world_truth && S.world_truth.map, S.player_known && S.player_known.map].forEach(m => { if (m && m.friction) delete m.friction.podor; });
   WorldSim.restore();
 
   buildTop(); buildTime(); initMap();
