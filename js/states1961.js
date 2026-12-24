@@ -173,5 +173,20 @@ const STATES_1961 = {
     army: { men: null, men_at: null, note: 'Королевская армия; численность в 1961 — нет данных. Для сравнения: в 1969 около 6500, примерно вдвое меньше вооружённой полиции (Сил обороны Киренаики и Национальной безопасности).', chief: null, quality: null, equipment: null, air: null },
     foreign_forces: 'Британские и американские базы (численность — нет данных).', advisers: null, budget: null, stability: null, support: null, alliances: 'Великобритания, США.',
     src: ['en.wikipedia.org/wiki/Libyan_Army_(1951–2011)']
+  },
+  GAB: {
+    army: { men: null, men_at: null, note: 'Армия создана 6 декабря 1960 декретом М’Ба из сержантов колониальной армии, в основном 2-й роты 21-го батальона морской пехоты. Численность — нет данных.', chief: 'Начальник штаба — старший французский офицер (до июня 1964).', quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Французские офицеры; соглашения о технической помощи и обучении.', budget: null, stability: null, support: null, alliances: 'Франция (оборонные соглашения).',
+    src: ['en.wikipedia.org/wiki/Armed_Forces_of_Gabon']
+  },
+  KEN: {
+    army: { men: null, men_at: null, note: 'В июне 1961 британская колония. В Кении стоят 3-й, 5-й и 11-й батальоны Королевских африканских стрелков; к декабрю 1963 в них около 2500 человек. Численность на 1961 — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Британские войска в стране (численность — нет данных).', advisers: null, budget: null, stability: null, support: null, alliances: 'Великобритания.',
+    src: ['globalsecurity.org/military/world/kenya/army-history.htm']
+  },
+  MDG: {
+    army: { men: null, men_at: null, note: 'Численность в 1961 — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Французские военные советники остаются после независимости (численность — нет данных).', budget: null, stability: null, support: null, alliances: 'Франция.',
+    src: ['wildmadagascar.org/overview/loc/47-armed_forces.html']
   }
 };
