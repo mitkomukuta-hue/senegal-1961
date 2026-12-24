@@ -1141,10 +1141,16 @@ body.chat-open{--chatw:440px}
 .askgm{border:0;background:none;color:var(--faint);font-size:12px;line-height:1;padding:0 0 0 6px;vertical-align:middle;opacity:0;cursor:pointer;transition:opacity .15s}
 .msg:hover .askgm,.drow:hover .askgm,.askgm:focus{opacity:.8}
 @media (hover:none){.askgm{opacity:.45}}
-#fwdmenu{position:fixed;z-index:60;width:260px;max-height:60vh;overflow:auto;background:var(--panel,#1b1f22);border:1px solid rgba(255,255,255,.1);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:6px}
+#fwdmenu{position:fixed;z-index:60;width:340px;max-height:70vh;overflow:auto;background:var(--panel,#1b1f22);border:1px solid rgba(255,255,255,.1);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:6px}
 #fwdmenu .fwh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:4px 8px 6px}
 #fwdmenu .fwi{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;padding:6px 8px;border-radius:6px;cursor:pointer}
 #fwdmenu .fwi:hover{background:rgba(255,255,255,.06)}
 #fwdmenu .fwi b{display:block;font-weight:600;font-size:13px}
 #fwdmenu .fwi small{display:block;color:var(--faint);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #slist .li .lw{margin-left:auto;align-self:flex-start;padding-top:3px;font-size:10.5px;color:var(--faint);white-space:nowrap}
+#fwdmenu .fws{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:8px 8px 2px}
+#fwdmenu .fwg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+#fwdmenu .fwt{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:inherit;padding:6px 2px;border-radius:8px;cursor:pointer;min-width:0}
+#fwdmenu .fwt:hover{background:rgba(255,255,255,.07)}
+#fwdmenu .fwt .av{width:38px;height:38px;flex:none}
+#fwdmenu .fwt span:last-child{font-size:11px;line-height:1.15;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

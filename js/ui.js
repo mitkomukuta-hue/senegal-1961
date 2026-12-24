@@ -362,14 +362,24 @@ function askBtn(m) {
   b.onclick = ev => {
     ev.stopPropagation(); closeFwd();
     const menu = el('div', 'fwdmenu'); menu.id = 'fwdmenu'; menu.append(el('div', 'fwh', 'Переслать'));
-    const go = (label, sub, fn) => { const x = el('button', 'fwi'); x.type = 'button'; x.append(el('b', '', label)); if (sub) x.append(el('small', '', sub)); x.onclick = e2 => { e2.stopPropagation(); closeFwd(); fn(); }; menu.append(x); };
     const fill = () => { const inp = $('#chatin'); inp.value = fwdQuote(m); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
-    go('Ведущему', 'вопрос вне игры', () => { setStaffTab('gm'); fill(); });
-    go('Весь штаб', 'общее совещание', () => { S.ui.talkTo = ''; staffView = 'main'; staffMode = 'talk'; renderStaff(); save(); fill(); });
-    rosterList().filter(p => p.id && grpOf(p.id) === 'own').forEach(p => go(p.name, String(p.role || '').slice(0, 60), () => { S.ui.talkTo = p.id; staffView = 'main'; staffMode = 'talk'; renderStaff(); save(); fill(); }));
+    const open = id => { S.ui.talkTo = id; staffView = 'main'; staffMode = 'talk'; renderStaff(); save(); fill(); };
+    /* сетка лиц: все, кому можно переслать, — компактно, по группам */
+    const tile = (grid, label, title, av, fn) => { const x = el('button', 'fwt'); x.type = 'button'; x.title = title || label; x.append(av, el('span', '', label)); x.onclick = e2 => { e2.stopPropagation(); closeFwd(); fn(); }; grid.append(x); };
+    const sec = name => { if (name) menu.append(el('div', 'fws', name)); const g = el('div', 'fwg'); menu.append(g); return g; };
+    const g0 = sec('');
+    tile(g0, 'Ведущий', 'Ведущему — вопрос вне игры', el('span', 'av ic', '?'), () => { setStaffTab('gm'); fill(); });
+    tile(g0, 'Весь штаб', 'Общее совещание', el('span', 'av ic', '∗'), () => open(''));
+    const GRN = [['own', 'Ваши люди'], ['enemy', 'Противник'], ['foreign', 'Иностранцы'], ['state', 'Страны']];
+    const all = chatList();
+    GRN.forEach(([gk, gn]) => {
+      const items = all.filter(c => c.grp === gk); if (!items.length) return;
+      const g = sec(gn);
+      items.forEach(c => tile(g, c.p ? (/[()]/.test(surname(c.name)) ? (c.short || c.name.split(/\s+/)[0]) : surname(c.name)) : c.name, c.name + (c.sub ? ' — ' + c.sub : ''), c.p ? avatar(c.p) : el('span', 'av ic', c.ic || '·'), () => open(c.id)));
+    });
     document.body.append(menu);
     const r = b.getBoundingClientRect(), H = Math.min(menu.scrollHeight, window.innerHeight * 0.6);
-    menu.style.left = Math.max(8, Math.min(window.innerWidth - 268, r.right - 260)) + 'px';
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - 348, r.right - 340)) + 'px';
     menu.style.top = (r.bottom + 4 + H > window.innerHeight ? Math.max(8, r.top - 4 - H) : r.bottom + 4) + 'px';
     setTimeout(() => document.addEventListener('click', closeFwd, { once: true }), 0);
   };
