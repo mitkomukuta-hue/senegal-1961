@@ -561,7 +561,7 @@ const MapView = (() => {
     if (typeof FrontModel === 'undefined' || !FrontModel.cfg()) return;
     ctlK = FrontModel.buildField(P());
     /* юго-восток (сторонники Фаля): территория чуть шире изолинии 0 — изолиния 0,06; остальные участки без изменений */
-    const r0 = FrontModel.contours(ctlK, 0, { iter: 1 }), r1 = FrontModel.contours(ctlK, 0.06, { iter: 1 });
+    const cut = FrontModel.netRiverCut(), r0 = FrontModel.contours(ctlK, 0, { iter: 1, cut }), r1 = FrontModel.contours(ctlK, 0.06, { iter: 1, cut });
     const cLat = r => r.reduce((s, p) => s + p[1], 0) / r.length;
     /* мелкие «островки» изолинии (наша земля внутри чужой или наоборот) — шум поля, не обстановка: убираем,
        кроме настоящих котлов (замкнутых рубежей) */
@@ -1754,10 +1754,15 @@ const MapView = (() => {
      ломаные изломы — только на суше; концы участков на суше закреплены, поэтому линия непрерывна */
   function jagRiverAware(pts, J, border) {
     const R = riverIndex(); if (!R || pts.length < 4) return jagBuild(pts, J, border);
-    const T = 0.012, near = pts.map(p => nearRiverT(p, T));
+    const T = 0.022, near = pts.map(p => nearRiverT(p, T));
     const n0 = pts.length, closed = Math.hypot(pts[0][0] - pts[n0 - 1][0], pts[0][1] - pts[n0 - 1][1]) < 1e-9;
     /* участок у реки — не меньше трёх точек подряд */
-    const isR = near.map((v, i) => v && ((near[i - 1] && near[i - 2]) || (near[i - 1] && near[i + 1]) || (near[i + 1] && near[i + 2])));
+    /* участок у реки — не короче ~5 км; короткие куски суши между участками у реки тоже не ломаются — иначе на стыках иголки */
+    const isR = near.slice(), runs = [];
+    for (let i = 0; i < isR.length;) { let j = i; while (j < isR.length && isR[j] === isR[i]) j++; runs.push([i, j, isR[i]]); i = j; }
+    const len = (a, b) => { let L = 0; for (let k = a + 1; k < b; k++) L += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); return L; };
+    runs.forEach(([a, b, v]) => { if (v && len(a, b) < 0.045) for (let k = a; k < b; k++) isR[k] = false; });
+    for (let r = 1; r + 1 < runs.length; r++) { const [a, b, v] = runs[r]; if (!v && isR[a - 1] && isR[b] && len(a - 1, b + 1) < 0.04) for (let k = a; k < b; k++) isR[k] = true; }
     if (!isR.some(Boolean)) return jagBuild(pts, J, border);
     let P = pts, F = isR;
     if (closed) { const st = isR.findIndex(v => !v); if (st < 0) return pts.slice(); const body = pts.slice(0, -1), fb = isR.slice(0, -1); P = body.slice(st).concat(body.slice(0, st)); F = fb.slice(st).concat(fb.slice(0, st)); P.push(P[0]); F.push(F[0]); }
@@ -1766,11 +1771,16 @@ const MapView = (() => {
       let j = i + 1; const r = F[i] && F[i + 1];
       while (j < P.length - 1 && ((F[j] && F[j + 1]) === r)) j++;
       const seg = P.slice(i, j + 1);
-      const part = r || seg.length < 2 ? seg : jagBuild(seg, J, null);
+      const part = r ? seg.map(q => riverProj(q, 0.022) || q) : seg.length < 2 ? seg : jagBuild(seg, J, null);
       if (out.length) part.shift(); part.forEach(q => out.push(q));
       i = j;
     }
     return out;
+  }
+  function riverProj(p, T) {
+    const R = riverIndex(); const L = R && R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return null; let best = null, bd = T;
+    for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; best = q; } }
+    return best;
   }
   function nearRiverT(p, T) {
     const R = riverIndex(); const L = R && R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return false;
