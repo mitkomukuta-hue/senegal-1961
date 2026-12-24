@@ -1754,7 +1754,7 @@ const MapView = (() => {
     let sx = 0, sy = 0; for (const p of pts) { sx += p[0] * 1.37; sy += p[1] * 0.71; }
     const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4);
     const hit = jagMemo.get(key); if (hit) return hit.map(p => p.slice());
-    const res = riverSnap(jagBuild(riverSnap(densify(pts, 0.01), J), J, border), J); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
+    const res = jagBuild(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
   }
   /* петли и «гармошки» в исходной линии: участок между двумя пересекающимися отрезками вырезается, линия идёт через точку пересечения */
   function untangle(P) {
@@ -1837,7 +1837,6 @@ const MapView = (() => {
       if (!closed && (k === 0 || k === n)) { shifted.push(ctl[k]); continue; }
       const a = at(k - 1), b = at(k + 1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, o = off[closed ? k % n : k];
-      if (nearRiver(ctl[k], J)) o = 0;   /* у реки рубеж не ломается: дальше его положит на русло riverSnap */
       if (pinned[k]) {
         /* наружу от территории стороны */
         const e = J.coarse * 0.2; if (inRing(ctl[k][0] + nx * e, ctl[k][1] + ny * e, pts)) { nx = -nx; ny = -ny; }
