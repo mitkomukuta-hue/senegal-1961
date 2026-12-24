@@ -1147,3 +1147,4 @@ body.chat-open{--chatw:440px}
 #fwdmenu .fwi:hover{background:rgba(255,255,255,.06)}
 #fwdmenu .fwi b{display:block;font-weight:600;font-size:13px}
 #fwdmenu .fwi small{display:block;color:var(--faint);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#slist .li .lw{margin-left:auto;align-self:flex-start;padding-top:3px;font-size:10.5px;color:var(--faint);white-space:nowrap}

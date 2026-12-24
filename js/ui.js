@@ -571,7 +571,9 @@ function renderMain(v) {
     const all = chatMsgs('disp').slice(-80);
     if (!all.length) v.append(el('div', 'intro', 'Ночь на 12 июня 1961 года. Время стоит, пока вы не нажмёте «Далее». Прочитайте донесения, поговорите с людьми, отдайте приказы.'));
     let lastDay = '';
-    all.slice().sort((a, b) => (a.seq || 0) - (b.seq || 0)).forEach(m => {
+    /* по времени события, а не по порядку записи: донесения длинного хода приходят вперемешку */
+    const tm = m => { const x = Date.parse(m.time); return isFinite(x) ? x : 0; };
+    all.slice().sort((a, b) => tm(a) - tm(b) || (a.kind === 'sum') - (b.kind === 'sum') || (a.seq || 0) - (b.seq || 0)).forEach(m => {
       const day = String(m.time || '').slice(0, 10);
       if (day && day !== lastDay) { v.append(el('div', 'dsep', fmtDate(m.time))); lastDay = day; }
       v.append(m.kind === 'sum' ? msgEl(m) : dispRow(m));
