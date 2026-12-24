@@ -980,6 +980,7 @@ const MapView = (() => {
   }
   /* короткие векторы внутри сектора: рейд, наступление, удар — не длиннее 56 px, со стрелкой */
   function drawSectorVectors(g) {
+    return;   /* стрелок больше нет: рейды и удары — обычные метки событий (mapdata.js) */
     if (typeof REGION_VECTORS === 'undefined') return;
     Object.keys(REGION_VECTORS).forEach(rid => {
       const R = REGION_SITUATIONS.find(r => r.id === rid); if (!R || !activeAt(R.from, R.to)) return;
