@@ -476,8 +476,8 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 .aimrow+.aimrow{border-top:1px solid var(--line)}
 .aiseg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid var(--line)}
 .aiseg button{border:0;background:none;border-radius:7px;padding:5px 11px;font-size:12px;color:var(--dim);position:relative}
-.aiseg button.rec{color:var(--brass)}
-.aiml{display:flex;flex-direction:column;gap:2px}.aiml small{font-size:11px;color:var(--brass);opacity:.8}
+.aimrow{padding-bottom:20px}
+.aiseg button.rec::after{content:'рекомендуется';position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);font-size:9.5px;line-height:1;padding:3px 7px 4px;border-radius:0 0 7px 7px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-top:0;color:var(--dim);white-space:nowrap;pointer-events:none}
 .aiseg button.on{background:var(--brassT);color:#f1ece0}
 .aist:empty{display:none}
 /* подписи городов и посёлков: у Сенегала ровно как у соседей — белый жирный, спокойная прозрачность; посёлки так же, как города */

@@ -142,7 +142,7 @@ function openAISettings() {
     row('Ключ Gemini API', key, 'Хранится только в этом браузере и не попадает в сохранение партии. Получить ключ: aistudio.google.com/apikey');
     const mg = el('div', 'aimodels'), sels = {};
     AI_ROLES.forEach(([role, label, rec]) => {
-      const r = el('div', 'aimrow'), lb = el('div', 'aiml'); lb.append(el('span', '', label), el('small', '', 'рекомендуется: ' + (rec === 'auto' ? 'Адаптивный' : GEMINI_CHAIN.find(m => m[0] === rec)[1].replace('Gemini ', '')))); r.append(lb);
+      const r = el('div', 'aimrow'); r.append(el('span', '', label));
       const seg = el('div', 'aiseg'), cur = ((aiCfg().models || {})[role]) || rec;
       const opts = (role === 'long' ? [['auto', 'Адаптивный']] : []).concat(GEMINI_CHAIN.map(m => [m[0], m[1].replace('Gemini ', '')]));
       opts.forEach(([v, t]) => {
