@@ -331,7 +331,9 @@ function inspIntel(box, id) {
 function inspXing(box, id) {
   const x = FrontModel.CROSSINGS.find(c => c.id === id); if (!x) return closeInspector();
   const KIND = { bridge: 'мост', ferry: 'паром', ford: 'брод' };
-  iHead(box, 'переправа', x.name, [[KIND[x.kind] + ' · р. ' + x.river, '']]);
+  const XS = (S.world_truth && S.world_truth.xing && S.world_truth.xing[x.id]) || null, dead = XS && XS.state === 'destroyed';
+  iHead(box, 'переправа', x.name, [[KIND[x.kind] + ' · р. ' + x.river, dead ? 'взорвана' : '']]);
+  if (dead) iText(box, 'Переправа взорвана' + (XS.by ? ' (' + XS.by + ')' : '') + '. Пока её не восстановят, через реку здесь можно пройти только вброд.');
   const rain = FrontModel.rainy(S.clock);
   iText(box, 'Удар через реку считается по месту пересечения: у ' + (x.kind === 'bridge' ? 'моста' : 'парома') + ' штраф мал, вброд — велик' + (rain ? ', а в сезон дождей вода высокая' : '') + '. Наступление без переправы останавливается на плацдарме за рекой.');
   iRows(box, 'Форсирование', [['Здесь', x.kind === 'bridge' ? 'штраф ×1.1' : 'штраф ×1.55'], ['Вброд рядом', rain ? 'крупная река ×5.8 · река ×3.4' : 'крупная река ×4 · река ×2.5'], ['Сезон', rain ? 'дожди: вода высокая' : 'сухой сезон']]);

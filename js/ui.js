@@ -871,6 +871,12 @@ async function advance() {
     });
     (mech && mech.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
     (npcOut && npcOut.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
+    /* переправы: ИИ может взорвать или восстановить */
+    (Array.isArray(r.crossings) ? r.crossings : []).forEach(c => {
+      const x = c && FrontModel.CROSSINGS.find(q => q.id === c.id); if (!x) return;
+      const X = S.world_truth.xing = S.world_truth.xing || {};
+      X[x.id] = { state: c.state === 'repaired' ? 'ok' : 'destroyed', at: newClock, by: str(c.by, 60) };
+    });
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200) });
     /* война кончилась — событие на экране */
     try {

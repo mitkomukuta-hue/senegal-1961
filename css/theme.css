@@ -476,8 +476,7 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 .aimrow+.aimrow{border-top:1px solid var(--line)}
 .aiseg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid var(--line)}
 .aiseg button{border:0;background:none;border-radius:7px;padding:5px 11px;font-size:12px;color:var(--dim);position:relative}
-.aimrow{padding-bottom:20px}
-.aiseg button.rec::after{content:'рекомендуется';position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);font-size:9.5px;line-height:1;padding:3px 7px 4px;border-radius:0 0 7px 7px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-top:0;color:var(--dim);white-space:nowrap;pointer-events:none}
+.aiseg button.rec{box-shadow:inset 0 0 0 1px rgba(211,180,111,.45)}
 .aiseg button.on{background:var(--brassT);color:#f1ece0}
 .aist:empty{display:none}
 /* подписи городов и посёлков: у Сенегала ровно как у соседей — белый жирный, спокойная прозрачность; посёлки так же, как города */
@@ -495,3 +494,5 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 #map .lb-mk.l-big:not(.dim){fill:#cfcec8}
 #map .lb-mk.l-small:not(.dim){fill:#c4c3bd}
 #map .lb-mk.l-cap:not(.dim){fill:#ddd8c8}
+
+#map .xing.xdead .xx{fill:none;stroke:#d0503c;stroke-width:2px;stroke-linecap:round;paint-order:stroke}

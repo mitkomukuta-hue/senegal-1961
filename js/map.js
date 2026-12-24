@@ -636,7 +636,13 @@ const MapView = (() => {
       case 'garrison': sv('path', Object.assign({ d: 'M0 -7L6.4 4.6H-6.4Z' }, a), g); break;
       case 'hq': sv('path', Object.assign({ d: 'M0 -7.5L7.5 0L0 7.5L-7.5 0Z' }, a), g); sv('circle', { r: 2, fill: weak ? col : '#101315' }, g); break;
       case 'post': case 'outpost': sv('path', Object.assign({ d: 'M0 -5L5 0L0 5L-5 0Z' }, a), g); break;
-      case 'crossing': sv('path', { d: 'M-7 -3.5H7M-7 3.5H7M-9 -6L-7 -3.5M9 -6L7 -3.5M-9 6L-7 3.5M9 6L7 3.5', stroke: col, 'stroke-width': 1.6, fill: 'none', 'stroke-dasharray': dash }, g); break;
+      case 'crossing': {
+        sv('path', { d: 'M-7 -3.5H7M-7 3.5H7M-9 -6L-7 -3.5M9 -6L7 -3.5M-9 6L-7 3.5M9 6L7 3.5', stroke: col, 'stroke-width': 1.6, fill: 'none', 'stroke-dasharray': dash }, g);
+        /* переправа взорвана — поверх красный крест */
+        const XS = (typeof S !== 'undefined' && S && S.world_truth && S.world_truth.xing) || {}, x = FrontModel.CROSSINGS.find(c => FrontModel.dKm([c.lon, c.lat], [m.lon, m.lat]) < 4);
+        if (x && XS[x.id] && XS[x.id].state === 'destroyed') sv('path', { d: 'M-6 -6L6 6M6 -6L-6 6', class: 'xx', fill: 'none', stroke: '#d0503c', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
+        break;
+      }
       case 'event': sv('path', { d: 'M0 -6L6 0L0 6L-6 0Z', fill: 'none', stroke: col, 'stroke-width': 1.3, 'stroke-dasharray': dash }, g); sv('path', { d: 'M0 -2.6V1M0 2.6V3', stroke: col, 'stroke-width': 1.4 }, g); break;
       case 'clash': sv('path', { d: 'M-5.5 -5.5L5.5 5.5M5.5 -5.5L-5.5 5.5', stroke: '#e0906e', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-dasharray': dash }, g); sv('path', { d: 'M-7 -1.5H-4M4 1.5H7', stroke: '#e0906e', 'stroke-width': 1.3, class: 'spark' }, g); break;
       case 'foreign': sv('path', { d: 'M0 -5L5 0L0 5L-5 0Z', fill: '#1a1d1f', stroke: col, 'stroke-width': 1.3 }, g); sv('circle', { r: 1.4, fill: col }, g); break;
@@ -895,7 +901,17 @@ const MapView = (() => {
   /* переправы на линии соприкосновения: только на подтверждённых участках */
   function drawCrossings(g) {
     if (lvIdx(level) < 2) return;
+    const XS = (typeof S !== 'undefined' && S && S.world_truth && S.world_truth.xing) || {};
     FrontModel.CROSSINGS.forEach(x => {
+      const dead = XS[x.id] && XS[x.id].state === 'destroyed';
+      if (dead) {
+        /* взорванная переправа видна всегда: красный крест */
+        const p = ll2s(x.lon, x.lat); if (p[0] < -20 || p[1] < -20 || p[0] > W + 20 || p[1] > H + 20) return;
+        const grp = sv('g', { class: 'xing xdead', transform: `translate(${p[0].toFixed(1)},${p[1].toFixed(1)})` }, g);
+        sv('path', { d: 'M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5', class: 'xx' }, grp);
+        bindHit(sv('circle', { r: 8, class: 'hitarea' }, grp), 'xing', x.id, () => ({ t: x.name + ' — взорвана', l: [fmtDate(Date.parse(XS[x.id].at)) + (XS[x.id].by ? ' · ' + XS[x.id].by : ''), 'через реку здесь только вброд'] }));
+        return;
+      }
       let near = null;
       Object.values(frontDisp).forEach(D => D.runs.forEach(r => { if (r.intel !== 'CONFIRMED') return; r.pts.forEach(p => { if (FrontModel.dKm(p, [x.lon, x.lat]) < 9) near = D; }); }));
       if (!near) return;

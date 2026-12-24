@@ -267,7 +267,8 @@ const FrontModel = (() => {
         if (skip && (along < skip || (opts.totalKm && opts.totalKm - along < skip))) return;
         const r = CFG.rivers[s.ri], ll = toLL(x.pt), cat = r.catAt ? r.catAt(ll) : r.cat;
         let via = null, bd = 4.5;
-        CROSSINGS.forEach(c => { if (c.river !== r.name) return; const d = dKm([c.lon, c.lat], ll); if (d < bd) { bd = d; via = c; } });
+        const XS = (typeof S !== 'undefined' && S && S.world_truth && S.world_truth.xing) || {};
+        CROSSINGS.forEach(c => { if (c.river !== r.name || (XS[c.id] && XS[c.id].state === 'destroyed')) return; const d = dKm([c.lon, c.lat], ll); if (d < bd) { bd = d; via = c; } });
         out.push({ river: r.name, cat, order: r.order || 1, seasonal: !!r.seasonal, at: [r3(ll[0]), r3(ll[1])], along_km: Math.round(along * 10) / 10, via });
       });
       acc += L;
