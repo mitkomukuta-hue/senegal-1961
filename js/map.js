@@ -693,7 +693,8 @@ const MapView = (() => {
       if ((m.status === 'enemy' || m.status === 'unknown') && ['post', 'outpost'].includes(m.kind) && m.conf != null && m.conf < 0.5) return;
       const c = ch('political:marker:' + m.id);
       const grp = sv('g', { class: 'mk k-' + m.kind + (c ? ' changed' : '') }, gm); markItem(grp, 'marker', m.id);
-      if (c) sv('circle', { r: 12, class: 'pmark' }, grp);
+      /* у переправы кольцо не рисуется: сливалось со значком моста; мигает сам значок */
+      if (c && m.kind !== 'crossing') sv('circle', { r: 12, class: 'pmark' }, grp);
       markerSymbol(grp, m);
       sv('rect', { x: -12, y: -12, width: 24, height: 24, fill: 'transparent' }, grp);
       bindHit(grp, 'marker', m.id, () => ({ t: m.name, l: [(T.kind[m.kind] || 'узел') + ' · ' + (m.status === 'foreign' ? 'иностранное' : T.status[m.status] || '') + (m.situation && m.situation !== 'quiet' && m.status !== 'foreign' ? ' · ' + T.situation[m.situation] : ''), (m.situation === 'blockade' && m.blockade ? T.blockade[m.blockade] + ' · ' : '') + tipConf(m.conf) + (c ? ' · обновлено по докладу' : '')] }));

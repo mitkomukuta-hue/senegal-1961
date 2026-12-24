@@ -139,7 +139,10 @@ const InterWar = (() => {
     const xs = findCrossings(s) || [], xcell = new Uint8Array(s.N);
     xs.forEach(x => { const i0 = x.k % s.nx, j0 = Math.floor(x.k / s.nx); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = i0 + a, j = j0 + b; if (i >= 0 && j >= 0 && i < s.nx && j < s.ny) xcell[j * s.nx + i] = 1; } });
     for (let k = 0; k < s.N; k++) if (riv[k] && road[k] && !xcell[k]) road[k] = 0;
-    return (s.cf = { move, riv, road, xs, dead: new Uint8Array(s.N) });
+    /* города — опорные пункты: штурм дороже (столица — ещё дороже) */
+    const city = new Uint8Array(s.N);
+    (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).forEach(c => { const k = cellOf(s, c[1], c[2]); if (k >= 0 && s.own[k]) city[k] = c[4] ? 2 : 1; });
+    return (s.cf = { move, riv, road, xs, city, dead: new Uint8Array(s.N) });
   }
   /* переправы зоны войны: точные пересечения дорог и ж/д с реками в рамке пары стран (скрыты, пока войны нет) */
   function segX(a, b, c, d) {
@@ -163,6 +166,37 @@ const InterWar = (() => {
     }));
     return out;
   }
+  /* снабжение: «расстояние» от своей земли по своим клеткам; по дороге шаг дешёвый, без дороги — дорогой.
+     Чем дальше передовая от баз и дорог, тем медленнее и дороже наступление */
+  function supplyField(s, g, cf, side) {
+    const INF = 1e9, d = new Float32Array(s.N).fill(INF), q = [];
+    for (let k = 0; k < s.N; k++) if (g[k] === side && s.own[k] === side) { d[k] = 0; q.push(k); }
+    /* очередь по корзинам: веса 1 (дорога) и 3 (без дороги) */
+    const buckets = [q]; let cur = 0;
+    while (cur < buckets.length) {
+      const B = buckets[cur]; if (!B) { cur++; continue; }
+      for (let t = 0; t < B.length; t++) {
+        const k = B[t]; if (d[k] !== cur) continue;
+        const i = k % s.nx, j = (k - i) / s.nx;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= s.nx || jj >= s.ny) continue;
+          const n = jj * s.nx + ii; if (g[n] !== side) continue;
+          const w = cf.road[n] && !cf.dead[n] ? 1 : 3, nd = cur + w;
+          if (nd < d[n]) { d[n] = nd; (buckets[nd] = buckets[nd] || []).push(n); }
+        }
+      }
+      cur++;
+    }
+    return d;
+  }
+  function supplyMul(s, sf, q, cf) {
+    /* шаг в клетку q — от ближайшей своей соседней клетки; дальность снабжения ~150 км по дорогам */
+    const i = q % s.nx, j = (q - i) / s.nx; let m = 1e9;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < s.nx && jj < s.ny) m = Math.min(m, sf[jj * s.nx + ii]); }
+    if (m >= 1e9) return 1;
+    const R = Math.max(4, 150 / (s.dx * 111));
+    return Math.min(4, 1 + Math.max(0, m - R) / R * 1.5);
+  }
   function cellCost(cf, q) {
     const r = cf.riv[q], rd = cf.road[q] && !cf.dead[q];
     return (1 / cf.move[q]) * (r ? (rd ? 1.15 : RIV_PEN[r]) : 1) * (rd && !r ? 0.8 : 1);
@@ -178,7 +212,7 @@ const InterWar = (() => {
     const men = iso => { const c = typeof STATES_1961 !== 'undefined' && STATES_1961[iso]; return c && c.army && c.army.men; };
     const mA = men(a), mB = men(b), known = mA && mB;
     const sa = (known ? Math.sqrt(mA) : Math.sqrt(s.nA)) * rnd(0.85, 1.15), sb = (known ? Math.sqrt(mB) : Math.sqrt(s.nB)) * rnd(0.85, 1.15);
-    const iw = { a, b, str: [sa, sb], mom: rnd(0.15, 0.4), capA: capA ? anchorCell(s, 1, capA[0], capA[1]) : -1, capB: capB ? anchorCell(s, 2, capB[0], capB[1]) : -1, months: 0, grid: null };
+    const iw = { a, b, str: [sa, sb], men: known ? [mA, mB] : null, mom: rnd(0.15, 0.4), capA: capA ? anchorCell(s, 1, capA[0], capA[1]) : -1, capB: capB ? anchorCell(s, 2, capB[0], capB[1]) : -1, months: 0, grid: null };
     if (iw.capA < 0) iw.capA = anchorCell(s, 1, ringA[0][0], ringA[0][1]);
     if (iw.capB < 0) iw.capB = anchorCell(s, 2, ringB[0][0], ringB[0][1]);
     return iw;
@@ -211,7 +245,9 @@ const InterWar = (() => {
         const aAtt = chance(clampv(0.5 + 0.45 * iw.mom, 0.08, 0.92));
         const side = aAtt ? 1 : 2, r = Math.abs(iw.mom);
         if (!chance(0.35 + 0.4 * (aAtt ? Math.max(0, iw.mom) : Math.max(0, -iw.mom)) + 0.15)) continue;
-        const km = rnd(25, 70) * (0.6 + r) * (s.dx / 0.06) * iw.tempo;
+        /* силы: у кого больше войск (с мобилизацией), тот бьёт глубже */
+        const ratio = clampv(Math.sqrt((aAtt ? iw.str[0] : iw.str[1]) / (aAtt ? iw.str[1] : iw.str[0])), 0.6, 1.6);
+        const km = rnd(25, 70) * (0.6 + r) * (s.dx / 0.06) * iw.tempo * (iw.a === 'SEN' || iw.b === 'SEN' ? ratio : 1);
         /* главный удар — к столице противника; иногда — чтобы вернуть свою землю */
         const aim = aAtt ? (shA > 0.02 && chance(0.5) ? iw.capA : iw.capB) : (shB > 0.02 && chance(0.5) ? iw.capB : iw.capA);
         if (typeof Ops === 'undefined') { op(s, g, side, km, aim); continue; }
@@ -227,7 +263,9 @@ const InterWar = (() => {
         const pk = 'plan' + side, pl = Ops.plan(G, side, tgt, { depth: km / ((s.kx + s.ky) / 2), anchorT: g[enemyCap] === tgt ? enemyCap : null, aims, prev: iw[pk] });
         if (!pl) continue;
         /* своя земля обходится дешевле: местные помогают, дороги знакомы */
-                const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1) * (ord && ord.effort === 'limited' ? 0.55 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) : 1)).length;
+        /* войны Сенегала: снабжение от своей земли, города-опорные пункты, окопы обороняющегося (если его штаб решил и есть деньги) */
+        const sf = cf ? supplyField(s, g, cf, side) : null, dig = cf && iw.dig ? +(iw.dig[tgt === 1 ? 'A' : 'B'] || 0) : 0;
+        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1) * (ord && ord.effort === 'limited' ? 0.55 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) * supplyMul(s, sf, q, cf) * (cf.city[q] ? (cf.city[q] === 2 ? 3 : 2) : 1) * (1 + dig) : 1)).length;
         iw[pk] = got ? { i: pl.seed % s.nx, j: Math.floor(pl.seed / s.nx), ok: true } : null;
         if (got && pl.kind === 'cut' && !ai) iw.mom = clampv(iw.mom + (side === 1 ? 0.07 : -0.07), -1, 1);
         void ownCap;

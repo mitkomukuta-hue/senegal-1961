@@ -878,6 +878,14 @@ async function advance() {
       const eff = v => ['main', 'limited', 'hold'].includes(v) ? v : 'limited';
       const us = iw.a === 'SEN' ? 'A' : 'B', them = us === 'A' ? 'B' : 'A';
       iw.orders = { [us]: { aim: pt(o.our_aim), effort: eff(o.our_effort) }, [them]: { aim: pt(o.enemy_aim), effort: eff(o.enemy_effort) }, note: str(o.note, 200), at: newClock };
+      /* окопы: глубина обороны каждой стороны (решение её штаба, если есть деньги и люди) */
+      const DIG = { none: 0, light: 0.4, deep: 1 };
+      iw.dig = iw.dig || { A: 0, B: 0 };
+      if (o.our_dig in DIG) iw.dig[us] = DIG[o.our_dig];
+      if (o.enemy_dig in DIG) iw.dig[them] = DIG[o.enemy_dig];
+      /* мобилизация и потери: численность сторон меняет силу ударов */
+      const add = (side, v) => { v = +v; if (!isFinite(v) || !v) return; const i = side === 'A' ? 0 : 1; iw.men = iw.men || [null, null]; const base = iw.men[i] || Math.pow(iw.str[i], 2); iw.men[i] = Math.max(100, base + v); iw.str[i] = Math.sqrt(iw.men[i]); };
+      add(us, o.our_men_change); add(them, o.enemy_men_change);
     });
     /* переправы: ИИ может взорвать или восстановить (свои у Сенегала и найденные в зоне войны со страной) */
     (Array.isArray(r.crossings) ? r.crossings : []).forEach(c => {

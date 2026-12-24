@@ -384,6 +384,8 @@ body.chat-open #chatTab{transform:translateX(100%)}
 /* изменившийся узел: три вспышки кольца, затем кольцо гаснет; на общих видах (Африка, Западная Африка) не показывается */
 #map .pmark{fill:none;stroke:var(--brass);stroke-width:1.4px;animation:pm 1.2s ease-in-out 3,pmout .8s ease-out 3.6s forwards}
 @keyframes pmout{to{opacity:0}}
+#map .mk.changed.k-crossing path{animation:pmx 1.2s ease-in-out 3}
+@keyframes pmx{50%{stroke:var(--brass);stroke-opacity:.35}}
 #map.lv-afr .pmark,#map.lv-wa .pmark{display:none}
 #map .pmark.u{stroke:#8fb3c7}
 @keyframes pm{50%{stroke-opacity:.15}}
