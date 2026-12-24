@@ -349,6 +349,8 @@ function msgEl(m, opt) {
     const r = el('span', 'mr'); if (m.rel) r.append(el('span', 'rel', m.rel)); if (m.seq) r.append(pinBtn(m)); h.append(r);
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'npc') {
+    const from = npcIdByName(m.who);
+    if (from && portraitFor(from)) { d.classList.add('face'); d.append(avatar({ id: from, name: m.who })); }
     d.append(el('div', 'mh', (m.who || 'Штаб') + (m.time ? ' · ' + fmtTime(m.time) : '')), richText('p', m.text));
   } else if (m.kind === 'me') {
     d.append(el('div', 'mh', 'Сарра' + (m.to && !opt.thread ? ' → ' + m.to : '') + ' · ' + fmtTime(m.time)), el('p', '', m.text));
@@ -499,9 +501,22 @@ function renderList() {
     });
   });
 }
+/* карточка человека: крупное фото и то, что о нём знает штаб */
+function openPerson(p) {
+  openWin(box => {
+    box.append(winHead(p.name, p.role || '', false));
+    const b = el('div', 'wb person'), im = el('img'); im.alt = 'Портрет'; im.src = portraitFor(p.id); im.onerror = () => im.remove();
+    b.append(im); if (p.loc) b.append(el('p', 'dim', 'Где сейчас: ' + p.loc)); box.append(b);
+  });
+}
 function renderMain(v) {
   const c = curChat(), H = $('#convhead'); H.textContent = '';
-  H.append(c.p ? avatar(c.p) : el('span', 'av ic', c.ic || '·'));
+  const photo = c.p && portraitFor(c.p.id);
+  if (photo) {
+    const b = el('button', 'photo'), im = el('img'); b.type = 'button'; b.title = 'Открыть карточку'; im.alt = c.name; im.src = photo;
+    im.onerror = () => b.replaceWith(avatar(c.p));
+    b.append(im); b.onclick = () => openPerson(c.p); H.append(b);
+  } else H.append(c.p ? avatar(c.p) : el('span', 'av ic', c.ic || '·'));
   const ht = el('div', 'cht'); ht.append(el('b', '', c.name), el('small', '', c.sub)); H.append(ht);
   if (c.id === 'disp') {
     const all = chatMsgs('disp').slice(-80);

@@ -77,8 +77,17 @@ function portraitFor(id) {
   }
   return PORTRAIT_DIR + P[id] + '.webp';
 }
-/* в донесениях отправитель записан именем, а не id */
+/* в донесениях отправитель записан словами: «Мариам Н’Дяй, секретариат», «Подполковник Конате» */
 function npcIdByName(name) {
   const N = (S.world_truth && S.world_truth.npcs) || {}, s = String(name || '').trim();
-  return s ? Object.keys(N).find(id => N[id] && N[id].name === s) || '' : '';
+  if (!s) return '';
+  const ids = Object.keys(N).filter(id => N[id] && N[id].name);
+  const full = ids.find(id => s === N[id].name || s.startsWith(N[id].name + ',') || s.startsWith(N[id].name + ' ('));
+  if (full) return full;
+  /* по фамилии — только если она одна такая, а перед ней стоит должность, а не чужое имя */
+  const words = s.split(',')[0].split(/\s+/), last = words[words.length - 1];
+  if (last.length < 3 || words.length > 2) return '';
+  if (words.length === 2 && !/^(полковник|подполковник|майор|капитан|лейтенант|генерал|министр|замминистра|посол|советник|комендант|префект)$/i.test(words[0])) return '';
+  const same = ids.filter(id => { const p = N[id].name.split(/\s+/); return p.length > 1 && p[p.length - 1] === last; });
+  return same.length === 1 ? same[0] : '';
 }
