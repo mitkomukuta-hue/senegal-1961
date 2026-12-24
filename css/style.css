@@ -1138,6 +1138,12 @@ body.chat-open{--chatw:440px}
 /* словарик в сообщениях: пунктир под словом, пояснение при наведении */
 #chat .gl{border-bottom:1px dotted currentColor;cursor:help}
 /* «спросить ведущего»: неприметно, видно при наведении на сообщение */
-.askgm{border:0;background:none;color:var(--faint);font-size:12px;line-height:1;padding:0 0 0 6px;opacity:0;cursor:pointer;transition:opacity .15s}
+.askgm{border:0;background:none;color:var(--faint);font-size:12px;line-height:1;padding:0 0 0 6px;vertical-align:middle;opacity:0;cursor:pointer;transition:opacity .15s}
 .msg:hover .askgm,.drow:hover .askgm,.askgm:focus{opacity:.8}
 @media (hover:none){.askgm{opacity:.45}}
+#fwdmenu{position:fixed;z-index:60;width:260px;max-height:60vh;overflow:auto;background:var(--panel,#1b1f22);border:1px solid rgba(255,255,255,.1);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:6px}
+#fwdmenu .fwh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:4px 8px 6px}
+#fwdmenu .fwi{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;padding:6px 8px;border-radius:6px;cursor:pointer}
+#fwdmenu .fwi:hover{background:rgba(255,255,255,.06)}
+#fwdmenu .fwi b{display:block;font-weight:600;font-size:13px}
+#fwdmenu .fwi small{display:block;color:var(--faint);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

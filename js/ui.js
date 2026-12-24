@@ -350,13 +350,28 @@ function richText(tag, text) {
   if (i < t.length) glossText(p, t.slice(i));
   return p;
 }
-/* неприметная кнопка «спросить ведущего об этом сообщении» — видна при наведении */
+/* «переслать»: как в мессенджере — сообщение уходит ведущему или одному из людей, с цитатой; кнопка видна при наведении */
+function fwdQuote(m) {
+  const src = m.from || m.who || (m.kind === 'sum' ? 'Итог хода' : ''), txt = String(m.headline ? m.headline + '. ' : '') + String(m.text || '');
+  return '«' + (txt.length > 160 ? txt.slice(0, 160) + '…' : txt) + '»' + (src ? ' (' + src + ')' : '') + ' — ';
+}
+function closeFwd() { const o = document.getElementById('fwdmenu'); if (o) o.remove(); }
 function askBtn(m) {
-  const b = el('button', 'askgm', '?'); b.type = 'button'; b.title = 'Спросить ведущего об этом сообщении';
+  const b = el('button', 'askgm'); b.type = 'button'; b.title = 'Переслать'; b.setAttribute('aria-label', 'Переслать');
+  b.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M9 3l5 4.5L9 12V9.2C5.6 9.2 3.4 10.3 2 13c.5-3.9 2.6-6.6 7-7.1V3z" fill="currentColor"/></svg>';
   b.onclick = ev => {
-    ev.stopPropagation(); setStaffTab('gm');
-    const src = (m.from || m.who || (m.kind === 'sum' ? 'Итог хода' : '')) , txt = String(m.headline ? m.headline + '. ' : '') + String(m.text || '');
-    const inp = $('#chatin'); inp.value = 'Про сообщение' + (src ? ' (' + src + ')' : '') + ': «' + (txt.length > 160 ? txt.slice(0, 160) + '…' : txt) + '» — '; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+    ev.stopPropagation(); closeFwd();
+    const menu = el('div', 'fwdmenu'); menu.id = 'fwdmenu'; menu.append(el('div', 'fwh', 'Переслать'));
+    const go = (label, sub, fn) => { const x = el('button', 'fwi'); x.type = 'button'; x.append(el('b', '', label)); if (sub) x.append(el('small', '', sub)); x.onclick = e2 => { e2.stopPropagation(); closeFwd(); fn(); }; menu.append(x); };
+    const fill = () => { const inp = $('#chatin'); inp.value = fwdQuote(m); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
+    go('Ведущему', 'вопрос вне игры', () => { setStaffTab('gm'); fill(); });
+    go('Весь штаб', 'общее совещание', () => { S.ui.talkTo = ''; staffView = 'main'; staffMode = 'talk'; renderStaff(); save(); fill(); });
+    rosterList().filter(p => p.id && grpOf(p.id) === 'own').forEach(p => go(p.name, String(p.role || '').slice(0, 60), () => { S.ui.talkTo = p.id; staffView = 'main'; staffMode = 'talk'; renderStaff(); save(); fill(); }));
+    document.body.append(menu);
+    const r = b.getBoundingClientRect(), H = Math.min(menu.scrollHeight, window.innerHeight * 0.6);
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - 268, r.right - 260)) + 'px';
+    menu.style.top = (r.bottom + 4 + H > window.innerHeight ? Math.max(8, r.top - 4 - H) : r.bottom + 4) + 'px';
+    setTimeout(() => document.addEventListener('click', closeFwd, { once: true }), 0);
   };
   return b;
 }
