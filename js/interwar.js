@@ -131,7 +131,9 @@ const InterWar = (() => {
     const s = statics(iw.a + '|' + iw.b, ringA, ringB);
     let g = decode(s, iw.grid); if (!g) g = s.own.slice();
     const ev = [];
-    const months = Math.max(1, Math.min(600, Math.round(years * 12)));
+    /* время копится: короткие ходы не прогоняют по месяцу войны */
+    iw.acc = (+iw.acc || 0) + years * 12;
+    const months = Math.min(600, Math.floor(iw.acc + 1e-9)); iw.acc -= months;
     for (let m = 0; m < months && !iw.frozen && !iw.ended; m++) {
       iw.months++;
       let inB = 0, inA = 0; for (let k = 0; k < s.N; k++) { if (g[k] === 1 && s.own[k] === 2) inB++; else if (g[k] === 2 && s.own[k] === 1) inA++; }

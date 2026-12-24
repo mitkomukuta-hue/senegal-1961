@@ -365,6 +365,7 @@ function inspCountry(box, iso, viaMarker) {
   const isAfr = GEO_DATA && (GEO_DATA.africa.find(c => c.iso === iso) || {}).afr;
   iHead(box, st ? AFRICA_STATUS_TXT[st[0]] + (st[1] ? ' · ' + st[1] : '') : isAfr ? 'государство' : 'вне театра', nm, [f.attitude ? ['к Дакару: ' + f.attitude, /враж|насторож/.test(f.attitude) ? 'bad' : /сочув/.test(f.attitude) ? 'ok' : ''] : ['сведений мало', 'weak'], iConfChip(f.conf)]);
   if (st) iRows(box, fmtDate(S.clock), [['Статус', AFRICA_STATUS_TXT[st[0]]], ['Метрополия', st[1]], ['', st[2]]]);
+  if (iso !== 'SEN') { const w = ib('button', 'iact main', 'Написать правительству'); w.type = 'button'; w.title = 'Открыть переписку с этой страной в штабе'; w.onclick = () => openCountryChat(iso); box.append(w); }
   if (!isAfr && !f.name) iText(box, 'Страна вне театра: проработана частично, доступна для контактов через МИД.', 'src');
   const caps = (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).filter(c => c[3] === iso).map(c => c[0] + (c[4] ? ' (столица)' : ''));
   iRows(box, '', [['Режим', f.regime], ['Лидер', f.leader], ['Группа', f.congress], ['Города', caps.join(', ')]]);

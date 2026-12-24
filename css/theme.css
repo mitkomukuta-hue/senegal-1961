@@ -376,7 +376,7 @@ body.chat-open #chat{transform:none!important;opacity:1}
 #overlay.side.in #winbox{transform:none}
 
 /* наши войны: значки в левом нижнем углу карты */
-#warbar{position:absolute;left:16px;bottom:16px;z-index:12;display:flex;gap:8px}
+#warbar{position:absolute;left:16px;top:108px;z-index:12;display:flex;gap:8px}
 .warb{position:relative;display:flex;align-items:center;gap:6px;padding:6px 10px 6px 6px;border-radius:12px;border:1px solid rgba(217,138,114,.45);background:var(--glass);box-shadow:var(--shadow),0 0 18px rgba(217,110,80,.18);cursor:pointer;animation:warglow 2.6s ease-in-out infinite}
 .warb:hover{border-color:rgba(217,138,114,.8)}
 .warb .wflag{width:30px;height:20px;border-radius:3px;overflow:hidden;display:flex;align-items:center;justify-content:center;font:700 9px var(--mono);color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
@@ -406,3 +406,60 @@ body.chat-open #chat{transform:none!important;opacity:1}
 #chatmic:hover{color:var(--text);border-color:var(--line3)}
 #chatmic.rec{color:#fff;background:#b9574a;border-color:#d07060;animation:micpulse 1.3s ease-in-out infinite}
 @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(208,112,96,.5)}50%{box-shadow:0 0 0 7px rgba(208,112,96,0)}}
+/* ===== штаб-мессенджер ===== */
+body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
+#smain{flex-direction:row!important}
+#slist{flex:none;width:250px;overflow:auto;border-right:1px solid var(--line);padding:10px 8px 14px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+#chat:not([data-view=main]) #slist{display:none}
+#sconv{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+#convhead{display:flex;align-items:center;gap:12px;padding:12px 22px;border-bottom:1px solid var(--line)}
+#convhead[hidden]{display:none}
+#convhead .av{width:34px;height:34px}
+#convhead .cht b{display:block;font-size:15px;color:#f1ece0}
+#convhead .cht small{font-size:12px;color:var(--faint)}
+#slist .lgh{margin:12px 8px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--faint)}
+#slist .li{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:none;color:var(--text);text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+#slist .li:hover{background:rgba(255,255,255,.04)}
+#slist .li.on{background:var(--brassT);border-color:rgba(211,180,111,.4)}
+#slist .li.dispc .av{background:#5a3a32}
+#slist .li .av{width:32px;height:32px;font-size:10.5px;flex:none}
+#slist .av.ic{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#33403f;color:#d7dbd6;font-weight:700}
+#slist .lt{flex:1;min-width:0}
+#slist .lt b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#slist .lt small{display:block;font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#slist .ub{flex:none;min-width:20px;padding:1px 6px;border-radius:10px;background:#c9a35a;color:#1a160c;font-size:10.5px;font-weight:800;text-align:center}
+#sview .dsep{margin:16px 0 8px;text-align:center;font-size:11px;letter-spacing:.06em;color:var(--faint)}
+#sview > .drow{border:1px solid var(--line);border-radius:12px;margin-bottom:6px}
+.scard.ask{border-color:rgba(220,180,92,.45);background:rgba(220,180,92,.08)}
+.scard.ask h5{color:var(--amber)}
+.scard.ask p{font-size:13px;line-height:1.45}
+/* обстановка */
+.sitgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.sitsec{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);margin-bottom:14px}
+.sitsec h6{margin:0 0 8px!important;font:700 11px var(--sans)!important;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)!important}
+.sitsec .shl{display:block;font:700 18px var(--serif);color:#f1ece0;margin-bottom:4px}
+.sitsec p{margin:0;font-size:13.5px;line-height:1.55}
+.sitsec.asks{border-color:rgba(220,180,92,.45);background:rgba(220,180,92,.07)}
+.sitsec .ln{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.sitsec .ln:first-of-type{border-top:0}
+.sitsec .ln .rel{font-size:11px;color:var(--faint);font-style:italic;white-space:nowrap}
+.sitwar{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:9px 12px;margin-bottom:6px;border-radius:10px;border:1px solid rgba(217,138,114,.4);background:rgba(201,128,108,.07);color:var(--text);text-align:left;cursor:pointer}
+.sitwar span{font-size:12px;color:var(--dim)}
+.mrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.mrow:first-of-type{border-top:0}
+.mrow small{grid-column:1/-1;font-size:11px;color:var(--faint)}
+.sitsec .course{padding:6px 0;border-top:1px solid var(--line)}
+.sitsec .course:first-of-type{border-top:0}
+.sitsec .course .ct{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.sitsec .course .stt{font-size:11px;color:var(--amber);white-space:nowrap}
+.sitsec .course p{font-size:12px;color:var(--dim)}
+.olog{display:flex;gap:8px;font-size:12.5px;padding:4px 0}
+.olog .os{flex:none;font-size:11px;font-weight:700;color:var(--amber)}
+.olog.ok .os{color:#a9c495}.olog.bad .os{color:#e0a08e}
+@media (max-width:1180px){#slist{width:210px}}
+/* подписи городов Сенегала — так же, как города соседних стран */
+#map .S-labels .lb-mk:not(.l-big):not(.l-small):not(.l-cap):not(.weak):not(.net){fill:#fff;font-weight:700;font-size:10.5px;paint-order:stroke;stroke:#101315;stroke-width:3px;stroke-linejoin:round}
+#map .S-labels .lb-mk.cap:not(.l-cap){fill:#fff6dc;stroke-width:3.2px}
+#maptip .thint{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;color:var(--faint)}
+#maptip .thint kbd{font:700 9.5px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid var(--line3);color:var(--dim);background:rgba(255,255,255,.04)}
+.iact.main{border-color:rgba(211,180,111,.5);color:var(--brass);margin:6px 0 4px}

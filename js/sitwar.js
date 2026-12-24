@@ -125,7 +125,9 @@ const SitWar = (() => {
     /* столица: тот, кто её взял, выиграл войну */
     let cap = null;
     if (typeof AFRICA_CITIES !== 'undefined') { const cc = AFRICA_CITIES.find(c => c[3] === R.iso && c[4] === 1); if (cc) { const i = Math.round((cc[1] - s.x0) / s.dx), j = Math.round((cc[2] - s.y0) / s.dx); const k = j * s.nx + i; if (i >= 0 && j >= 0 && i < s.nx && j < s.ny && s.ins[k]) cap = k; } }
-    const months = Math.max(1, Math.min(600, Math.round(years * 12)));
+    /* время копится: короткий ход (час, день) не прогоняет целый месяц войны; месяц боёв считается, когда он реально прошёл */
+    const accK = key + '#acc'; store[accK] = (+store[accK] || 0) + years * 12;
+    const months = Math.min(600, Math.floor(store[accK] + 1e-9)); store[accK] -= months;
     for (let m = 0; m < months; m++) {
       const live = sides.filter(x => !x.d.ended && !x.d.frozen);
       if (!live.length) break;
@@ -186,7 +188,11 @@ const SitWar = (() => {
         /* отрезанные очаги стороны сдаются */
         const cnt2 = g.reduce((a, v) => a + (v === idx ? 1 : 0), 0), sh2 = cnt2 / s.total;
         /* капитуляция: почти ничего не осталось — сопротивление прекращается */
-        if (sh2 < 0.015 || (sh2 < 0.08 && x.d.mom < -0.2 && chance(0.18)) || (sh2 < 0.04 && chance(0.35))) {
+        /* сдаются не потому, что их район мал по сравнению со всей страной (повстанцы могут держать свой край годами),
+           а когда потеряли большую часть того, что держали, и инициатива давно не у них */
+        x.d.peak = Math.max(x.d.peak || 0, sh2); x.d.lmon = (x.d.lmon || 0) + 1;
+        const lostMost = sh2 < x.d.peak * 0.3, beaten = x.d.mom < -0.25;
+        if (sh2 < 0.002 || (x.d.lmon > 2 && lostMost && beaten && chance(0.2)) || (x.d.lmon > 2 && sh2 < x.d.peak * 0.12 && chance(0.35))) {
           for (let k = 0; k < s.N; k++) if (g[k] === idx) g[k] = 0;
           x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'capitulation' });
         } else if ((x.f.kind === 'secession' || x.f.sec) && !ai && sh2 >= (x.d.claim = x.d.claim || clampv(sh * 1.8, 0.12, 0.45)) && !x.d.claimDone) {

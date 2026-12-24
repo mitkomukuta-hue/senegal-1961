@@ -15,7 +15,7 @@
 
 <header id="top">
   <button id="flagBtn" class="flagbtn" title="Страна: Сенегал — окно страны" aria-label="Открыть окно страны"></button>
-  <div class="ctry"><b>Республика Сенегал</b><small>Временное руководство · Дакар</small></div>
+  <div class="ctry"><b>Республика Сенегал</b></div>
   <div id="metrics" aria-label="Ключевые показатели"></div>
   <button id="setBtn" class="gear" title="Настройки: новая игра, шрифт карты, режим разработчика" aria-label="Настройки"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M10.3 2.8h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.8c.1.6.1 1.3 0 1.9l2 1.8-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.8a6 6 0 0 1 0-1.9l-2-1.8 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
   <div id="clock" title="Время идёт только по кнопке «Далее»">
@@ -76,14 +76,17 @@
     <div class="ctitle">Штаб</div>
     <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
     <nav id="stabs" aria-label="Разделы штаба">
-      <button type="button" data-t="main">Обстановка<b></b></button>
-      <button type="button" data-t="inbox">Архив донесений<b></b></button>
+      <button type="button" data-t="main">Связь<b></b></button>
+      <button type="button" data-t="sit">Обстановка<b></b></button>
       <button type="button" data-t="world">Лента мира<b></b></button>
       <button type="button" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт.">Ведущий<b></b></button>
     </nav>
     <button id="chatClose" class="cbtn" title="Свернуть штаб (Esc)" aria-label="Свернуть штаб">›</button>
   </div>
   <div id="smain">
+    <div id="slist" aria-label="Чаты"></div>
+    <div id="sconv">
+    <div id="convhead"></div>
     <div id="sview"></div>
     <div id="compose">
       <div id="crow">
@@ -100,6 +103,7 @@
         <button id="chatmic" type="button" title="Голосовой ввод: нажмите и говорите, нажмите ещё раз — стоп" aria-label="Голосовой ввод" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
         <button id="chatsend" type="submit">Сказать</button>
       </form>
+    </div>
     </div>
   </div>
   <div id="sside">

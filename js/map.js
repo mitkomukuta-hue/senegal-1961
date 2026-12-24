@@ -307,13 +307,12 @@ const MapView = (() => {
   }
 
   /* ---------- подсказки ---------- */
+  /* страна при наведении: только название; ниже — подсказка, как открыть окно страны */
   function countryTip(iso, name, far) {
     const f = cb.foreign && cb.foreign(iso);
-    const st = !far ? countryStatus(iso) : null;
-    const stLine = st ? AFRICA_STATUS_TXT[st[0]] + (st[1] ? ' · ' + st[1] : '') + ' · ' + st[2] : null;
-    if (far) return { t: countryNameNow(iso, (f && f.name) || name || iso), l: ['вне театра · ' + (f && f.attitude ? 'к Дакару: ' + f.attitude : 'точки кризисов на карте кликабельны')] };
-    return { t: countryNameNow(iso, (f && f.name) || name || iso), l: f ? [stLine || (f.regime || ''), f.attitude ? 'к Дакару: ' + f.attitude : ''] : [stLine] };
+    return { t: countryNameNow(iso, (f && f.name) || name || iso), hint: ['ПКМ', 'окно страны'] };
   }
+
   /* провинция при наведении: название, местность, ниже мелко — кто её держит */
   function terrLine(tr) { if (!tr) return ''; const b = tr.biome_name || '', r = tr.relief_name || ''; return b && r ? b[0].toUpperCase() + b.slice(1) + ', ' + r : (b || r); }
   function ownerAt(ll, iso) {
@@ -1461,6 +1460,7 @@ const MapView = (() => {
     const b = document.createElement('b'); b.textContent = t.t; tip.appendChild(b);
     (t.l || []).filter(Boolean).forEach(line => { const d = document.createElement('div'); d.textContent = line; tip.appendChild(d); });
     if (t.small) { const d = document.createElement('small'); d.className = 'tsmall'; d.textContent = t.small; tip.appendChild(d); }
+    if (t.hint) { const d = document.createElement('div'); d.className = 'thint'; const k = document.createElement('kbd'); k.textContent = t.hint[0]; d.append(k, document.createTextNode(t.hint[1])); tip.appendChild(d); }
     tip.hidden = false; moveTip(x, y);
   }
   function moveTip(x, y) {
