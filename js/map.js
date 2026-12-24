@@ -1766,7 +1766,7 @@ const MapView = (() => {
     for (let i = 0; i < isR.length;) { let j = i; while (j < isR.length && isR[j] === isR[i]) j++; runs.push([i, j, isR[i]]); i = j; }
     const len = (a, b) => { let L = 0; for (let k = a + 1; k < b; k++) L += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); return L; };
     runs.forEach(([a, b, v]) => { if (v && len(a, b) < 0.045) for (let k = a; k < b; k++) isR[k] = false; });
-    for (let r = 1; r + 1 < runs.length; r++) { const [a, b, v] = runs[r]; if (!v && isR[a - 1] && isR[b] && len(a - 1, b + 1) < 0.04) for (let k = a; k < b; k++) isR[k] = true; }
+    for (let r = 1; r + 1 < runs.length; r++) { const [a, b, v] = runs[r]; if (!v && isR[a - 1] && isR[b] && len(a - 1, b + 1) < 0.09) for (let k = a; k < b; k++) isR[k] = true; }
     if (!isR.some(Boolean)) return jagBuild(pts, J, border);
     let P = pts, F = isR;
     if (closed) { const st = isR.findIndex(v => !v); if (st < 0) return pts.slice(); const body = pts.slice(0, -1), fb = isR.slice(0, -1); P = body.slice(st).concat(body.slice(0, st)); F = fb.slice(st).concat(fb.slice(0, st)); P.push(P[0]); F.push(F[0]); }
@@ -1775,11 +1775,28 @@ const MapView = (() => {
       let j = i + 1; const r = F[i] && F[i + 1];
       while (j < P.length - 1 && ((F[j] && F[j + 1]) === r)) j++;
       const seg = P.slice(i, j + 1);
-      const part = r ? seg.map(q => riverProj(q, 0.022) || q) : seg.length < 2 ? seg : jagBuild(seg, J, null);
+      const part = r ? densify(seg, 0.003).map(q => riverProj(q, 0.03) || q) : seg.length < 2 ? seg : jagBuild(seg, J, null);
+      if (r) part.forEach(q => { q.riv = 1; });
       if (out.length) part.shift(); part.forEach(q => out.push(q));
       i = j;
     }
-    return out;
+    /* замкнутая заливка: участок по реке сдвигается на дальний берег (внутрь кольца), чтобы заливка не накрывала воду */
+    if (closed) {
+      let sA = 0; for (let k = 0; k + 1 < out.length; k++) sA += out[k][0] * out[k + 1][1] - out[k + 1][0] * out[k][1];
+      const sg = sA > 0 ? 1 : -1, D = 0.005, n = out.length;
+      /* сдвиг плавно нарастает от концов участка — без ступенек и петелек на стыках с сушей */
+      const dist = out.map(() => 1e9); let last = -1e9;
+      for (let k = 0; k < n; k++) { if (!out[k].riv) last = k; dist[k] = k - last; }
+      last = 1e9; for (let k = n - 1; k >= 0; k--) { if (!out[k].riv) last = k; dist[k] = Math.min(dist[k], last - k); }
+      const sh = out.map((q, k) => {
+        if (!q.riv) return q;
+        const w = Math.min(1, dist[k] / 4);
+        const a = out[Math.max(0, k - 1)], b = out[Math.min(n - 1, k + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+        return [q[0] - sg * dy / L * D * w, q[1] + sg * dx / L * D * w];
+      });
+      return untangle(sh.map(q => [q[0], q[1]]));
+    }
+    return out.map(q => [q[0], q[1]]);
   }
   function riverProj(p, T) {
     const R = riverIndex(); const L = R && R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return null; let best = null, bd = T;

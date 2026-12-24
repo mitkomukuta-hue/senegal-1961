@@ -310,7 +310,12 @@ const WarSim = (() => {
   /* узлы меняют владельца вместе с территорией */
   function syncMarkers(g, layer) {
     const changed = [];
-    nodesOf(layer).forEach(n => { const want = g[n.k] > 0 ? 'gov' : 'enemy'; if (n.m.status !== want) { n.m.status = want; n.m.upd = S.turn; changed.push(n.m); } });
+    nodesOf(layer).forEach(n => {
+      const want = g[n.k] > 0 ? 'gov' : 'enemy';
+      /* Сен-Луи не меняет владельца без штурма (инвариант сценария) */
+      if (n.m.id === 'saint_louis' && n.m.situation !== 'assault' && want === 'gov') return;
+      if (n.m.status !== want) { n.m.status = want; n.m.controller = want; n.m.upd = S.turn; changed.push(n.m); }
+    });
     return changed;
   }
   function share(g) { let e = 0, t = 0; for (let k = 0; k < ST.N; k++) if (ST.ins[k]) { t++; if (g[k] < 0) e++; } return t ? e / t : 0; }
