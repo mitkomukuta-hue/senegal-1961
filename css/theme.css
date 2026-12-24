@@ -476,6 +476,7 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 .aimrow+.aimrow{border-top:1px solid var(--line)}
 .aiseg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid var(--line)}
 .aiseg button{border:0;background:none;border-radius:7px;padding:5px 11px;font-size:12px;color:var(--dim);position:relative}
-.aiseg button.rec::after{content:'';position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--brass);box-shadow:0 0 6px var(--brass)}
+.aiseg button.rec{color:var(--brass)}
+.aiml{display:flex;flex-direction:column;gap:2px}.aiml small{font-size:11px;color:var(--brass);opacity:.8}
 .aiseg button.on{background:var(--brassT);color:#f1ece0}
 .aist:empty{display:none}
