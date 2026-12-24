@@ -1656,6 +1656,8 @@ const MapView = (() => {
     gn.appendChild(gh);
     /* границы стран — поверх дорог и рек: подложка разрывает сеть, линия границы видна в любом стиле */
     /* границы стран остаются в общем слое границ — выше рек и заливок сторон */
+    /* сеть рек пришла позже первой отрисовки: фронт и заливки у рек пересчитываются по нарисованному руслу */
+    try { if (typeof S !== 'undefined' && S && S.player_known) { frontDisp = buildDisp(P()); renderZones(); } } catch (e) { }
     fullScreen();
   }
   function setExtra(adm) {
@@ -1716,7 +1718,9 @@ const MapView = (() => {
     const lines = [], bins = new Map(), C = 0.1;
     GEO_DATA.rivers.forEach(r => (r.lines || []).forEach(l => { if (l.length > 1) lines.push(l); }));
     const geoN = lines.length;
-    const NET = typeof window !== 'undefined' && window.NET_DATA; if (NET && NET.rivers) NET.rivers.forEach(r => { if (r.t >= 1 && r.t <= 3) r.lines.forEach(l => { if (l.length > 1) lines.push(l); }); });
+    const NET = typeof window !== 'undefined' && window.NET_DATA; /* та же форма, что рисуется на карте: два прохода Чайкина (как в drawRiver) — иначе фронт ложится рядом с нарисованным руслом */
+    const chaikin = L => { let line = L; for (let it = 0; it < 2 && line.length > 2; it++) { const o = [line[0]]; for (let i = 0; i < line.length - 1; i++) { const a = line[i], b = line[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(line[line.length - 1]); line = o; } return line; };
+    if (NET && NET.rivers) NET.rivers.forEach(r => { if (r.t >= 1 && r.t <= 3) r.lines.forEach(l => { if (l.length > 1) lines.push(chaikin(l)); }); });
     lines.forEach((l, li) => { for (let i = 0; i + 1 < l.length; i++) {
       const x0 = Math.floor(Math.min(l[i][0], l[i + 1][0]) / C) - 1, x1 = Math.floor(Math.max(l[i][0], l[i + 1][0]) / C) + 1, y0 = Math.floor(Math.min(l[i][1], l[i + 1][1]) / C) - 1, y1 = Math.floor(Math.max(l[i][1], l[i + 1][1]) / C) + 1;
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ':' + y; (bins.get(k) || bins.set(k, []).get(k)).push([li, i]); }
@@ -1783,7 +1787,7 @@ const MapView = (() => {
     /* замкнутая заливка: участок по реке сдвигается на дальний берег (внутрь кольца), чтобы заливка не накрывала воду */
     if (closed) {
       let sA = 0; for (let k = 0; k + 1 < out.length; k++) sA += out[k][0] * out[k + 1][1] - out[k + 1][0] * out[k][1];
-      const sg = sA > 0 ? 1 : -1, D = 0.005, n = out.length;
+      const sg = sA > 0 ? 1 : -1, D = 0, n = out.length;   /* граница — по середине реки */
       /* сдвиг плавно нарастает от концов участка — без ступенек и петелек на стыках с сушей */
       const dist = out.map(() => 1e9); let last = -1e9;
       for (let k = 0; k < n; k++) { if (!out[k].riv) last = k; dist[k] = k - last; }
