@@ -174,7 +174,10 @@ const InterWar = (() => {
   /* новая война. iw: { a, b, from, mom, str, cap } */
   function create(a, b, ringA, ringB, capA, capB) {
     const s = statics(a + '|' + b, ringA, ringB);
-    const sa = Math.sqrt(s.nA) * rnd(0.7, 1.3), sb = Math.sqrt(s.nB) * rnd(0.7, 1.3);
+    /* сила сторон: численность армий из карточек государств (если известна у обеих), иначе — по размеру страны */
+    const men = iso => { const c = typeof STATES_1961 !== 'undefined' && STATES_1961[iso]; return c && c.army && c.army.men; };
+    const mA = men(a), mB = men(b), known = mA && mB;
+    const sa = (known ? Math.sqrt(mA) : Math.sqrt(s.nA)) * rnd(0.85, 1.15), sb = (known ? Math.sqrt(mB) : Math.sqrt(s.nB)) * rnd(0.85, 1.15);
     const iw = { a, b, str: [sa, sb], mom: rnd(0.15, 0.4), capA: capA ? anchorCell(s, 1, capA[0], capA[1]) : -1, capB: capB ? anchorCell(s, 2, capB[0], capB[1]) : -1, months: 0, grid: null };
     if (iw.capA < 0) iw.capA = anchorCell(s, 1, ringA[0][0], ringA[0][1]);
     if (iw.capB < 0) iw.capB = anchorCell(s, 2, ringB[0][0], ringB[0][1]);

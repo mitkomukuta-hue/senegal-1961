@@ -172,6 +172,7 @@ function ctxJSON(toISO) {
     route_context: routeContext(),
     пожелания_игрока_к_ведению: (S.gm_notes || []).map(n => n.note),
     механика_хода: S.mech || null,
+    справки_государств_июнь_1961: typeof STATES_1961 !== 'undefined' ? STATES_1961 : null,   /* реальные данные по армиям и союзам; null — неизвестно, не выдумывать */
     последние_новости_мира: (S.news || []).slice(-15).map(n => String(n.t).slice(0, 10) + ' · ' + n.text),
     hidden_world: typeof hiddenWorldCtx === 'function' ? hiddenWorldCtx(S.clock, toISO || S.clock, S.pending.map(o => o.text).concat(recent.map(m => m.текст)).join(' ')) : null
   });
@@ -286,7 +287,8 @@ function worldCtx(fromISO, toISO) {
   const Wt = S.world_truth, t = Date.parse(toISO);
   const countries = Object.keys(AFRICA_1961).filter(i => i !== 'SEN').map(iso => {
     const st = countryStatus(iso) || []; const g = MapView.countryGeom && MapView.countryGeom(iso);
-    return { iso, название: countryNameNow(iso, g ? g.name : iso), статус: st[0], метрополия: st[1] || undefined, заметка: st[2] || undefined };
+    const C = typeof STATES_1961 !== 'undefined' && STATES_1961[iso];
+    return { iso, название: countryNameNow(iso, g ? g.name : iso), статус: st[0], метрополия: st[1] || undefined, заметка: st[2] || undefined, армия_1961: C && C.army && C.army.men ? C.army.men + ' (' + C.army.men_at + ')' : undefined };
   });
   const conflicts = WorldSim.conflictsCtx(toISO);
   return JSON.stringify({

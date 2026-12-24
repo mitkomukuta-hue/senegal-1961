@@ -44,7 +44,7 @@ function renderModeSwitch() {
     const badge = b.querySelector('i'); badge.textContent = n ? n : ''; badge.hidden = !n || m === mode || (mc && mc.seen && mc.seen[m]);
   });
   const inN = Object.values(KP().initiatives || {}).filter(i => i.status === 'new').length, dn = mc ? mc.items.length : 0, sb = $('#sumBtn');
-  if (sb) { sb.textContent = 'Сводка хода' + (dn + inN ? ' · ' + (dn + inN) : ''); sb.classList.toggle('hasnew', !!(dn + inN)); sb.title = dn + ' сдвигов на карте, ' + inN + ' новых входящих'; }
+  if (sb) { sb.textContent = 'Сводка хода' + (dn + inN ? ' · ' + (dn + inN) : ''); sb.classList.toggle('hasnew', !!(dn + inN) && S.turn > 0);   /* до первого хода итога ещё нет — не подсвечивается */ sb.title = dn + ' сдвигов на карте, ' + inN + ' новых входящих'; }
   document.body.classList.toggle('mm-unite', mode === 'unite');
 }
 

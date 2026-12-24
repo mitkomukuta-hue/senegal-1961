@@ -55,5 +55,63 @@ const STATES_1961 = {
     budget: null, stability: null, support: null,
     alliances: 'Союз с Гвинеей и Мали; Касабланкская группа.',
     src: ['en.wikipedia.org/wiki/Ghana_Army']
+  },
+  NGA: {
+    army: { men: 8000, men_at: 'год в источнике не указан (до 1967)', note: 'Армия заново сформирована в 1956; около 8000 человек в пяти пехотных батальонах.', chief: 'британский командующий (имя на 1961 — нет данных)', quality: 'Офицеры в основном британские; идёт нигеризация.', equipment: null, air: null },
+    foreign_forces: null, advisers: 'Британские офицеры.', budget: null, stability: null, support: null,
+    alliances: 'Содружество; Монровийская группа.',
+    src: ['en.wikipedia.org/wiki/Nigerian_Army']
+  },
+  COD: {
+    army: { men: 12000, men_at: 'сентябрь 1960, НАК Мобуту', note: 'Соперники на сентябрь 1960: НАК Гизенги в Стэнливиле около 8000, жандармерия Катанги около 10000, жандармерия Южного Касаи 3000 или меньше. Бунт солдат 5 июля 1960.', chief: 'генерал-майор Жозеф Мобуту (с 23.01.1961)', quality: 'Низкая дисциплина после бунта 1960 года; бельгийских офицеров по резолюции ООН № 161 (21.02.1961) выводят с командных постов.', equipment: null, air: null },
+    foreign_forces: 'Войска ООН (ONUC): более 11 000 к 31 июля 1960; численность на 1961 — нет данных.',
+    advisers: 'Бельгийские офицеры остались советниками после июля 1960, их удаляют по требованию ООН.',
+    budget: null, stability: 'Распад: Катанга, Южное Касаи, правительство Гизенги.', support: null, alliances: null,
+    src: ['en.wikipedia.org/wiki/Armed_Forces_of_the_Democratic_Republic_of_the_Congo']
+  },
+  ETH: {
+    army: { men: 16832, men_at: '1956, три дивизии', note: '1-я дивизия (Аддис-Абеба) 5300, 2-я (Асмэра) 4500, 3-я (Харэр) 6890. Отдельно императорская гвардия (без даты — 8000) и территориальная армия (создана в мае 1959). Около 3000 гвардейцев в 1960 ушли в силы ООН в Конго.', chief: null, quality: 'Реорганизована американской миссией после 1953 года. Попытка переворота гвардии в декабре 1960; министр обороны рас Абебе Арегай убит.', equipment: null, air: null },
+    foreign_forces: null, advisers: 'Американская военная миссия (MAAG) с 1953.', budget: null, stability: 'После попытки переворота декабря 1960.', support: null, alliances: 'США.',
+    src: ['en.wikipedia.org/wiki/Ethiopian_National_Defense_Force']
+  },
+  ZAF: {
+    army: { men: 20000, men_at: '1958, все Силы обороны', note: 'Плюс коммандос (резерв), в конце 1940-х установлено 90 000.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: null, budget: null, stability: null, support: null, alliances: 'Выход из Содружества 31 мая 1961.',
+    src: ['en.wikipedia.org/wiki/South_African_Army']
+  },
+  EGY: {
+    army: { men: 100000, men_at: '1957, оценка ЦРУ', note: 'Около 70 000 в боевых частях: семь пехотных бригад и четыре бронегруппы. С 1956 года переход с британского и американского вооружения на советское.', chief: 'фельдмаршал Абдель Хаким Амер', quality: 'Слабое командование в Суэцком кризисе 1956.', equipment: 'Переход на советское вооружение с 1956.', air: null },
+    foreign_forces: null, advisers: 'Советские (численность — нет данных).', budget: null, stability: null, support: null, alliances: 'ОАР с Сирией (до сентября 1961); Касабланкская группа.',
+    src: ['en.wikipedia.org/wiki/Egyptian_Army']
+  },
+  MAR: {
+    army: { men: null, men_at: null, note: 'Создана 14 мая 1956 из частей французского и испанского протекторатов; добавлено около 15 000 бывших партизан Армии освобождения. В июле 1960 — 1250 солдат в Конго.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Около 2000 французских и испанских офицеров и сержантов по контрактам.', budget: null, stability: null, support: null, alliances: 'Касабланкская группа; претензии на Мавританию.',
+    src: ['en.wikipedia.org/wiki/Royal_Moroccan_Armed_Forces']
+  },
+  DZA: {
+    army: { men: null, men_at: null, note: 'АНО: около 90 000 (1958) и 120 000 (1962), командующий полковник Хуари Бумедьен. Против неё французская армия — около 400 000 с 1956.', chief: 'полковник Хуари Бумедьен (АНО)', quality: null, equipment: null, air: null },
+    foreign_forces: 'Французская армия (около 400 000).', advisers: null, budget: null, stability: 'Война за независимость.', support: null, alliances: null,
+    src: ['en.wikipedia.org/wiki/National_Liberation_Army_(Algeria)']
+  },
+  TUN: {
+    army: { men: 20000, men_at: '1961, двенадцать батальонов', note: 'В 1956 — около 2375, в 1958 — более 6000. В июле 1961 бои с французами у Бизерты: погибло более 600 тунисцев.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Французская база в Бизерте.', advisers: null, budget: null, stability: null, support: null, alliances: null,
+    src: ['en.wikipedia.org/wiki/Tunisian_Armed_Forces']
+  },
+  SDN: {
+    army: { men: 12000, men_at: '1959', note: 'С ноября 1958 у власти военные (генерал Ибрагим Аббуд).', chief: 'генерал Ибрагим Аббуд', quality: 'Британские советники обучают армию и ВВС; вооружение в основном британское.', equipment: null, air: null },
+    foreign_forces: null, advisers: 'Британские.', budget: null, stability: null, support: null, alliances: null,
+    src: ['en.wikipedia.org/wiki/Sudanese_Armed_Forces']
+  },
+  SOM: {
+    army: { men: 5000, men_at: '1960', note: 'Слияние Дарвиишты и бывших скаутов Британского Сомалиленда. Офицеры учились в Великобритании, Египте и Италии.', chief: 'полковник Дауд Абдулле Хирси', quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: null, budget: null, stability: null, support: null, alliances: null,
+    src: ['en.wikipedia.org/wiki/Somali_Armed_Forces']
+  },
+  LBR: {
+    army: { men: null, men_at: null, note: 'Численность на 1961 — нет данных (в 1964 Национальная гвардия — 3000). Батальон в силах ООН в Конго.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Американская военная миссия с 1951.', budget: null, stability: null, support: null, alliances: 'США; Монровийская группа.',
+    src: ['en.wikipedia.org/wiki/Armed_Forces_of_Liberia']
   }
 };
