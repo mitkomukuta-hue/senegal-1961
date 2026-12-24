@@ -490,7 +490,9 @@ const WorldSim = (() => {
         if (startInterstate(e.war.attacker, iso, date, { title: s0(e.title).length > 12 ? e.title : null, text })) n++;
         return;
       }
-      if (kind === 'war_start' && iso && AFRICA_1961[iso]) {
+      /* в стране уже идёт война — операция или наступление в ней не новая война и не новая сторона на карте: это просто новость */
+      const warOn = kind === 'war_start' && iso && conflictsCtx(date).some(c => c.iso === iso);
+      if (kind === 'war_start' && iso && AFRICA_1961[iso] && !warOn) {
         const w = e.war || {};
         if (startWar(iso, date, w.kind === 'liberation' ? 'liberation' : w.kind === 'secession' ? 'secession' : 'civil', { where: w.where, rebels: w.rebels, gov: w.gov, title: s0(e.title) && e.title.length > 12 ? e.title : null, text, silent: true, mark: s0(e.title).slice(0, 30) || 'Восстание' })) n++;
         return;
