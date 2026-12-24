@@ -871,6 +871,14 @@ async function advance() {
     });
     (mech && mech.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
     (npcOut && npcOut.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
+    /* войны Сенегала со странами: куда бьют наши и противник в следующий ход (замысел ведущего по приказам игрока) */
+    (Array.isArray(r.our_war_ops) ? r.our_war_ops : []).forEach(o => {
+      const iw = o && S.world_truth.iwars && S.world_truth.iwars[o.war]; if (!iw || iw.ended || (iw.a !== 'SEN' && iw.b !== 'SEN')) return;
+      const pt = v => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1]) ? [+v[0], +v[1]] : null;
+      const eff = v => ['main', 'limited', 'hold'].includes(v) ? v : 'limited';
+      const us = iw.a === 'SEN' ? 'A' : 'B', them = us === 'A' ? 'B' : 'A';
+      iw.orders = { [us]: { aim: pt(o.our_aim), effort: eff(o.our_effort) }, [them]: { aim: pt(o.enemy_aim), effort: eff(o.enemy_effort) }, note: str(o.note, 200), at: newClock };
+    });
     /* переправы: ИИ может взорвать или восстановить */
     (Array.isArray(r.crossings) ? r.crossings : []).forEach(c => {
       const x = c && FrontModel.CROSSINGS.find(q => q.id === c.id); if (!x) return;

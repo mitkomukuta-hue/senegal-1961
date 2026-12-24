@@ -187,12 +187,16 @@ const InterWar = (() => {
         const G = { nx: s.nx, ny: s.ny, N: s.N, g, ok: k => g[k] > 0, kx: s.kx, ky: s.ky, kd: s.kd };
         const tgt = side === 1 ? 2 : 1, enemyCap = side === 1 ? iw.capB : iw.capA, ownCap = side === 1 ? iw.capA : iw.capB;
         const lost = side === 1 ? shA : shB;
-        const aims = [[enemyCap, 1]]; if (lost > 0.01) { for (let k = 0; k < s.N; k += 7) if (g[k] === tgt && s.own[k] === side) { aims.push([k, 0.8]); break; } }
+        /* замысел по приказу (войны Сенегала): удерживать — без наступления; ограниченно — короче; цель — указанная точка */
+        const ord = iw.orders && iw.orders[side === 1 ? 'A' : 'B'];
+        if (ord && ord.effort === 'hold') continue;
+        const aims = [[enemyCap, 1]];
+        if (ord && ord.aim) { const k = cellOf(s, ord.aim[0], ord.aim[1]); if (k >= 0) aims.unshift([k, 2]); } if (lost > 0.01) { for (let k = 0; k < s.N; k += 7) if (g[k] === tgt && s.own[k] === side) { aims.push([k, 0.8]); break; } }
         const pk = 'plan' + side, pl = Ops.plan(G, side, tgt, { depth: km / ((s.kx + s.ky) / 2), anchorT: g[enemyCap] === tgt ? enemyCap : null, aims, prev: iw[pk] });
         if (!pl) continue;
         /* своя земля обходится дешевле: местные помогают, дороги знакомы */
         const cf = iw.a === 'SEN' || iw.b === 'SEN' ? costField(s) : null;
-        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) : 1)).length;
+        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1) * (ord && ord.effort === 'limited' ? 0.55 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) : 1)).length;
         iw[pk] = got ? { i: pl.seed % s.nx, j: Math.floor(pl.seed / s.nx), ok: true } : null;
         if (got && pl.kind === 'cut' && !ai) iw.mom = clampv(iw.mom + (side === 1 ? 0.07 : -0.07), -1, 1);
         void ownCap;
