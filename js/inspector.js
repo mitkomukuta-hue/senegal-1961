@@ -358,7 +358,7 @@ function inspCorridor(box, id) {
   ]);
 }
 function foreignOf(iso) { const f = (S.player_known.foreign || {})[iso]; if (!f) return null; return typeof f === 'string' ? { note: f } : f; }
-function countryName(iso) { if (!GEO_DATA) return iso; const f = GEO_DATA.wa.find(c => c.iso === iso) || GEO_DATA.africa.find(c => c.iso === iso); return f ? stripColonial(f.name) : iso; }
+function countryName(iso) { if (!GEO_DATA) return iso; const f = GEO_DATA.wa.find(c => c.iso === iso) || GEO_DATA.africa.find(c => c.iso === iso); return MODERN_NAME[iso] || (f ? stripColonial(f.name) : iso); }
 function inspCountry(box, iso, viaMarker) {
   const f = foreignOf(iso) || {}, nm = countryNameNow(iso, f.name || countryName(iso));
   const st = countryStatus(iso);
