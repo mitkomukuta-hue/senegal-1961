@@ -490,3 +490,4 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 #map .lb.l-big,#map .lb.l-cap{stroke:#14181a;stroke-width:3.2px}
 /* сёла и посёлки — мельче городов */
 #map .lb.l-small{font-size:9px;font-weight:600;stroke:#14181a;stroke-width:2.8px}
+#tnext:empty{display:none}

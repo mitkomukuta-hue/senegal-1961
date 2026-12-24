@@ -955,7 +955,7 @@ function renderTime() {
   document.querySelectorAll('#tseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.ui.step ? 'true' : 'false'));
   if (S.ui.step === 'to' && !(S.ui.target && Date.parse(S.ui.target) > Date.parse(S.clock))) S.ui.step = S.ui.prevStep || 'day';
   $('#calBtn').classList.toggle('on', S.ui.step === 'to');
-  if (S.ui.step === 'event') $('#tnext').textContent = 'до первого донесения, не дальше ' + fmtDate(addStep(S.clock, 'month'));
+  if (S.ui.step === 'event') $('#tnext').textContent = '';
   else $('#tnext').textContent = (S.ui.step === 'to' ? 'к ' : 'до ') + fmtDate(addStep(S.clock, S.ui.step)) + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
 }
 
