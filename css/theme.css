@@ -480,3 +480,6 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 .aiml{display:flex;flex-direction:column;gap:2px}.aiml small{font-size:11px;color:var(--brass);opacity:.8}
 .aiseg button.on{background:var(--brassT);color:#f1ece0}
 .aist:empty{display:none}
+/* подписи городов и посёлков: у Сенегала ровно как у соседей — белый жирный, спокойная прозрачность; посёлки так же, как города */
+#map .lb.l-small{fill:#ffffff;font-weight:700;stroke-width:3px}
+#map .lb-mk.l-big,#map .lb-mk.l-small,#map .lb-mk.l-cap{opacity:.6}
