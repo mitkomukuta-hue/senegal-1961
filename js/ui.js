@@ -879,9 +879,9 @@ async function advance() {
       const us = iw.a === 'SEN' ? 'A' : 'B', them = us === 'A' ? 'B' : 'A';
       iw.orders = { [us]: { aim: pt(o.our_aim), effort: eff(o.our_effort) }, [them]: { aim: pt(o.enemy_aim), effort: eff(o.enemy_effort) }, note: str(o.note, 200), at: newClock };
     });
-    /* переправы: ИИ может взорвать или восстановить */
+    /* переправы: ИИ может взорвать или восстановить (свои у Сенегала и найденные в зоне войны со страной) */
     (Array.isArray(r.crossings) ? r.crossings : []).forEach(c => {
-      const x = c && FrontModel.CROSSINGS.find(q => q.id === c.id); if (!x) return;
+      const x = c && allCrossings().find(q => q.id === c.id); if (!x) return;
       const X = S.world_truth.xing = S.world_truth.xing || {};
       X[x.id] = { state: c.state === 'repaired' ? 'ok' : 'destroyed', at: newClock, by: str(c.by, 60) };
     });
@@ -1107,3 +1107,10 @@ function boot(data) {
   if (hot && hot.snapshot) hot.snapshot(() => ({ state: S }));
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 })();
+
+/* все известные переправы: театр Сенегала и зоны идущих войн Сенегала со странами */
+function allCrossings() {
+  const out = FrontModel.CROSSINGS.slice();
+  Object.values((S.world_truth && S.world_truth.iwars) || {}).forEach(iw => { if (!iw.ended && (iw.a === 'SEN' || iw.b === 'SEN')) (iw.xings || []).forEach(x => out.push(x)); });
+  return out;
+}

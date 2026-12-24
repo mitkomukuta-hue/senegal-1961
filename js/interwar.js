@@ -135,10 +135,36 @@ const InterWar = (() => {
       } } });
     (NET.rivers || []).forEach(r => { if (r.t >= 1 && r.t <= 3) burn(r.lines, riv, r.t, (old, nv) => nv < old); });
     (NET.roads || []).concat(NET.rail || []).forEach(r => burn(r.lines, road, 1, () => false));
-    return (s.cf = { move, riv, road });
+    /* дорога у реки — переправа только там, где реально есть пересечение; взорванная — как её нет */
+    const xs = findCrossings(s) || [], xcell = new Uint8Array(s.N);
+    xs.forEach(x => { const i0 = x.k % s.nx, j0 = Math.floor(x.k / s.nx); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = i0 + a, j = j0 + b; if (i >= 0 && j >= 0 && i < s.nx && j < s.ny) xcell[j * s.nx + i] = 1; } });
+    for (let k = 0; k < s.N; k++) if (riv[k] && road[k] && !xcell[k]) road[k] = 0;
+    return (s.cf = { move, riv, road, xs, dead: new Uint8Array(s.N) });
+  }
+  /* переправы зоны войны: точные пересечения дорог и ж/д с реками в рамке пары стран (скрыты, пока войны нет) */
+  function segX(a, b, c, d) {
+    const r0 = b[0] - a[0], r1 = b[1] - a[1], q0 = d[0] - c[0], q1 = d[1] - c[1], den = r0 * q1 - r1 * q0; if (!den) return null;
+    const t = ((c[0] - a[0]) * q1 - (c[1] - a[1]) * q0) / den, u = ((c[0] - a[0]) * r1 - (c[1] - a[1]) * r0) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + t * r0, a[1] + t * r1] : null;
+  }
+  function findCrossings(s) {
+    const NET = typeof window !== 'undefined' && window.NET_DATA; if (!NET) return null;
+    const x1 = s.x0 + s.nx * s.dx, y1 = s.y0 + s.ny * s.dx, inBox = p => p[0] >= s.x0 && p[0] <= x1 && p[1] >= s.y0 && p[1] <= y1;
+    const segs = list => { const out = []; list.forEach(L => L.lines.forEach(l => { for (let i = 0; i + 1 < l.length; i++) if (inBox(l[i]) || inBox(l[i + 1])) out.push([l[i], l[i + 1], L]); })); return out; };
+    const R = segs((NET.rivers || []).filter(r => r.t <= 3)), W = segs((NET.rail || []).map(x => Object.assign({ rail: 1 }, x)).concat(NET.roads || []));
+    const out = [];
+    W.forEach(([a, b, w]) => R.forEach(([c, d, r]) => {
+      if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.min(a[0], b[0]) > Math.max(c[0], d[0]) || Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.min(a[1], b[1]) > Math.max(c[1], d[1])) return;
+      const p = segX(a, b, c, d); if (!p) return;
+      const k = cellOf(s, p[0], p[1]); if (k < 0 || !s.own[k]) return;
+      if (out.some(o => Math.hypot(o.lon - p[0], o.lat - p[1]) < 0.06)) return;
+      const kind = w.rail ? 'bridge' : (r.t === 1 && w.t !== 1 ? 'ferry' : 'bridge');
+      out.push({ id: 'ax_' + Math.round(p[0] * 100) + '_' + Math.round(p[1] * 100), lon: Math.round(p[0] * 1000) / 1000, lat: Math.round(p[1] * 1000) / 1000, kind, river: r.n || 'река', name: (kind === 'ferry' ? 'паром' : w.rail ? 'ж/д мост' : 'мост') + (r.n ? ' на р. ' + r.n : ''), k });
+    }));
+    return out;
   }
   function cellCost(cf, q) {
-    const r = cf.riv[q], rd = cf.road[q];
+    const r = cf.riv[q], rd = cf.road[q] && !cf.dead[q];
     return (1 / cf.move[q]) * (r ? (rd ? 1.15 : RIV_PEN[r]) : 1) * (rd && !r ? 0.8 : 1);
   }
 
@@ -159,6 +185,9 @@ const InterWar = (() => {
     const s = statics(iw.a + '|' + iw.b, ringA, ringB);
     let g = decode(s, iw.grid); if (!g) g = s.own.slice();
     const ev = [];
+    /* войны Сенегала: местность, реки, переправы (взорванные — по world_truth.xing) */
+    const cf = iw.a === 'SEN' || iw.b === 'SEN' ? costField(s) : null;
+    if (cf) { const XS = (typeof S !== 'undefined' && S.world_truth && S.world_truth.xing) || {}; cf.dead.fill(0); cf.xs.forEach(x => { if (XS[x.id] && XS[x.id].state === 'destroyed') { const i0 = x.k % s.nx, j0 = Math.floor(x.k / s.nx); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = i0 + a, j = j0 + b; if (i >= 0 && j >= 0 && i < s.nx && j < s.ny) cf.dead[j * s.nx + i] = 1; } } }); if (!iw.xings) iw.xings = cf.xs.map(({ k, ...x }) => x); }
     /* время копится: короткие ходы не прогоняют по месяцу войны */
     iw.acc = (+iw.acc || 0) + years * 12;
     const months = Math.min(600, Math.floor(iw.acc + 1e-9)); iw.acc -= months;
@@ -195,8 +224,7 @@ const InterWar = (() => {
         const pk = 'plan' + side, pl = Ops.plan(G, side, tgt, { depth: km / ((s.kx + s.ky) / 2), anchorT: g[enemyCap] === tgt ? enemyCap : null, aims, prev: iw[pk] });
         if (!pl) continue;
         /* своя земля обходится дешевле: местные помогают, дороги знакомы */
-        const cf = iw.a === 'SEN' || iw.b === 'SEN' ? costField(s) : null;
-        const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1) * (ord && ord.effort === 'limited' ? 0.55 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) : 1)).length;
+                const got = Ops.thrust(G, side, tgt, pl, km * (pl.kind === 'pocket' ? 1.6 : 1) * (ord && ord.effort === 'limited' ? 0.55 : 1), q => (s.own[q] === side ? 0.75 : 1.15) * (cf ? cellCost(cf, q) : 1)).length;
         iw[pk] = got ? { i: pl.seed % s.nx, j: Math.floor(pl.seed / s.nx), ok: true } : null;
         if (got && pl.kind === 'cut' && !ai) iw.mom = clampv(iw.mom + (side === 1 ? 0.07 : -0.07), -1, 1);
         void ownCap;

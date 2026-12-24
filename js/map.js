@@ -900,8 +900,19 @@ const MapView = (() => {
   }
   /* переправы на линии соприкосновения: только на подтверждённых участках */
   function drawCrossings(g) {
-    if (lvIdx(level) < 2) return;
+    if (lvIdx(level) < 1) return;
     const XS = (typeof S !== 'undefined' && S && S.world_truth && S.world_truth.xing) || {};
+    /* переправы зоны войны Сенегала со страной: видны, пока идёт война */
+    const IW = (typeof S !== 'undefined' && S && S.world_truth && S.world_truth.iwars) || {};
+    Object.values(IW).forEach(iw => { if (iw.ended || (iw.a !== 'SEN' && iw.b !== 'SEN')) return; (iw.xings || []).forEach(x => {
+      const p = ll2s(x.lon, x.lat); if (p[0] < -20 || p[1] < -20 || p[0] > W + 20 || p[1] > H + 20) return;
+      const dead = XS[x.id] && XS[x.id].state === 'destroyed';
+      const grp = sv('g', { class: 'xing k-' + x.kind + (dead ? ' xdead' : ''), transform: `translate(${p[0].toFixed(1)},${p[1].toFixed(1)})` }, g);
+      sv('path', { d: x.kind === 'bridge' ? 'M-5 -4Q0 -1 5 -4M-5 4Q0 1 5 4' : 'M-5 -3Q-2.5 -5 0 -3T5 -3M-5 3Q-2.5 1 0 3T5 3', class: 'xg' }, grp);
+      if (dead) sv('path', { d: 'M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5', class: 'xx' }, grp);
+      bindHit(sv('circle', { r: 8, class: 'hitarea' }, grp), 'xing', x.id, () => ({ t: x.name + (dead ? ' — взорван' + (x.kind === 'ferry' ? '' : '') : ''), l: [dead ? 'через реку здесь только вброд' : (x.kind === 'bridge' ? 'мост' : 'паром') + ' · р. ' + x.river, 'в зоне войны'] }));
+    }); });
+    if (lvIdx(level) < 2) return;
     FrontModel.CROSSINGS.forEach(x => {
       const dead = XS[x.id] && XS[x.id].state === 'destroyed';
       if (dead) {
@@ -1074,7 +1085,7 @@ const MapView = (() => {
     gf.textContent = ''; gv.textContent = ''; gt.textContent = '';
     frontScreen = [];
     if (data && li >= 1) Object.keys(frontDisp).forEach(id => { const D = currentDisp(id); if (D) frontScreen.push(...drawFreeFront(gf, id, D, { pulse: !!ch('political:front:' + id) })); });
-    if (data && li >= 2) drawCrossings(gf);
+    if (data && li >= 1) drawCrossings(gf);
     if (sitOn) sitFronts.forEach(sf => drawFrontRuns(gf, sf, 'k-' + sf.kind, { hit: ['sit', sf.id, sf.tip] }));
     if (sitOn) drawSectorVectors(gv);
     if (data && li >= 1) drawVectors(gv, Object.values(P().vectors || {}), false);

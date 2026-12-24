@@ -329,7 +329,7 @@ function inspIntel(box, id) {
   iActions(box, [['Проверить', 'Камара, проверьте: «' + (a.label || 'направление удара') + '». Кто видел, когда, сколько? Подтвердить или снять.'], ['Подготовить ответ', 'Диалло, что делаем, если удар пойдёт в направлении «' + (a.label || '') + '»? Резерв, переправы, сроки.']]);
 }
 function inspXing(box, id) {
-  const x = FrontModel.CROSSINGS.find(c => c.id === id); if (!x) return closeInspector();
+  const x = (typeof allCrossings === 'function' ? allCrossings() : FrontModel.CROSSINGS).find(c => c.id === id); if (!x) return closeInspector();
   const KIND = { bridge: 'мост', ferry: 'паром', ford: 'брод' };
   const XS = (S.world_truth && S.world_truth.xing && S.world_truth.xing[x.id]) || null, dead = XS && XS.state === 'destroyed';
   iHead(box, 'переправа', x.name, [[KIND[x.kind] + ' · р. ' + x.river, dead ? 'взорвана' : '']]);
