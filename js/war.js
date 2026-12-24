@@ -234,12 +234,33 @@ const WarSim = (() => {
     return { cells: taken.length, km2: Math.round(taken.length * ST.kx * ST.ky), depth: Math.round(depth), at: [lonOf(si), latOf(sj)], river: crossed > 0 };
   }
 
+  /* ---------- пересечение ребра сетки с рекой (для контура по воде) ---------- */
+  let RCUT = null;
+  function riverCut() {
+    const c = ST && ST.cfg; if (!c) return null;
+    if (!RCUT || RCUT.cfg !== c) {
+      const bins = new Map(), C = 0.05, segs = c.rsegs.map(sg => [FrontModel.toLL(sg.a), FrontModel.toLL(sg.b)]);
+      segs.forEach((sg, n) => { const x0 = Math.floor(Math.min(sg[0][0], sg[1][0]) / C), x1 = Math.floor(Math.max(sg[0][0], sg[1][0]) / C), y0 = Math.floor(Math.min(sg[0][1], sg[1][1]) / C), y1 = Math.floor(Math.max(sg[0][1], sg[1][1]) / C);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ':' + y; (bins.get(k) || bins.set(k, []).get(k)).push(n); } });
+      RCUT = { cfg: c, bins, segs, C };
+    }
+    const R = RCUT;
+    return (a, b) => {
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = R.bins.get(Math.floor(m[0] / R.C) + ':' + Math.floor(m[1] / R.C)); if (!L) return null;
+      let best = null, bd = 9;
+      for (const n of L) { const [c0, d0] = R.segs[n], r0 = b[0] - a[0], r1 = b[1] - a[1], q0 = d0[0] - c0[0], q1 = d0[1] - c0[1], den = r0 * q1 - r1 * q0; if (!den) continue;
+        const t = ((c0[0] - a[0]) * q1 - (c0[1] - a[1]) * q0) / den, u = ((c0[0] - a[0]) * r1 - (c0[1] - a[1]) * r0) / den;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && Math.abs(t - 0.5) < bd) { bd = Math.abs(t - 0.5); best = [a[0] + t * r0, a[1] + t * r1]; } }
+      return best;
+    };
+  }
+
   /* ---------- линии из территории ---------- */
   function inBoundary(p) { return FrontModel.ringHas(ST.cfg.boundary, p); }
   function frontsOf(g, oldFronts) {
     const v = fillOut(g);
     const F = { nx: ST.nx, ny: ST.ny, x0: ST.x0, y0: ST.y0, dx: DX, v };
-    const rings = FrontModel.contours(F, 0, { iter: 2, minKm2: 25 });
+    const rings = FrontModel.contours(F, 0, { iter: 2, minKm2: 25, cut: riverCut() });
     const samp = (lon, lat) => { const fx = (lon - ST.x0) / DX, fy = (lat - ST.y0) / DX, i = Math.floor(fx), j = Math.floor(fy); if (i < 0 || j < 0 || i >= ST.nx - 1 || j >= ST.ny - 1) return 1; const u = fx - i, w = fy - j, k = j * ST.nx + i; return v[k] * (1 - u) * (1 - w) + v[k + 1] * u * (1 - w) + v[k + ST.nx] * (1 - u) * w + v[k + ST.nx + 1] * u * w; };
     /* сторона противника по пробам слева от линии */
     const leftEnemy = pts => {

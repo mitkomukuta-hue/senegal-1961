@@ -1749,12 +1749,39 @@ const MapView = (() => {
     }
     return out;
   }
+  /* участки рубежа, идущие по реке (контур сетки уже проведён по воде), не ломаются и не перерисовываются:
+     ломаные изломы — только на суше; концы участков на суше закреплены, поэтому линия непрерывна */
+  function jagRiverAware(pts, J, border) {
+    const R = riverIndex(); if (!R || pts.length < 4) return jagBuild(pts, J, border);
+    const T = 0.012, near = pts.map(p => nearRiverT(p, T));
+    const n0 = pts.length, closed = Math.hypot(pts[0][0] - pts[n0 - 1][0], pts[0][1] - pts[n0 - 1][1]) < 1e-9;
+    /* участок у реки — не меньше трёх точек подряд */
+    const isR = near.map((v, i) => v && ((near[i - 1] && near[i - 2]) || (near[i - 1] && near[i + 1]) || (near[i + 1] && near[i + 2])));
+    if (!isR.some(Boolean)) return jagBuild(pts, J, border);
+    let P = pts, F = isR;
+    if (closed) { const st = isR.findIndex(v => !v); if (st < 0) return pts.slice(); const body = pts.slice(0, -1), fb = isR.slice(0, -1); P = body.slice(st).concat(body.slice(0, st)); F = fb.slice(st).concat(fb.slice(0, st)); P.push(P[0]); F.push(F[0]); }
+    const out = []; let i = 0;
+    while (i < P.length - 1) {
+      let j = i + 1; const r = F[i] && F[i + 1];
+      while (j < P.length - 1 && ((F[j] && F[j + 1]) === r)) j++;
+      const seg = P.slice(i, j + 1);
+      const part = r || seg.length < 2 ? seg : jagBuild(seg, J, null);
+      if (out.length) part.shift(); part.forEach(q => out.push(q));
+      i = j;
+    }
+    return out;
+  }
+  function nearRiverT(p, T) {
+    const R = riverIndex(); const L = R && R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return false;
+    for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)); if (Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) < T) return true; }
+    return false;
+  }
   function jagLine(pts, J, border, bkey) {
     if (!pts || pts.length < 2) return pts || [];
     let sx = 0, sy = 0; for (const p of pts) { sx += p[0] * 1.37; sy += p[1] * 0.71; }
     const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4);
     const hit = jagMemo.get(key); if (hit) return hit.map(p => p.slice());
-    const res = jagBuild(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
+    const res = jagRiverAware(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
   }
   /* петли и «гармошки» в исходной линии: участок между двумя пересекающимися отрезками вырезается, линия идёт через точку пересечения */
   function untangle(P) {

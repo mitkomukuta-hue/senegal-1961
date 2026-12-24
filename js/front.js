@@ -597,7 +597,8 @@ const FrontModel = (() => {
     const val = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny) ? 1 : v[j * nx + i];
     const segs = [];
     const P = (i, j) => [x0 + i * dx, y0 + j * dx];
-    const lerp = (a, b, va, vb) => { const t = (level - va) / ((vb - va) || 1e-9); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    /* opts.cut(a, b): точка, где ребро сетки пересекает реку — граница сторон проходит по воде, а не посередине клетки */
+    const lerp = (a, b, va, vb) => { if (opts.cut && (va < level) !== (vb < level)) { const x = opts.cut(a, b); if (x) return x; } const t = (level - va) / ((vb - va) || 1e-9); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
     for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
       const a = val(i, j), b = val(i + 1, j), c = val(i + 1, j + 1), d = val(i, j + 1);
       const idx = (a < level ? 1 : 0) | (b < level ? 2 : 0) | (c < level ? 4 : 0) | (d < level ? 8 : 0);
