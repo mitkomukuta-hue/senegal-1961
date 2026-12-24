@@ -143,5 +143,50 @@ const STATES_1961 = {
     army: { men: 51437, men_at: 'конец 1962, сухопутные войска за пределами Франции', note: 'Из них 27 000 европейцев; на 1963 планируется сократить до 37 525. Жандармерия за морем — 4153 (1962). В независимых государствах — технические советники: к концу 1963 останется 125 офицеров и 1330 сержантов. Расходы на заморские войска — 842 млн новых франков (1962).', chief: null, quality: null, equipment: null, air: null },
     foreign_forces: null, advisers: null, budget: '842 млн новых франков на заморские военные службы (1962)', stability: null, support: null, alliances: null,
     src: ['senat.fr, доклад № 43, 29.01.1963']
+  },
+  TCD: {
+    army: { men: 400, men_at: 'независимость, 1960', note: 'Около 400 человек, в основном сара. Армия официально учреждена 27 мая 1961.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Французские войска в стране с 1960; численность — нет данных.', advisers: 'Французские инструкторы готовят часть подразделений.', budget: null, stability: null, support: null, alliances: 'Франция.',
+    src: ['globalsecurity.org/military/world/africa/cd-army-history.htm', 'en.wikipedia.org/wiki/Chadian_National_Army']
+  },
+  CMR: {
+    army: { men: null, men_at: null, note: 'Вооружённые силы созданы в 1960; численность в 1961 — нет данных (в начале 1970-х около 4400).', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Французские боевые части в стране; все выведены к концу 1963. Численность — нет данных.', advisers: 'Французские офицеры и сержанты в командовании, затем в технических и медицинских должностях.', budget: null, stability: null, support: null, alliances: 'Франция.',
+    src: ['globalsecurity.org/military/world/africa/cm-personnel.htm', 'en.wikipedia.org/wiki/Cameroon_Armed_Forces']
+  },
+  NER: {
+    army: { men: null, men_at: null, note: 'Армия создана декретом 28 июля 1960 из трёх рот колониальных войск: солдаты — нигерцы, командиры — французы. В 1960 всего 10 офицеров-африканцев, все младших званий.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Французский 4-й межвойсковой заморский полк; базы в Ниамее, Зиндере, Агадесе (численность — нет данных).', advisers: 'Французские офицеры на службе в армии.', budget: null, stability: null, support: null, alliances: 'Франция.',
+    src: ['en.wikipedia.org/wiki/Niger_Armed_Forces']
+  },
+  BFA: {
+    army: { men: null, men_at: null, note: 'Армия создана 3 августа 1960 на основе колониальных войск: 1-й вольтийский батальон из пяти пехотных рот (две в Бобо-Диуласо, три в Уагадугу). Передача командования от французов — 1 ноября 1961. Численность — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Французские войска до 1 ноября 1961 (численность — нет данных).', advisers: null, budget: null, stability: null, support: null, alliances: 'Франция.',
+    src: ['en.wikipedia.org/wiki/Burkina_Faso_Armed_Forces']
+  },
+  TZA: {
+    army: { men: null, men_at: null, note: 'В июне 1961 ещё британская территория (независимость 9 декабря 1961). Два батальона Королевских африканских стрелков (6-й и 26-й), офицеры в основном британцы. Численность — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Британские офицеры в батальонах.', advisers: null, budget: null, stability: null, support: null, alliances: 'Великобритания.',
+    src: ['en.wikipedia.org/wiki/Tanganyika_Rifles']
+  },
+  LBY: {
+    army: { men: null, men_at: null, note: 'Королевская армия; численность в 1961 — нет данных. Для сравнения: в 1969 около 6500, примерно вдвое меньше вооружённой полиции (Сил обороны Киренаики и Национальной безопасности).', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Британские и американские базы (численность — нет данных).', advisers: null, budget: null, stability: null, support: null, alliances: 'Великобритания, США.',
+    src: ['en.wikipedia.org/wiki/Libyan_Army_(1951–2011)']
+  },
+  GAB: {
+    army: { men: null, men_at: null, note: 'Армия создана 6 декабря 1960 декретом М’Ба из сержантов колониальной армии, в основном 2-й роты 21-го батальона морской пехоты. Численность — нет данных.', chief: 'Начальник штаба — старший французский офицер (до июня 1964).', quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Французские офицеры; соглашения о технической помощи и обучении.', budget: null, stability: null, support: null, alliances: 'Франция (оборонные соглашения).',
+    src: ['en.wikipedia.org/wiki/Armed_Forces_of_Gabon']
+  },
+  KEN: {
+    army: { men: null, men_at: null, note: 'В июне 1961 британская колония. В Кении стоят 3-й, 5-й и 11-й батальоны Королевских африканских стрелков; к декабрю 1963 в них около 2500 человек. Численность на 1961 — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: 'Британские войска в стране (численность — нет данных).', advisers: null, budget: null, stability: null, support: null, alliances: 'Великобритания.',
+    src: ['globalsecurity.org/military/world/kenya/army-history.htm']
+  },
+  MDG: {
+    army: { men: null, men_at: null, note: 'Численность в 1961 — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Французские военные советники остаются после независимости (численность — нет данных).', budget: null, stability: null, support: null, alliances: 'Франция.',
+    src: ['wildmadagascar.org/overview/loc/47-armed_forces.html']
   }
 };
