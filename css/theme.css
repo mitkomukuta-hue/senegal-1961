@@ -483,3 +483,10 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 /* подписи городов и посёлков: у Сенегала ровно как у соседей — белый жирный, спокойная прозрачность; посёлки так же, как города */
 #map .lb.l-small{fill:#ffffff;font-weight:700;stroke-width:3px}
 #map .lb-mk.l-big,#map .lb-mk.l-small,#map .lb-mk.l-cap{opacity:.6}
+/* приглушение подписей без прозрачности: обводка остаётся плотной, поэтому подпись читается и поверх реки */
+#map .lb-mk.dim,#map .lb-mk.l-big,#map .lb-mk.l-small,#map .lb-mk.l-cap{opacity:1}
+#map .lb.l-big,#map .lb.l-small{fill:#b9b8b2}
+#map .lb.l-cap{fill:#c9c4b4}
+#map .lb.l-big,#map .lb.l-cap{stroke:#14181a;stroke-width:3.2px}
+/* сёла и посёлки — мельче городов */
+#map .lb.l-small{font-size:9px;font-weight:600;stroke:#14181a;stroke-width:2.8px}
