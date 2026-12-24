@@ -106,6 +106,8 @@ const SitWar = (() => {
   }
   function ringOf(s, g, side) {
     const v = new Float32Array(s.N); for (let k = 0; k < s.N; k++) v[k] = g[k] === side ? -1 : 1;
+    /* клетки за госграницей рядом со стороной считаются её: контур выходит за границу, а рисунок обрезается по стране — без щелей у границы */
+    for (let r = 0; r < 2; r++) { const src = v.slice(); for (let k = 0; k < s.N; k++) { if (g[k] >= 0 || src[k] < 0) continue; const i = k % s.nx; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, q = k + b * s.nx + a; if (ii < 0 || ii >= s.nx || q < 0 || q >= s.N) continue; if (src[q] < 0 && (g[q] === side || g[q] < 0)) { v[k] = -1; a = b = 2; } } } }
     const rings = FrontModel.contours({ nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, dx: s.dx, v }, 0, { iter: 2, minKm2: 40 });
     if (!rings.length) return null;
     const best = rings.sort((a, b) => area(b) - area(a))[0];

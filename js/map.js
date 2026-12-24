@@ -201,8 +201,8 @@ const MapView = (() => {
     geo.fog.forEach((f, i) => sv('path', { d: big + ringsD(f.rings), 'fill-rule': 'evenodd', class: 'fogstep', opacity: (0.11 + i * 0.012).toFixed(3) }, gFog));
     const gAfr = layer('L-afr');
     const gBrd = sv('g', { class: 'L-borders' }), brdD = [];
-    geo.africa.forEach(c => { c.name = MODERN_NAME[c.iso] || stripColonial(c.name); });
-    (geo.wa || []).forEach(c => { if (MODERN_NAME[c.iso]) c.name = MODERN_NAME[c.iso]; });
+    const NAME_FIX = { COD: 'ДР Конго', COG: 'Республика Конго', EGY: 'Египет' };
+    geo.africa.forEach(c => { if (NAME_FIX[c.iso]) c.name = NAME_FIX[c.iso]; c.name = stripColonial(c.name); });
     geo.africa.forEach(c => {
       const d = ringsD(c.rings);
       const p = sv('path', { d, class: 'cty ' + (c.afr ? 't' + (c.tone || 0) + ' afr' + ((c.iso.charCodeAt(0) + c.iso.charCodeAt(2)) % 2 ? ' v1' : '') : 'far') + (c.iso === 'SEN' ? ' sen' : '') + (c.iso === 'GMB' ? ' gmb' : ''), 'data-iso': c.iso }, gAfr);
@@ -1659,7 +1659,7 @@ const MapView = (() => {
     const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
     return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
   }
-  const JAG = { sen: { pin: 0.22, coarse: 0.07, camp: 0.55, wedge: 1.6, salient: 0.25, step: 0.005, rough: 0.27 }, afr: { coarse: 0.16, camp: 0.55, wedge: 0.8, salient: 0.1, step: 0.02, rough: 0.18 } };
+  const JAG = { sen: { pin: 0.22, coarse: 0.07, camp: 0.55, wedge: 1.6, salient: 0.25, step: 0.005, rough: 0.27 }, afr: { coarse: 0.42, camp: 0.55, wedge: 1.6, salient: 0.25, step: 0.02, rough: 0.27 } };
   function jagPt(p, J) {
     const x = p[0] / J.sc, y = p[1] / J.sc;
     const dx = (vnoise(x, y, 1) - 0.5) * 2 * J.amp + (vnoise(x * 3.7, y * 3.7, 2) - 0.5) * J.amp * 0.8 + (vnoise(x * 11, y * 11, 5) - 0.5) * J.amp * 0.45;
@@ -1814,6 +1814,19 @@ const MapView = (() => {
     if (/^[A-Z]{3}$/.test(key)) { const c = geo.africa.find(x => x.iso === key); return c ? c.rings : null; }
     return admData && admData.sit[key];
   }
+  /* соседние провинции той же страны (только там, где они вместе покрывают всю страну) */
+  const FULL_COVER = ['cd_'];
+  function siblingsOf(key) {
+    const pre = (key || '').slice(0, 3); if (!FULL_COVER.includes(pre) || !admData) return null;
+    const out = []; Object.keys(admData.sit).forEach(k => { if (k !== key && k.startsWith(pre) && k !== 'cd_skas') admData.sit[k].forEach(r => out.push(r)); });
+    return out.length ? out : null;
+  }
+  function ensureMask(id, whole, holes) {
+    if (svg.querySelector('#' + id)) return;
+    const defs = svg.querySelector('defs'), m = sv('mask', { id, maskUnits: 'userSpaceOnUse', x: -1e5, y: -1e5, width: 2e5, height: 2e5 }, defs);
+    sv('path', { d: ringsD(whole), fill: '#fff' }, m);
+    sv('path', { d: ringsD(holes), fill: '#000', stroke: '#000', 'stroke-width': 0.0001 }, m);
+  }
   function ensureClip(id, rings) {
     if (svg.querySelector('#' + id)) return;
     const defs = svg.querySelector('defs');
@@ -1910,9 +1923,13 @@ const MapView = (() => {
       (R.fronts || []).forEach(f => {
         const poly = frontAt(f, sitT); if (!poly) return;
         const cr = clipRings(f.clip); if (!cr) return;
-        const cid = 'sc-' + f.clip.toLowerCase(); ensureClip(cid, cr);
+        /* обрезка: у провинций Конго — по самой стране (ровно по её нарисованной границе) минус соседние провинции; без щелей у госграницы */
+        const sib = siblingsOf(f.clip), orr = sib ? clipRings(R.iso) : null;
+        const cid = 'sc-' + f.clip.toLowerCase() + (orr ? '-c' : ''); ensureClip(cid, orr || cr);
+        let host = gs;
+        if (orr) { const mid = 'sm-' + f.clip.toLowerCase(); ensureMask(mid, orr, sib); host = sv('g', { mask: 'url(#' + mid + ')' }, gs); }
         const sid = 'sf-' + R.id + '-' + f.id, d = ringD(poly.concat([poly[0]])), id = R.id + '|f:' + f.id;
-        const g = sv('g', { class: 'sfr k-' + f.kind, 'clip-path': 'url(#' + cid + ')' }, gs);
+        const g = sv('g', { class: 'sfr k-' + f.kind, 'clip-path': 'url(#' + cid + ')' }, host);
         /* территория стороны — как у страны: полупрозрачная заливка своим цветом; партизанский район без линии фронта — только маркер кризиса */
         /* гражданская война и объединённые очаги — полноценная заливка цветом стороны; внешняя оккупация — только редкая штриховка цветом оккупанта */
         const cc = ccOf(R, f), solid = cc.cls === 'civil_war' || cc.cls === 'union', col = factionColor(R.id, f);

@@ -35,8 +35,8 @@ let GEMINI_CUR = GEMINI_CHAIN[0];
 const GEMINI_CHAT_DEF = 'gemini-3.5-flash-lite', GEMINI_TURN_DEF = 'gemini-3.8-flash';
 /* виды запросов и что выбирает «Адаптивный» */
 /* три настройки: разговоры (штаб и ведущий), короткие ходы, длинные ходы (с миром и ходом «до события»); «Адаптивный» — только у длинных */
-const AI_ROLES = [['chat', 'Разговоры', GEMINI_CHAT_DEF], ['short', 'Ходы на час и день', GEMINI_CHAT_DEF], ['long', 'Длинные ходы', 'auto']];
-const ROLE_OF = { chat: 'chat', gm: 'chat', short: 'short', long: 'long', world: 'long', until: 'long' };
+const AI_ROLES = [['chat', 'Разговоры', GEMINI_CHAT_DEF], ['long', 'Ходы', 'auto']];
+const ROLE_OF = { chat: 'chat', gm: 'chat', short: 'long', long: 'long', world: 'long', until: 'long' };
 function modelFor(role) { const k = ROLE_OF[role] || 'long', R = AI_ROLES.find(r => r[0] === k), v = (aiCfg().models || {})[k]; return v && v !== 'auto' && GEMINI_CHAIN.some(m => m[0] === v) ? v : (R[2] === 'auto' ? GEMINI_TURN_DEF : R[2]); }
 /* примерные бесплатные лимиты (замеры осени 2026; точные — в AI Studio, у каждого проекта свои) */
 const GEMINI_LIM = { 'gemini-3.8-flash': '≈20 запросов в день', 'gemini-3.6-flash': '≈20 запросов в день', 'gemini-3.5-flash-lite': '≈500 запросов в день' };
