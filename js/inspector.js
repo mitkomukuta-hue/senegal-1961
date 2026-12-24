@@ -375,10 +375,10 @@ function inspCountry(box, iso, viaMarker) {
   iText(box, f.note);
   const C = typeof STATES_1961 !== 'undefined' && STATES_1961[iso];
   if (C) {
-    const nd = v => v == null || v === '' ? 'нет данных' : v, a = C.army || {};
-    iRows(box, 'Армия (июнь 1961)', [['Численность', a.men != null ? '≈ ' + a.men.toLocaleString('ru-RU') + ' чел.' + (a.men_at ? ' (' + a.men_at + ')' : '') : 'нет данных'], ['Командование', nd(a.chief)], ['Качество', nd(a.quality)], ['Вооружение', nd(a.equipment)], ['Авиация', nd(a.air)]]);
+    const nd = v => v == null || v === '' ? 'нет данных' : v, a = C.army || {}, E = C.est || {};
+    iRows(box, 'Армия (июнь 1961)', [['Численность', a.men != null ? '≈ ' + a.men.toLocaleString('ru-RU') + ' чел.' + (a.men_at ? ' (' + a.men_at + ')' : '') : E.men != null ? '≈ ' + E.men.toLocaleString('ru-RU') + ' чел. (оценка)' : 'нет данных'], ['Командование', nd(a.chief)], ['Качество', nd(a.quality)], ['Вооружение', nd(a.equipment)], ['Авиация', nd(a.air)]]);
     iText(box, a.note);
-    iRows(box, 'Государство', [['Иностранные войска', nd(C.foreign_forces)], ['Советники', nd(C.advisers)], ['Бюджет', nd(C.budget)], ['Стабильность', nd(C.stability)], ['Опора власти', nd(C.support)], ['Союзы', nd(C.alliances)]]);
+    iRows(box, 'Государство', [['Иностранные войска', nd(C.foreign_forces)], ['Советники', nd(C.advisers)], ['Бюджет', C.budget || (E.budget ? 'казна: ' + E.budget + ' (оценка)' : 'нет данных')], ['Стабильность', [E.stability && E.stability + ' (оценка)', C.stability].filter(Boolean).join(' — ') || 'нет данных'], ['Опора власти', nd(C.support)], ['Союзы', nd(C.alliances)]]);
     if (C.src && C.src.length) iText(box, 'Источники: ' + C.src.join('; '), 'src');
   }
   if (viaMarker && viaMarker.kind !== 'foreign') iRows(box, 'Узел', [[MapView.T.kind[viaMarker.kind] || 'узел', viaMarker.name], ['', viaMarker.note]]);

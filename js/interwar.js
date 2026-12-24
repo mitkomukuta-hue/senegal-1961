@@ -211,7 +211,7 @@ const InterWar = (() => {
   function create(a, b, ringA, ringB, capA, capB) {
     const s = statics(a + '|' + b, ringA, ringB);
     /* сила сторон: численность армий из карточек государств (если известна у обеих), иначе — по размеру страны */
-    const men = iso => { const c = typeof STATES_1961 !== 'undefined' && STATES_1961[iso]; return c && c.army && c.army.men; };
+    const men = iso => { const c = typeof STATES_1961 !== 'undefined' && STATES_1961[iso]; return c && ((c.army && c.army.men) || (c.est && c.est.men)); };   /* оценка — если источники молчат */
     const mA = men(a), mB = men(b), known = mA && mB;
     const sa = (known ? Math.sqrt(mA) : Math.sqrt(s.nA)) * rnd(0.85, 1.15), sb = (known ? Math.sqrt(mB) : Math.sqrt(s.nB)) * rnd(0.85, 1.15);
     const iw = { a, b, str: [sa, sb], men: known ? [mA, mB] : null, mom: rnd(0.15, 0.4), capA: capA ? anchorCell(s, 1, capA[0], capA[1]) : -1, capB: capB ? anchorCell(s, 2, capB[0], capB[1]) : -1, months: 0, grid: null };
