@@ -1709,14 +1709,15 @@ const MapView = (() => {
      Точки линии ближе порога к реке проецируются на русло; между двумя такими точками на одной реке вставляются её изгибы */
   let rivIdx = null;
   function riverIndex() {
-    if (rivIdx || !GEO_DATA || !GEO_DATA.rivers) return rivIdx;
+    if ((rivIdx && (rivIdx.net || !(typeof window !== 'undefined' && window.NET_DATA))) || !GEO_DATA || !GEO_DATA.rivers) return rivIdx;
     const lines = [], bins = new Map(), C = 0.1;
     GEO_DATA.rivers.forEach(r => (r.lines || []).forEach(l => { if (l.length > 1) lines.push(l); }));
+    const NET = typeof window !== 'undefined' && window.NET_DATA; if (NET && NET.rivers) NET.rivers.forEach(r => { if (r.t >= 1 && r.t <= 3) r.lines.forEach(l => { if (l.length > 1) lines.push(l); }); });
     lines.forEach((l, li) => { for (let i = 0; i + 1 < l.length; i++) {
       const x0 = Math.floor(Math.min(l[i][0], l[i + 1][0]) / C) - 1, x1 = Math.floor(Math.max(l[i][0], l[i + 1][0]) / C) + 1, y0 = Math.floor(Math.min(l[i][1], l[i + 1][1]) / C) - 1, y1 = Math.floor(Math.max(l[i][1], l[i + 1][1]) / C) + 1;
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ':' + y; (bins.get(k) || bins.set(k, []).get(k)).push([li, i]); }
     } });
-    return (rivIdx = { lines, bins, C });
+    return (rivIdx = { lines, bins, C, net: !!(typeof window !== 'undefined' && window.NET_DATA) });
   }
   function nearRiver(p, J) {
     const R = riverIndex(); if (!R) return false; const T = (J === JAG.sen ? 0.015 : 0.03) * 1.2;

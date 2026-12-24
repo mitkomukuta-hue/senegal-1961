@@ -100,7 +100,7 @@ const InterWar = (() => {
     const v = new Float32Array(s.N); let any = 0;
     for (let k = 0; k < s.N; k++) { const on = g[k] === side && s.own[k] === owner; v[k] = on ? -1 : 1; if (on) any++; }
     if (any < 3) return null;
-    const rings = FrontModel.contours({ nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, dx: s.dx, v }, 0, { iter: 2, minKm2: 30 });
+    const rings = FrontModel.contours({ nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, dx: s.dx, v }, 0, { iter: 2, minKm2: 30, cut: FrontModel.netRiverCut() });
     if (!rings.length) return null;
     const best = rings.sort((a, b) => area(b) - area(a))[0];
     const K = best.map(FrontModel.toKm), P = FrontModel.simplify(K, Math.max(2, s.kx * 0.5));
