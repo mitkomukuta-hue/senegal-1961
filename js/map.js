@@ -630,7 +630,9 @@ const MapView = (() => {
     const dash = weak ? '2 1.6' : null;
     const a = { fill: weak ? 'none' : col, stroke: weak ? col : '#101315', 'stroke-width': weak ? 1.3 : 1.2, 'stroke-dasharray': dash };
     switch (m.kind) {
-      case 'capital': sv('circle', Object.assign({ r: 6.6 }, a), g); sv('circle', { r: 2.4, fill: '#101315' }, g); break;
+      /* столица и город Сенегала — тем же знаком, что города соседних стран (кольцо с точкой, квадрат) */
+      case 'capital': sv('circle', { r: 5, class: 'csym ring' }, g); sv('circle', { r: 2.2, class: 'csym' }, g); break;
+      case 'city': sv('rect', { x: -2.6, y: -2.6, width: 5.2, height: 5.2, class: 'csym bigsym' }, g); break;
       case 'garrison': sv('path', Object.assign({ d: 'M0 -7L6.4 4.6H-6.4Z' }, a), g); break;
       case 'hq': sv('path', Object.assign({ d: 'M0 -7.5L7.5 0L0 7.5L-7.5 0Z' }, a), g); sv('circle', { r: 2, fill: weak ? col : '#101315' }, g); break;
       case 'post': case 'outpost': sv('path', Object.assign({ d: 'M0 -5L5 0L0 5L-5 0Z' }, a), g); break;
@@ -695,7 +697,7 @@ const MapView = (() => {
       /* населённый пункт: точка и подпись появляются и исчезают на одном пороге (без «висящих» безымянных точек); столица — на всех масштабах */
       const settle = ['capital', 'city', 'post', 'outpost'].includes(m.kind);
       if (settle) { if (m.kind === 'capital') { symMin = 0; labMin = CAP_PPD; } else symMin = labMin = Math.max(symMin, labMin); }
-      addItem(grp, m.lon, m.lat, { layer: 'political', type: 'marker', id: m.id, lvMin, lvMax: MAX_LV[m.kind] || 'sen', minppd2: symMin, labelMinppd: labMin, sync: settle && m.kind !== 'capital', label: m.name, labelLv: m.kind === 'foreign' ? ['wa', 'sen'] : m.kind === 'hotspot' ? ['afr'] : null, minppd: m.kind === 'base' || m.kind === 'institution' ? 300 : symMin, prio: m.kind === 'capital' ? 0 : ['hq', 'garrison', 'hotspot'].includes(m.kind) || (m.status === 'enemy' && m.kind === 'city') ? 1 : m.kind === 'clash' ? 2 : m.kind === 'foreign' ? 5 : 3, weak: m.conf != null && m.conf < 0.5, from: c && c.from });
+      addItem(grp, m.lon, m.lat, { layer: 'political', type: 'marker', id: m.id, lvMin, lvMax: MAX_LV[m.kind] || 'sen', minppd2: symMin, labelMinppd: labMin, sync: settle && m.kind !== 'capital', label: m.name, labelLv: m.kind === 'foreign' ? ['wa', 'sen'] : m.kind === 'hotspot' ? ['afr'] : null, minppd: m.kind === 'base' || m.kind === 'institution' ? 300 : symMin, prio: m.kind === 'capital' ? 0 : ['hq', 'garrison', 'hotspot'].includes(m.kind) || (m.status === 'enemy' && m.kind === 'city') ? 1 : m.kind === 'clash' ? 2 : m.kind === 'foreign' ? 5 : 3, weak: m.conf != null && m.conf < 0.5, from: c && c.from, lcls: m.kind === 'capital' ? 'l-cap' : ['city', 'garrison', 'hq'].includes(m.kind) ? 'l-big' : ['post', 'outpost'].includes(m.kind) ? 'l-small' : undefined, small: ['capital', 'city', 'garrison', 'hq', 'post', 'outpost'].includes(m.kind) || undefined });
     });
     Object.values(U().cells || {}).forEach(cl => {
       if (typeof cl.lon !== 'number') return;

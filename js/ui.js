@@ -764,7 +764,10 @@ async function sendChat() {
     } else if (localAllowed()) r = localChat(text, to);
     else { pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не подключён: люди не отвечают. Вставьте ключ в настройках (шестерёнка вверху справа).' }); return; }
     applyCommon(r, S.clock);
-    (Array.isArray(r.replies) ? r.replies : []).slice(0, 3).forEach(x => { if (x && x.text) pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }); });
+    let reps = (Array.isArray(r.replies) ? r.replies : []).filter(x => x && x.text);
+    /* личный чат: отвечает только собеседник */
+    if (cc.p) { const sn = surname(cc.name); const own = reps.filter(x => String(x.who || '').includes(sn)); reps = (own.length ? own : reps.slice(0, 1)).map(x => Object.assign({}, x, { who: cc.name })); }
+    reps.slice(0, 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
       const t = str(o && (o.text || o), 240); if (t && S.pending.length < 12) S.pending.push({ text: t });
     });
@@ -779,11 +782,13 @@ async function advance() {
   if (busy) return;
   /* ход не длиннее месяца — нигде (годовых пропусков в игре нет) */
   if (S.ui.step === 'year') S.ui.step = 'month';
-  let newClock = addStep(S.clock, S.ui.step);
+  const untilEv = S.ui.step === 'event';
+  if (untilEv && !AI) { aiFail('Ход «до события» работает только с Gemini: подключите ключ в настройках.', true); return; }
+  let newClock = untilEv ? addStep(S.clock, 'month') : addStep(S.clock, S.ui.step);
   if (!navigator.webdriver && Date.parse(newClock) > Date.parse(addStep(S.clock, 'month'))) newClock = addStep(S.clock, 'month');
   /* переход к дате — один ход нужной длины: механика считает всё время, ведущему сообщается ближайший по длине шаг */
-  const jumpH = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6;
-  const step = S.ui.step !== 'to' ? S.ui.step : jumpH >= 24 * 300 ? 'year' : jumpH >= 24 * 25 ? 'month' : jumpH >= 24 * 6 ? 'week' : 'day';
+  const stepOf = () => { const jh = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6; return S.ui.step !== 'to' && !untilEv ? S.ui.step : jh >= 24 * 25 ? 'month' : jh >= 24 * 6 ? 'week' : jh >= 20 ? 'day' : 'hour'; };
+  let step = stepOf();
   if (!AI && !localAllowed()) { aiFail('Gemini не подключён. Вставьте ключ в настройках (шестерёнка вверху справа) — без него ход не делается.', true); return; }
   aiErr = null;
   setBusy(true, AI ? 'Gemini считает ход…' : 'идёт ход…');
@@ -795,11 +800,20 @@ async function advance() {
     const orders = S.pending.map(o => o.text).join(' ; '), flags = {};
     (typeof LOCAL_ORDER_RULES !== 'undefined' ? LOCAL_ORDER_RULES : []).forEach(rule => { if (rule.re.test(orders)) { if (rule.attack) flags.attack = true; if (rule.defend) flags.defend = true; } });
     /* люди действуют сами: проход по персонажам до расчёта боёв, их решения идут в механику */
-    let npcOut = null;
+    let npcOut = null, pre = null;
+    /* ход «до события»: сначала ведущий решает, где остановиться, — потом механика считает ровно это время */
+    if (untilEv) {
+      setBusy(true, 'Gemini: время идёт до следующего события…');
+      try { pre = await aiUntil(newClock); } catch (e) { throw aiStop(e, 'ход до события'); }
+      const maxC = newClock; newClock = inPeriod(pre && pre.stop_at, S.clock, maxC);
+      if (Date.parse(newClock) - Date.parse(S.clock) < 10 * 60e3) newClock = new Date(Date.parse(S.clock) + 10 * 60e3).toISOString();
+      step = stepOf();
+      if (S.npc_flags) { if (S.npc_flags.attack) flags.attack = true; if (S.npc_flags.defend) flags.defend = true; }
+    }
     /* короткий ход с ИИ: решения людей придут вместе с итогом; на фронт сейчас действуют их решения прошлого хода */
-    const merged = !!AI && Date.parse(newClock) - Date.parse(S.clock) <= 864e5 + 1 && typeof aiAdvanceWithNPCs === 'function';
+    const merged = !untilEv && !!AI && Date.parse(newClock) - Date.parse(S.clock) <= 864e5 + 1 && typeof aiAdvanceWithNPCs === 'function';
     if (merged && S.npc_flags) { if (S.npc_flags.attack) flags.attack = true; if (S.npc_flags.defend) flags.defend = true; }
-    if (AI && !merged && typeof aiNPCs === 'function') {
+    if (AI && !merged && !untilEv && typeof aiNPCs === 'function') {
       setBusy(true, 'Gemini: люди принимают решения…');
       try { npcOut = applyNPCs(await aiNPCs(S.clock, newClock), newClock, flags); }
       catch (e) { throw aiStop(e, 'решения людей'); }
@@ -832,7 +846,8 @@ async function advance() {
     if (AI) {
       setBusy(true, 'Gemini: итог хода и донесения…');
       try {
-        if (merged) { r = await aiAdvanceWithNPCs(step, newClock); const nf = {}; npcOut = applyNPCs({ npcs: r && r.npcs }, newClock, nf); S.npc_flags = nf; }
+        if (pre) { r = pre; const nf = {}; npcOut = applyNPCs({ npcs: r && r.npcs }, newClock, nf); S.npc_flags = nf; }
+        else if (merged) { r = await aiAdvanceWithNPCs(step, newClock); const nf = {}; npcOut = applyNPCs({ npcs: r && r.npcs }, newClock, nf); S.npc_flags = nf; }
         else { r = await aiAdvance(step, newClock); S.npc_flags = null; }
         src = 'gemini'; AI_LAST = 'работает';
       }
@@ -940,7 +955,8 @@ function renderTime() {
   document.querySelectorAll('#tseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.ui.step ? 'true' : 'false'));
   if (S.ui.step === 'to' && !(S.ui.target && Date.parse(S.ui.target) > Date.parse(S.clock))) S.ui.step = S.ui.prevStep || 'day';
   $('#calBtn').classList.toggle('on', S.ui.step === 'to');
-  $('#tnext').textContent = (S.ui.step === 'to' ? 'к ' : 'до ') + fmtDate(addStep(S.clock, S.ui.step)) + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
+  if (S.ui.step === 'event') $('#tnext').textContent = 'до первого донесения, не дальше ' + fmtDate(addStep(S.clock, 'month'));
+  else $('#tnext').textContent = (S.ui.step === 'to' ? 'к ' : 'до ') + fmtDate(addStep(S.clock, S.ui.step)) + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
 }
 
 /* голосовой ввод: речь браузера (Chrome, Edge), по-русски; текст появляется в поле, отправляете вы сами */

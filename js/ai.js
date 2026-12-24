@@ -176,16 +176,30 @@ function ctxJSON(toISO) {
 
 /* короткий ход (до суток): модель думает меньше, отвечает быстрее */
 function shortStep(toISO) { return Date.parse(toISO) - Date.parse(S.clock) <= 864e5 + 1; }
-async function callAI(prompt, think) {
+async function callAI(prompt, think, role) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 300000);
   try {
-    const res = await AI(prompt, { cache: false, modelTier: 'default', signal: ctl.signal, think });
+    const res = await AI(prompt, { cache: false, modelTier: 'default', signal: ctl.signal, think, role });
     if (res && res.truncated) throw new Error('ответ ведущего обрезан');
     return extractJSON(res && res.text);
   } finally { clearTimeout(timer); }
 }
 
+/* ход «до события»: ведущий сам прокручивает время и останавливается на первом, что требует правителя */
+async function aiUntil(maxISO) {
+  const orders = S.pending.length ? S.pending.map((o, i) => (i + 1) + '. ' + o.text).join('\n') : '(приказов в очереди нет)';
+  const prompt = GM_RULES + '\n\n' + ADV_SCHEMA +
+    '\n\nДОПОЛНИТЕЛЬНО В ЭТОМ ЖЕ ОТВЕТЕ — ПОСТУПКИ ЛЮДЕЙ. ' + NPC_RULES.replace(/^Ты ведёшь людей[^\n]*\n/, '').replace(/ФОРМАТ — только JSON:\n/, 'Верни их полем "npcs" того же JSON: ') +
+    '\n\nХОД «ДО СОБЫТИЯ». Время идёт от текущей даты вперёд, но не дальше ' + fmtDT(maxISO) + '. Останови его в ПЕРВЫЙ момент, когда до правителя доходит что-то от его людей или нужно его решение: любое донесение или обращение его людей (штаб, министры, командиры, разведка, сеть), просьба о встрече, ультиматум, бой у важного города, послание от соседа или противника. Новости мира, которые Сенегала прямо не касаются (встречи послов в других странах и т.п.), время не останавливают. Если до предела ничего такого не случилось — остановись на пределе.' +
+    ' Поле "stop_at": "ГГГГ-ММ-ДД ЧЧ:ММ" — точный момент остановки (минуты любые, как в жизни). summary и dispatches — только о времени до stop_at; последнее донесение — то самое, на котором время остановилось.' +
+    '\n\nТЕКУЩАЯ ДАТА: ' + fmtDT(S.clock) +
+    '\nПРИКАЗЫ ИГРОКА, ОЖИДАЮЩИЕ ИСПОЛНЕНИЯ:\n' + orders +
+    '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON(maxISO) +
+    '\n\nЛЮДИ (JSON):\n' + npcCtx(S.clock, maxISO) +
+    '\n\nВерни один JSON: stop_at, поля хода и поле npcs.';
+  return callAI(prompt, null, 'long');
+}
 /* короткий ход — один запрос: итог хода и поступки людей приходят вместе (меньше расход дневного лимита) */
 async function aiAdvanceWithNPCs(step, newClock) {
   const orders = S.pending.length ? S.pending.map((o, i) => (i + 1) + '. ' + o.text).join('\n') : '(приказов в очереди нет)';
@@ -197,7 +211,7 @@ async function aiAdvanceWithNPCs(step, newClock) {
     '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON(newClock) +
     '\n\nЛЮДИ (JSON):\n' + npcCtx(S.clock, newClock) +
     '\n\nСимулируй период от текущей даты до новой. Верни один JSON: поля хода и поле npcs.';
-  return callAI(prompt, 'low');
+  return callAI(prompt, 'low', 'short');
 }
 /* поворотное событие по запросу (режим разработчика): окно посреди экрана */
 async function aiEvent() {
@@ -213,7 +227,7 @@ async function aiAdvance(step, newClock) {
     '\nПРИКАЗЫ ИГРОКА, ОЖИДАЮЩИЕ ИСПОЛНЕНИЯ:\n' + orders +
     '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON(newClock) +
     '\n\nСимулируй период от текущей даты до новой. Верни JSON по формату хода.';
-  return callAI(prompt, shortStep(newClock) ? 'low' : null);
+  return callAI(prompt, shortStep(newClock) ? 'low' : null, shortStep(newClock) ? 'short' : 'long');
 }
 
 const GM_SCHEMA = `ТЫ ОТВЕЧАЕШЬ ИГРОКУ ВНЕ ИГРЫ — как ведущий, а не как персонаж. Персонажи этого разговора не слышат, время не идёт, мир не меняется.
@@ -227,7 +241,7 @@ async function aiGM(text) {
     '\n\nТЕКУЩАЯ ДАТА: ' + fmtDT(S.clock) +
     '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON() +
     '\n\nИГРОК ПИШЕТ ВЕДУЩЕМУ:\n«' + text.replace(/[\u0000-\u001f]/g, ' ') + '»\n\nВерни JSON.';
-  return callAI(prompt);
+  return callAI(prompt, 'minimal', 'chat');
 }
 
 async function aiChat(text, to) {
@@ -236,11 +250,11 @@ async function aiChat(text, to) {
     '\n\nТЕКУЩАЯ ДАТА: ' + fmtDT(S.clock) +
     '\nПРИКАЗЫ В ОЧЕРЕДИ:\n' + (S.pending.length ? S.pending.map(o => '- ' + o.text).join('\n') : '(нет)') +
     '\n\nСОСТОЯНИЕ (JSON):\n' + ctxJSON() +
-    (who ? '\n\nСАРРА ОБРАЩАЕТСЯ ЛИЧНО К: ' + who.name + ' (' + (who.role || '') + '). Отвечает прежде всего он(а); другие — только если присутствуют и это уместно.'
+    (who ? '\n\nСАРРА ОБРАЩАЕТСЯ ЛИЧНО К: ' + who.name + ' (' + (who.role || '') + '). Это личный разговор с глазу на глаз: отвечает ТОЛЬКО он(а), одна реплика или несколько от него же; других людей в replies нет.'
       : /^c:/.test(to || '') ? '\n\nСАРРА ОБРАЩАЕТСЯ К ПРАВИТЕЛЬСТВУ СТРАНЫ ' + to.slice(2) + ' (' + (typeof chatOf === 'function' ? chatOf(to).name + ', ' + chatOf(to).sub : '') + '). Отвечает их представитель (посол, губернатор, чиновник) — в интересах своей страны, а не Сенегала; ответ может прийти не сразу, быть уклончивым или требовать встречных условий. В who — его должность и страна.'
       : '\n\nСАРРА ОБРАЩАЕТСЯ КО ВСЕМУ ШТАБУ: отвечает тот, кто знает.') +
     '\n\nРЕПЛИКА ИСМАИЛА САРРЫ:\n«' + text.replace(/[\u0000-\u001f]/g, ' ') + '»\n\nВерни JSON по формату диалога.';
-  return callAI(prompt, 'low');
+  return callAI(prompt, 'minimal', 'chat');
 }
 
 /* ============================================================
@@ -283,7 +297,7 @@ function worldCtx(fromISO, toISO) {
 }
 async function aiWorld(fromISO, toISO) {
   const prompt = WORLD_RULES + '\n\nОБСТАНОВКА (JSON):\n' + worldCtx(fromISO, toISO) + '\n\nЧто произошло за период? Верни JSON.';
-  return callAI(prompt);
+  return callAI(prompt, null, 'long');
 }
 
 /* ============================================================
@@ -316,7 +330,7 @@ function npcCtx(fromISO, toISO) {
   });
 }
 async function aiNPCs(fromISO, toISO) {
-  return callAI(NPC_RULES + '\n\nОБСТАНОВКА (JSON):\n' + npcCtx(fromISO, toISO) + '\n\nЧто сделал каждый? Верни JSON.', shortStep(toISO) ? 'low' : null);
+  return callAI(NPC_RULES + '\n\nОБСТАНОВКА (JSON):\n' + npcCtx(fromISO, toISO) + '\n\nЧто сделал каждый? Верни JSON.', shortStep(toISO) ? 'low' : null, shortStep(toISO) ? 'short' : 'long');
 }
 /* применение: журнал персонажа, донесения, флаги для механики фронта, сдвиги показателей */
 function applyNPCs(res, toISO, flags) {

@@ -11,7 +11,7 @@ const SAVE_KEY = 'senegal61_save_v1';
 const STATE_VERSION = 11;
 
 /* ---------- время ---------- */
-const STEP_LABEL = { hour: '1 час', day: '1 день', week: '1 неделя', month: '1 месяц', year: '1 год' };
+const STEP_LABEL = { hour: '1 час', day: '1 день', week: '1 неделя', month: '1 месяц', event: 'До события', year: '1 год' };
 const STEP_HOURS = { hour: 1, day: 24, week: 168, month: 720, year: 8760 };
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const DOW = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];

@@ -457,9 +457,15 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 .olog .os{flex:none;font-size:11px;font-weight:700;color:var(--amber)}
 .olog.ok .os{color:#a9c495}.olog.bad .os{color:#e0a08e}
 @media (max-width:1180px){#slist{width:210px}}
-/* подписи городов Сенегала — так же, как города соседних стран */
-#map .S-labels .lb-mk:not(.l-big):not(.l-small):not(.l-cap):not(.weak):not(.net){fill:#fff;font-weight:700;font-size:10.5px;paint-order:stroke;stroke:#101315;stroke-width:3px;stroke-linejoin:round}
-#map .S-labels .lb-mk.cap:not(.l-cap){fill:#fff6dc;stroke-width:3.2px}
+/* города Сенегала — тем же знаком и подписью, что города соседних стран */
+#map .mk .csym{fill:#9aa2a6;stroke:#0c0e10;stroke-width:.8px}
+#map .mk .csym.ring{fill:#15181a;stroke:#c8cdc6;stroke-width:1.3px}
+#map .mk .csym.bigsym{fill:#eef0ec;stroke:#101315;stroke-width:1px}
 #maptip .thint{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;color:var(--faint)}
 #maptip .thint kbd{font:700 9.5px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid var(--line3);color:var(--dim);background:rgba(255,255,255,.04)}
 .iact.main{border-color:rgba(211,180,111,.5);color:var(--brass);margin:6px 0 4px}
+/* шаги времени: четыре в ряд, «До события» — отдельной строкой во всю ширину */
+.tseg{display:grid!important;grid-template-columns:repeat(4,1fr);min-width:0}
+.tseg button{padding:7px 2px;white-space:nowrap}
+.tseg button[data-k=event]{grid-column:1/-1;border-left:0}
+.trow{min-width:0}

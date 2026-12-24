@@ -13,7 +13,7 @@ function aiCfg() {
   try { return Object.assign({ provider: 'auto', key: '', model: '' }, JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}')); }
   catch (e) { return { provider: 'auto', key: '', model: '' }; }
 }
-function saveAiCfg(c) { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ provider: c.provider, key: c.key, model: c.model })); } catch (e) { } }
+function saveAiCfg(c) { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ provider: c.provider, key: c.key, model: c.model, turnModel: c.turnModel, chatModel: c.chatModel })); } catch (e) { } }
 
 /* понятное сообщение об ошибке запроса к Gemini */
 function geminiError(e, status, body) {
@@ -31,6 +31,10 @@ const GEMINI_MODEL = 'gemini-3.8-flash', GEMINI_LABEL = 'Gemini 3.8 Flash';
 /* запасные бесплатные модели Gemini: у каждой свой дневной лимит. Основная — первая; когда её лимит на сегодня кончился, ход идёт на следующей */
 const GEMINI_CHAIN = [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3-flash-preview', 'Gemini 3 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite'], ['gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite']];
 let GEMINI_CUR = GEMINI_CHAIN[0];
+/* разговор с людьми — быстрая лёгкая модель; ход — умнее */
+const GEMINI_CHAT_DEF = 'gemini-3.5-flash-lite', GEMINI_TURN_DEF = 'gemini-3.8-flash';
+/* примерные бесплатные лимиты (замеры осени 2026; точные — в AI Studio, у каждого проекта свои) */
+const GEMINI_LIM = { 'gemini-3.8-flash': '≈20 запросов в день', 'gemini-3.6-flash': '≈20 запросов в день', 'gemini-3.5-flash-lite': '≈500 запросов в день' };
 /* сутки лимита Google — по тихоокеанскому времени (сброс около 10:00 по Киеву) */
 const quotaDay = () => new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
 /* модель, у которой Google сообщил о дневном лимите, пропускается полчаса; потом основная пробуется снова — если сообщение было ошибочным, она сама вернётся */
@@ -54,11 +58,11 @@ async function geminiCheck(key) {
 }
 
 /* та же сигнатура, что у встроенного sample(): (prompt, {signal}) → {text, truncated} */
-let GEMINI_NO_THINKCFG = false;   // если модель не принимает настройку «глубины размышления», больше её не шлём
+const GEMINI_NO_THINK = new Set();   // модель|уровень, которые Google не принял   // если модель не принимает настройку «глубины размышления», больше её не шлём
 function makeGemini(key, model) {
   const once = async (prompt, opts, think) => {
     const gc = { responseMimeType: 'application/json', temperature: 1 };
-    if (think && !GEMINI_NO_THINKCFG) gc.thinkingConfig = { thinkingLevel: think };
+    if (think && !GEMINI_NO_THINK.has(model + '|' + think)) gc.thinkingConfig = { thinkingLevel: think };
     let res;
     try {
       res = await fetch(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent', {
@@ -73,15 +77,15 @@ function makeGemini(key, model) {
   const single = async function (prompt, opts) {
     const think = opts && opts.think;
     let { res, body } = await once(prompt, opts, think);
-    if (res.status === 400 && think && /thinking/i.test(body)) { GEMINI_NO_THINKCFG = true; ({ res, body } = await once(prompt, opts)); }
+    if (res.status === 400 && think && /thinking/i.test(body)) { GEMINI_NO_THINK.add(model + '|' + think); ({ res, body } = await once(prompt, opts)); }
     /* перегрузка на стороне Google — одна повторная попытка через пару секунд */
-    if (res.status === 503 || res.status === 500) { await new Promise(r => setTimeout(r, 2500)); ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think)); }
+    if (res.status === 503 || res.status === 500) { await new Promise(r => setTimeout(r, 2500)); ({ res, body } = await once(prompt, opts, GEMINI_NO_THINK.has(model + '|' + think) ? null : think)); }
     /* лимит в минуту: Google сам говорит, сколько подождать — ждём и повторяем; дневной лимит — сразу честная ошибка */
     for (let tries = 0; res.status === 429 && tries < 2; tries++) {
       if (isDailyQuota(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
       const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), wait = Math.min(65, m ? +m[1] + 1 : 30);
       for (let left = Math.ceil(wait); left > 0; left--) { if (typeof setBusy === 'function') setBusy(true, 'Gemini: лимит запросов в минуту, жду ' + left + ' с…'); await new Promise(r => setTimeout(r, 1000)); }
-      ({ res, body } = await once(prompt, opts, GEMINI_NO_THINKCFG ? null : think));
+      ({ res, body } = await once(prompt, opts, GEMINI_NO_THINK.has(model + '|' + think) ? null : think));
     }
     if (!res.ok) throw new Error(geminiError(null, res.status, body));
     const j = JSON.parse(body), c = (j.candidates || [])[0];
@@ -93,7 +97,10 @@ function makeGemini(key, model) {
   /* цепочка: первая модель, у которой сегодня ещё есть лимит */
   return async function (prompt, opts) {
     let last = null;
-    for (const m of GEMINI_CHAIN) {
+    /* своя модель для ходов и для разговоров (настройка); остальные — запасные */
+    const c = aiCfg(), fast = opts && (opts.role === 'chat' || opts.role === 'short'), want = fast ? (c.chatModel || GEMINI_CHAT_DEF) : (c.turnModel || GEMINI_TURN_DEF);
+    const order = [GEMINI_CHAIN.find(m => m[0] === want) || GEMINI_CHAIN[0]].concat(GEMINI_CHAIN.filter(m => m[0] !== want));
+    for (const m of order) {
       if (spentModels()[m[0]]) continue;
       GEMINI_CUR = m; model = m[0];
       try { return await single(prompt, opts); }
@@ -115,7 +122,7 @@ async function resolveAI() {
 }
 function aiBadgeText() {
   const c = aiCfg();
-  if (AI_SOURCE === 'gemini') return 'ведущий: ' + (GEMINI_CHAIN.find(m => !spentModels()[m[0]]) || GEMINI_CUR)[1] + (AI_LAST ? ' · ' + AI_LAST : '');
+  if (AI_SOURCE === 'gemini') { const w = c.turnModel || GEMINI_TURN_DEF, m = !spentModels()[w] ? GEMINI_CHAIN.find(x => x[0] === w) : GEMINI_CUR; return 'ведущий: ' + (m || GEMINI_CUR)[1] + (AI_LAST ? ' · ' + AI_LAST : ''); }
   return 'Gemini не подключён — ходы не делаются';
 }
 
@@ -128,7 +135,11 @@ function openAISettings() {
     const row = (label, ctl, hint) => { const r = el('label', 'airow'); r.append(el('span', 'ail', label), ctl); if (hint) r.append(el('small', 'aih', hint)); f.append(r); return ctl; };
     const key = document.createElement('input'); key.type = 'password'; key.value = c.key; key.placeholder = 'AIza…'; key.autocomplete = 'off'; key.spellcheck = false;
     row('Ключ Gemini API', key, 'Хранится только в этом браузере и не попадает в сохранение партии. Получить ключ: aistudio.google.com/apikey');
-    const st = el('p', 'aist', 'Основная модель: ' + GEMINI_LABEL + '. Когда её дневной лимит кончится, игра сама перейдёт на другую бесплатную модель Gemini. Проверка ключа — один короткий запрос.');
+    const mk = (cur, rec) => { const sel = document.createElement('select'); GEMINI_CHAIN.forEach(([id, lb]) => { const o = document.createElement('option'); o.value = id; o.textContent = lb + (id === rec ? ' — рекомендуется' : '') + (GEMINI_LIM[id] ? ' (' + GEMINI_LIM[id] + ')' : ''); sel.append(o); }); sel.value = cur || rec; return sel; };
+    const turnSel = mk(c.turnModel, GEMINI_TURN_DEF), chatSel = mk(c.chatModel, GEMINI_CHAT_DEF);
+    row('Модель для длинных ходов', turnSel, 'Неделя, месяц, ход до события. Здесь важнее ум. Когда дневной лимит кончится, игра сама перейдёт на 3.6 Flash, потом на Flash-Lite.');
+    row('Модель для разговоров и коротких ходов', chatSel, 'Чаты штаба, ходы на час и день. Здесь важнее скорость и запас запросов.');
+    const st = el('p', 'aist', 'Когда у выбранной модели кончится дневной лимит, игра сама перейдёт на другую бесплатную модель Gemini. Проверка ключа — один короткий запрос.');
     const bar = el('div', 'aibar');
     const check = el('button', 'aibtn', 'Проверить ключ'); check.type = 'button';
     check.onclick = async () => {
@@ -138,7 +149,7 @@ function openAISettings() {
     };
     const ok = el('button', 'aibtn main', 'Сохранить'); ok.type = 'button';
     ok.onclick = async () => {
-      saveAiCfg({ provider: 'gemini', key: key.value.trim(), model: GEMINI_MODEL }); AI_LAST = ''; try { if (key.value.trim() !== c.key) localStorage.removeItem('senegal61_ai_spent'); } catch (e) { }
+      saveAiCfg({ provider: 'gemini', key: key.value.trim(), model: GEMINI_MODEL, turnModel: turnSel.value, chatModel: chatSel.value }); AI_LAST = ''; try { if (key.value.trim() !== c.key) localStorage.removeItem('senegal61_ai_spent'); } catch (e) { }
       AI = await resolveAI(); renderAIBadge(); closeWin();
     };
     bar.append(check, ok);
