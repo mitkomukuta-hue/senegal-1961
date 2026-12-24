@@ -939,6 +939,7 @@ body.chat-open #chatTab{transform:translateX(100%)}
 #map .reg,#map .regb{stroke:rgba(18,20,22,.62);stroke-width:.75px}
 #map.ge-sen .reg,#map.ge-sen .regb{stroke-width:.9px}
 /* выбор провинции левым кликом — чёрный контур */
+#map .selprov-h{fill:none;stroke:rgba(225,215,185,.55);stroke-width:4.6px;stroke-linejoin:round;pointer-events:none}
 #map .selprov{fill:rgba(10,10,10,.14);stroke:#0b0c0d;stroke-width:2.2px;stroke-linejoin:round;pointer-events:none}
 /* страны вне театра: видимые границы между странами */
 #map .cty.far.far,#map.style-color .cty.far.far{stroke:#30373c;stroke-width:.7px}

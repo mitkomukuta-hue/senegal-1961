@@ -1265,6 +1265,8 @@ const MapView = (() => {
     if (selected.type === 'adm') { const pr = admData && admData.prov.find(x => x.id === selected.id); d = pr ? ringsD(pr.rings) : ''; }
     /* провинция и область: чёрный контур с лёгкой подсветкой (страна выделяется правым кликом) */
     const prov = ['region', 'nprov', 'adm'].includes(selected.type);
+    /* светлая подложка контура: у берега и вдоль проток чёрный контур иначе теряется на тёмной воде */
+    if (d && prov) sv('path', { d, class: 'selprov-h' }, ws);
     if (d) sv('path', Object.assign({ d, class: prov ? 'selprov' : 'selarea' }, selected.type === 'zone' ? { 'clip-path': 'url(#cSen)' } : {}), ws);
   }
 
