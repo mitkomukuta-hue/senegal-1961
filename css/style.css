@@ -1134,3 +1134,10 @@ body.chat-open{--chatw:440px}
 #map{transform-origin:0 0}
 
 #mapwrap{background:#13171a}
+
+/* словарик в сообщениях: пунктир под словом, пояснение при наведении */
+#chat .gl{border-bottom:1px dotted currentColor;cursor:help}
+/* «спросить ведущего»: неприметно, видно при наведении на сообщение */
+.askgm{border:0;background:none;color:var(--faint);font-size:12px;line-height:1;padding:0 0 0 6px;opacity:0;cursor:pointer;transition:opacity .15s}
+.msg:hover .askgm,.drow:hover .askgm,.askgm:focus{opacity:.8}
+@media (hover:none){.askgm{opacity:.45}}

@@ -314,6 +314,27 @@ function places() {
   return placeRx;
 }
 /* текст с местами-ссылками: щелчок показывает место на карте */
+/* словарик: непонятные названия и сокращения в донесениях — при наведении короткое пояснение (только общеизвестное) */
+const GLOSS_BASE = {
+  'УПА': 'Союз народов Анголы (UPA): повстанческое движение на севере Анголы, восстание против португальцев с марта 1961.',
+  'ФНО': 'Фронт национального освобождения Алжира: ведёт войну за независимость против Франции с 1954.',
+  'ОАС': 'Организация секретной армии: подпольная организация французских сторонников «французского Алжира», создана в 1961.',
+  'ООН': 'Организация Объединённых Наций.',
+  'Касабланкская группа': 'Объединение «радикальных» африканских государств (Гана, Гвинея, Мали, Марокко, Египет и др.), 1961.',
+  'Монровийская группа': 'Объединение «умеренных» африканских государств, сложилось на конференции в Монровии в мае 1961.'
+};
+function glossary() { return Object.assign({}, GLOSS_BASE, (typeof S !== 'undefined' && S && S.glossary) || {}); }
+function glossText(node, t) {
+  const G = glossary(), keys = Object.keys(G).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
+  if (!keys.length) { node.append(t); return; }
+  const rx = new RegExp('(^|[^А-Яа-яЁёA-Za-z])(' + keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![А-Яа-яЁёA-Za-z])', 'g');
+  let i = 0, m;
+  while ((m = rx.exec(t))) {
+    const st = m.index + m[1].length; if (st > i) node.append(t.slice(i, st));
+    const sp = el('span', 'gl', m[2]); sp.title = G[m[2]]; sp.tabIndex = 0; node.append(sp); i = st + m[2].length;
+  }
+  if (i < t.length) node.append(t.slice(i));
+}
 function richText(tag, text) {
   const p = el(tag, ''); const t = String(text == null ? '' : text), rx = places();
   let i = 0, m; rx.lastIndex = 0;
@@ -321,13 +342,23 @@ function richText(tag, text) {
     const prev = m.index ? t[m.index - 1] : ' ';
     if (/[А-Яа-яЁё\-]/.test(prev)) continue;
     const pl = placeMap[m[1]]; if (!pl) continue;
-    if (m.index > i) p.append(t.slice(i, m.index));
+    if (m.index > i) glossText(p, t.slice(i, m.index));
     const a = el('button', 'plink', m[0]); a.type = 'button'; a.title = 'Показать на карте: ' + pl[2];
     a.onclick = ev => { ev.stopPropagation(); MapView.focus(pl[0], pl[1], 160); if (window.innerWidth < 760) openChat(false); };
     p.append(a); i = m.index + m[0].length;
   }
-  if (i < t.length) p.append(t.slice(i));
+  if (i < t.length) glossText(p, t.slice(i));
   return p;
+}
+/* неприметная кнопка «спросить ведущего об этом сообщении» — видна при наведении */
+function askBtn(m) {
+  const b = el('button', 'askgm', '?'); b.type = 'button'; b.title = 'Спросить ведущего об этом сообщении';
+  b.onclick = ev => {
+    ev.stopPropagation(); setStaffTab('gm');
+    const src = (m.from || m.who || (m.kind === 'sum' ? 'Итог хода' : '')) , txt = String(m.headline ? m.headline + '. ' : '') + String(m.text || '');
+    const inp = $('#chatin'); inp.value = 'Про сообщение' + (src ? ' (' + src + ')' : '') + ': «' + (txt.length > 160 ? txt.slice(0, 160) + '…' : txt) + '» — '; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  };
+  return b;
 }
 function pinBtn(m) {
   const on = pins().includes(m.seq);
@@ -342,16 +373,18 @@ function msgEl(m, opt) {
   if (m.kind === 'sum') {
     const h = el('div', 'mh'); h.append(el('span', '', 'Итог хода · ' + fmtDT(m.time)));
     if (m.seq) h.append(pinBtn(m));
+    h.append(askBtn(m));
     d.append(h); if (m.headline) d.append(el('b', '', m.headline));
     d.append(richText('p', m.text));
   } else if (m.kind === 'disp') {
     const h = el('div', 'mh'); h.append(el('span', '', (m.channel ? m.channel + ' · ' : '') + m.from + ' · ' + (opt.date ? fmtDT(m.time) : fmtTime(m.time))));
-    const r = el('span', 'mr'); if (m.rel) r.append(el('span', 'rel', m.rel)); if (m.seq) r.append(pinBtn(m)); h.append(r);
+    const r = el('span', 'mr'); if (m.rel) r.append(el('span', 'rel', m.rel)); if (m.seq) r.append(pinBtn(m)); r.append(askBtn(m)); h.append(r);
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'npc') {
     const from = npcIdByName(m.who);
     if (from && portraitFor(from)) { d.classList.add('face'); d.append(avatar({ id: from, name: m.who })); }
-    d.append(el('div', 'mh', (m.who || 'Штаб') + (m.time ? ' · ' + fmtTime(m.time) : '')), richText('p', m.text));
+    const h = el('div', 'mh', (m.who || 'Штаб') + (m.time ? ' · ' + fmtTime(m.time) : '')); h.append(askBtn(m));
+    d.append(h, richText('p', m.text));
   } else if (m.kind === 'me') {
     d.append(el('div', 'mh', 'Сарра' + (m.to && !opt.thread ? ' → ' + m.to : '') + ' · ' + fmtTime(m.time)), el('p', '', m.text));
   } else if (m.kind === 'meooc') {
@@ -439,6 +472,7 @@ function dispRow(m) {
   const h = el('div', 'dh'); h.append(el('b', '', m.from || 'Штаб'), el('span', '', (m.channel ? m.channel + ' · ' : '') + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time))));
   if (m.rel) h.append(el('em', '', m.rel));
   if (m.seq) h.append(pinBtn(m));
+  h.append(askBtn(m));
   const body = el('div', 'db'); body.append(h, richText('p', m.text));
   r.append(avatar(p), body);
   return r;
@@ -892,6 +926,7 @@ async function advance() {
     const CLS = s => /сорван|не выполн|отказ|провал/.test(s) ? 'bad' : /выполн|исполн/.test(s) ? 'ok' : 'mid';
     S.orders_log = (S.orders_log || []).concat(S.pending.map((o, i) => { const x = ost[i] || {}; const st = str(x.status || 'отдан; итог не доложен', 40); return { text: o.text, t: newClock, status: st, note: str(x.note, 160), cls: CLS(st) }; })).slice(-60);
     S.pending = [];
+    if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     pushMsg({ kind: 'sum', src, time: newClock, headline: str(r.headline, 80), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' });
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, (() => { const dd = (Date.parse(newClock) - Date.parse(prevClock)) / 864e5; return dd > 8 ? 32 : dd > 1.5 ? 16 : 8; })()).forEach(d => {   /* за месяц донесений больше, чем за день */
       if (d && d.text) pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
