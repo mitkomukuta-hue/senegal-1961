@@ -128,5 +128,20 @@ const STATES_1961 = {
     army: { men: null, men_at: null, note: 'Армия создана при независимости (27.04.1961) из батальона Сьерра-Леоне Королевских западноафриканских пограничных сил; устроена по британскому образцу. Численность — нет данных.', chief: null, quality: null, equipment: null, air: null },
     foreign_forces: null, advisers: 'Британские офицеры (численность — нет данных).', budget: null, stability: null, support: null, alliances: 'Содружество.',
     src: ['en.wikipedia.org/wiki/Sierra_Leone_Armed_Forces']
+  },
+  TGO: {
+    army: { men: 250, men_at: 'до января 1963', note: 'Олимпио держит армию маленькой: около 250 солдат; бывших солдат французской армии не берёт. К маю 1963 — 550 при помощи Франции.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: null, budget: null, stability: 'Недовольство бывших солдат французской армии без работы.', support: null, alliances: null,
+    src: ['en.wikipedia.org/wiki/1963_Togolese_coup_d%27%C3%A9tat']
+  },
+  COG: {
+    army: { men: null, men_at: null, note: 'Армия создана 16 января 1961 из колониальных сил безопасности: младшие офицеры баконго и несколько старших французских офицеров. Численность — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Несколько французских старших офицеров.', budget: null, stability: null, support: null, alliances: 'Франция; Браззавильская группа.',
+    src: ['en.wikipedia.org/wiki/Armed_Forces_of_the_Republic_of_the_Congo']
+  },
+  FRA: {
+    army: { men: 51437, men_at: 'конец 1962, сухопутные войска за пределами Франции', note: 'Из них 27 000 европейцев; на 1963 планируется сократить до 37 525. Жандармерия за морем — 4153 (1962). В независимых государствах — технические советники: к концу 1963 останется 125 офицеров и 1330 сержантов. Расходы на заморские войска — 842 млн новых франков (1962).', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: null, budget: '842 млн новых франков на заморские военные службы (1962)', stability: null, support: null, alliances: null,
+    src: ['senat.fr, доклад № 43, 29.01.1963']
   }
 };

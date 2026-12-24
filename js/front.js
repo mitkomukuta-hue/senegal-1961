@@ -591,13 +591,35 @@ const FrontModel = (() => {
     return F;
   }
   /* изолиния v = level (marching squares) → кольца lon/lat; сглаживание с сохранением углов */
+  /* точка пересечения отрезка a–b с рекой из сети рек Африки (net.json): контуры войн проходят по воде */
+  let NETCUT = null;
+  function netRiverCut() {
+    const NET = typeof window !== 'undefined' && window.NET_DATA; if (!NET || !NET.rivers) return null;
+    if (!NETCUT) {
+      const bins = new Map(), C = 0.25, segs = [];
+      NET.rivers.forEach(r => { if (!(r.t >= 1 && r.t <= 3)) return; r.lines.forEach(l => { for (let i = 0; i + 1 < l.length; i++) segs.push([l[i], l[i + 1]]); }); });
+      segs.forEach((sg, n) => { const x0 = Math.floor(Math.min(sg[0][0], sg[1][0]) / C), x1 = Math.floor(Math.max(sg[0][0], sg[1][0]) / C), y0 = Math.floor(Math.min(sg[0][1], sg[1][1]) / C), y1 = Math.floor(Math.max(sg[0][1], sg[1][1]) / C);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ':' + y; (bins.get(k) || bins.set(k, []).get(k)).push(n); } });
+      NETCUT = { bins, segs, C };
+    }
+    const R = NETCUT;
+    return (a, b) => {
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = R.bins.get(Math.floor(m[0] / R.C) + ':' + Math.floor(m[1] / R.C)); if (!L) return null;
+      let best = null, bd = 9;
+      for (const n of L) { const [c0, d0] = R.segs[n], r0 = b[0] - a[0], r1 = b[1] - a[1], q0 = d0[0] - c0[0], q1 = d0[1] - c0[1], den = r0 * q1 - r1 * q0; if (!den) continue;
+        const t = ((c0[0] - a[0]) * q1 - (c0[1] - a[1]) * q0) / den, u = ((c0[0] - a[0]) * r1 - (c0[1] - a[1]) * r0) / den;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && Math.abs(t - 0.5) < bd) { bd = Math.abs(t - 0.5); best = [a[0] + t * r0, a[1] + t * r1]; } }
+      return best;
+    };
+  }
   function contours(F, level, opts) {
     level = level || 0; opts = opts || {};
     const { nx, ny, v, x0, y0, dx } = F;
     const val = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny) ? 1 : v[j * nx + i];
     const segs = [];
     const P = (i, j) => [x0 + i * dx, y0 + j * dx];
-    const lerp = (a, b, va, vb) => { const t = (level - va) / ((vb - va) || 1e-9); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    /* opts.cut(a, b): точка, где ребро сетки пересекает реку — граница сторон проходит по воде, а не посередине клетки */
+    const lerp = (a, b, va, vb) => { if (opts.cut && (va < level) !== (vb < level)) { const x = opts.cut(a, b); if (x) return x; } const t = (level - va) / ((vb - va) || 1e-9); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
     for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
       const a = val(i, j), b = val(i + 1, j), c = val(i + 1, j + 1), d = val(i, j + 1);
       const idx = (a < level ? 1 : 0) | (b < level ? 2 : 0) | (c < level ? 4 : 0) | (d < level ? 8 : 0);
@@ -757,7 +779,7 @@ const FrontModel = (() => {
     configure, cfg: () => CFG, toKm, toLL, dKm,
     INTEL, INTEL_TXT, intelOfConf, TIER_TXT, TIER_R, tierOf, word3, CROSSINGS, RIVER_EXTRA, CAT_TXT, rainy,
     subdivide, smoothKeep, sanitizeOpen, sanitizeRing, selfIntersects, normalize, pushSalient, projectT, sectorAt, intelAt, sectorInfo,
-    snapEnds, displayLine, enemyPolygon, orient, sideVote, ringHas, simplify, buildField, contours, riverCrossings, attackCost, roadAlong, riverLine, supply, cityContacts, isYellow, hue, lineKm, packPt
+    snapEnds, displayLine, enemyPolygon, orient, sideVote, ringHas, simplify, buildField, contours, netRiverCut, riverCrossings, attackCost, roadAlong, riverLine, supply, cityContacts, isYellow, hue, lineKm, packPt
   };
 })();
 if (typeof module !== 'undefined') module.exports = FrontModel;

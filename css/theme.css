@@ -496,3 +496,5 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 #map .lb-mk.l-cap:not(.dim){fill:#ddd8c8}
 
 #map .xing.xdead .xx{fill:none;stroke:#d0503c;stroke-width:2px;stroke-linecap:round;paint-order:stroke}
+/* подпись переправы: мелкая, но читается поверх реки */
+#map .lb-mk.l-small.l-xing{font-size:10px;font-weight:600;fill:#d9d6cb;stroke:#14181a;stroke-width:3.2px;letter-spacing:.2px}
