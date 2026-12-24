@@ -113,5 +113,20 @@ const STATES_1961 = {
     army: { men: null, men_at: null, note: 'Численность на 1961 — нет данных (в 1964 Национальная гвардия — 3000). Батальон в силах ООН в Конго.', chief: null, quality: null, equipment: null, air: null },
     foreign_forces: null, advisers: 'Американская военная миссия с 1951.', budget: null, stability: null, support: null, alliances: 'США; Монровийская группа.',
     src: ['en.wikipedia.org/wiki/Armed_Forces_of_Liberia']
+  },
+  AGO: {
+    army: { men: 6500, men_at: 'начало 1961, португальские войска в Анголе', note: 'Из них около 1500 из метрополии. Восстание: 4 февраля — нападение на тюрьмы Луанды; 15 марта — вторжение УПА (4000–5000 человек) на север. С 2 мая прибывают батальоны из метрополии, с 13 мая идут на север. В июне новый генерал-губернатор Деландеш.', chief: 'командующий сухопутными войсками Силва Фрейре (с июня 1961)', quality: null, equipment: null, air: null },
+    foreign_forces: 'Португальская армия.', advisers: null, budget: null, stability: 'Восстание на севере.', support: null, alliances: 'Португалия (Салазар).',
+    src: ['en.wikipedia.org/wiki/Angolan_War_of_Independence']
+  },
+  ZWE: {
+    army: { men: null, men_at: null, note: 'Армия Федерации Родезии и Ньясаленда: четыре африканских батальона (1-й и 2-й Королевские африканские стрелки, Северородезийский полк, Родезийские африканские стрелки); в 1961 добавлен белый 1-й батальон Родезийской лёгкой пехоты. Численность — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: null, budget: null, stability: null, support: null, alliances: 'Великобритания; премьер Федерации Рой Веленски.',
+    src: ['en.wikipedia.org/wiki/Federation_of_Rhodesia_and_Nyasaland']
+  },
+  SLE: {
+    army: { men: null, men_at: null, note: 'Армия создана при независимости (27.04.1961) из батальона Сьерра-Леоне Королевских западноафриканских пограничных сил; устроена по британскому образцу. Численность — нет данных.', chief: null, quality: null, equipment: null, air: null },
+    foreign_forces: null, advisers: 'Британские офицеры (численность — нет данных).', budget: null, stability: null, support: null, alliances: 'Содружество.',
+    src: ['en.wikipedia.org/wiki/Sierra_Leone_Armed_Forces']
   }
 };
