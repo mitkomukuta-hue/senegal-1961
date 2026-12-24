@@ -65,7 +65,7 @@ const ADV_SCHEMA = `ФОРМАТ ОТВЕТА ДЛЯ ХОДА «Далее» (в
  "known_metric_notes": {"treasury":"откуда цифра", ...},
  "truth_patch": {...},              // слияние в world_truth (кроме npcs, map, metrics); null удаляет ключ
  "npc_updates": {"id":{поля карточки}},
- "new_npcs": {"id":{карточка}},
+ "new_npcs": {"id":{карточка}},            // новые лица; в карточке обязательно: "sex":"m|f", "age":число, "origin":"wa (Чёрная Африка) | na (Северная Африка, Сахара) | eu (Европа, Америка)", "dress":"army|suit|trad|work"; "real":true, если это реальное историческое лицо
  "hidden_log_add": ["что произошло за спиной игрока", ...],
  "world_patch": {"npcs":{"id":{"log_add":[{"what":"что сделал","why":"почему","seen_as":"HIDDEN|RUMOR_OR_INTEL|CONFIRMED"}],"agenda":[…] (полная замена, если планы изменились),"goals":[…],"attitude":{…},"status":"…"}}, "timeline":[{"id":"tlN","status":"done|moved|cancelled|changed","new_date":"…","what":"…","note":"…"} или новое событие {"date","where","what"}], "lunite":{…слияние}, "assassination":{"done":true,"detail":"что произошло на самом деле"}, "countries":{"ISO":{"status":"код из коды_статусов","metropole":"кто управляет или null","name":"новое название, если сменилось","note":"что случилось"}}},   // см. правило 13
  "map_patch": {"truth":{"political":{…},"unite":{…},"friction":[…]}, "known":{"political":{…},"unite":{…},"friction":[…]}},   // см. правило 9

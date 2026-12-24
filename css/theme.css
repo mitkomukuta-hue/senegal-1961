@@ -306,7 +306,7 @@ body.map-narrow #mapwrap{right:calc(var(--chatw) + 32px)}
 .dlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .drow{display:flex;gap:12px;align-items:flex-start;padding:11px 14px}
 .drow+.drow{border-top:1px solid var(--line)}
-.drow .av{width:32px;height:32px;font-size:11px}
+.drow .av{width:40px;height:40px;font-size:11px}
 .drow .db{flex:1;min-width:0}
 .drow .dh{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--faint)}
 .drow .dh b{font-weight:700;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
@@ -422,7 +422,7 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 #slist .li:hover{background:rgba(255,255,255,.04)}
 #slist .li.on{background:var(--brassT);border-color:rgba(211,180,111,.4)}
 #slist .li.dispc .av{background:#5a3a32}
-#slist .li .av{width:32px;height:32px;font-size:10.5px;flex:none}
+#slist .li .av{width:40px;height:40px;font-size:10.5px;flex:none}
 #slist .av.ic{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#33403f;color:#d7dbd6;font-weight:700}
 #slist .lt{flex:1;min-width:0}
 #slist .lt b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -498,3 +498,12 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 #map .xing.xdead .xx{fill:none;stroke:#d0503c;stroke-width:2px;stroke-linecap:round;paint-order:stroke}
 /* подпись переправы: мелкая, но читается поверх реки */
 #map .lb-mk.l-small.l-xing{font-size:10px;font-weight:600;fill:#d9d6cb;stroke:#14181a;stroke-width:3.2px;letter-spacing:.2px}
+
+/* ---------- портреты ---------- */
+#convhead .photo{flex:none;width:54px;height:70px;padding:0;border-radius:9px;overflow:hidden;border:1px solid rgba(211,180,111,.35);background:#1a1d1f;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);transition:border-color .15s}
+#convhead .photo:hover{border-color:var(--brass)}
+#convhead .photo img{display:block;width:100%;height:100%;object-fit:cover}
+.conv .msg.npc.face{position:relative;margin-left:48px}
+.conv .msg.npc.face .av{position:absolute;left:-48px;top:0}
+.person img{display:block;width:min(100%,288px);aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:1px solid var(--line2);margin:0 auto 12px}
+.person p{text-align:center}
