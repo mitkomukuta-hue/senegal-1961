@@ -491,3 +491,7 @@ body.chat-open{--chatw:min(1180px,calc(100vw - 420px))}
 /* сёла и посёлки — мельче городов */
 #map .lb.l-small{font-size:9px;font-weight:600;stroke:#14181a;stroke-width:2.8px}
 #tnext:empty{display:none}
+/* подписи Сенегала — на ступень ярче соседей */
+#map .lb-mk.l-big:not(.dim){fill:#cfcec8}
+#map .lb-mk.l-small:not(.dim){fill:#c4c3bd}
+#map .lb-mk.l-cap:not(.dim){fill:#ddd8c8}
