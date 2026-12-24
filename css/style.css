@@ -381,7 +381,10 @@ body.chat-open #chatTab{transform:translateX(100%)}
 #map .trace.t-political .tbox{stroke:#c7a85a}#map .trace.t-political .tdot{fill:#c7a85a}
 #map .trace .tbox{animation:tr 2.4s ease-in-out infinite}
 @keyframes tr{50%{stroke-opacity:.3}}
-#map .pmark{fill:none;stroke:var(--brass);stroke-width:1.4px;animation:pm 1.2s ease-in-out 3}
+/* изменившийся узел: три вспышки кольца, затем кольцо гаснет; на общих видах (Африка, Западная Африка) не показывается */
+#map .pmark{fill:none;stroke:var(--brass);stroke-width:1.4px;animation:pm 1.2s ease-in-out 3,pmout .8s ease-out 3.6s forwards}
+@keyframes pmout{to{opacity:0}}
+#map.lv-afr .pmark,#map.lv-wa .pmark{display:none}
 #map .pmark.u{stroke:#8fb3c7}
 @keyframes pm{50%{stroke-opacity:.15}}
 #map .blockmark{fill:none;stroke:#a3b3a8;stroke-width:1.5px}
