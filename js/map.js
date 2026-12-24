@@ -298,7 +298,8 @@ const MapView = (() => {
     staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -28, lat: 4, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
     staticLabels.push({ text: 'ИНДИЙСКИЙ  ОКЕАН', lon: 66, lat: -14, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
     WA_LABELS.forEach(l => staticLabels.push({ text: l[0], lon: l[1], lat: l[2], cls: 'lb-cty', size: l[3], lv: ['wa'], prio: 4.6, fallback: true }));   /* запасная подпись, только если основная не поместилась */
-    /* вблизи (Западная Африка, Сенегал) океаны не подписываются: только на общем виде Африки */
+    /* на крупном приближении (Сенегал) океан не подписывается */
+    staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -19.1, lat: 14.6, cls: 'lb-sea', size: 11, lv: ['wa'], prio: 9, rot: -90 });
     /* у Сенегала, как у других стран, на среднем приближении названия нет */
     /* регіони й провінції не підписуються: назва — при наведенні та натисканні */
     const SEN = geo.wa.find(c => c.iso === 'SEN');
@@ -1700,10 +1701,13 @@ const MapView = (() => {
      затем каждый отрезок дробится со случайным изломом (как у береговой линии); общий абрис территории сохраняется */
   function hq(x, y, k) { return hash01(Math.round(x * 2000) * 0.7131 + Math.round(y * 2000) * 1.9173 + k * 17.31); }
   const jagMemo = new Map(), jagStat = [];
+  /* малые очаги (меньше ~3° в поперечнике): те же изломы, но мельче — иначе крупные клинья дают «крючки» во всю ширину очага */
+  JAG.afrSmall = Object.assign({}, JAG.afr, { coarse: 0.2, wedge: 0.8, salient: 0.1 });
+  function jagAfr(poly) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; poly.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); return Math.max(x1 - x0, y1 - y0) < 3 ? JAG.afrSmall : JAG.afr; }
   function jagLine(pts, J, border, bkey) {
     if (!pts || pts.length < 2) return pts || [];
     let sx = 0, sy = 0; for (const p of pts) { sx += p[0] * 1.37; sy += p[1] * 0.71; }
-    const key = (J === JAG.sen ? 's' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4);
+    const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4);
     const hit = jagMemo.get(key); if (hit) return hit.map(p => p.slice());
     const res = jagBuild(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
   }
@@ -1828,7 +1832,7 @@ const MapView = (() => {
     /* после последнего ключевого кадра конфликт живёт сам (worldsim.js) */
     const dyn = typeof WorldSim !== 'undefined' ? WorldSim.dynPoly(f, t) : undefined;
     if (dyn === null) return null;
-    if (dyn) return jagLine(dyn.concat([dyn[0]]), JAG.afr, f.clip ? clipRings(f.clip) : null, f.clip).slice(0, -1);
+    if (dyn) return jagLine(dyn.concat([dyn[0]]), jagAfr(dyn), f.clip ? clipRings(f.clip) : null, f.clip).slice(0, -1);
     const ks = f.keys; let i = 0;
     while (i < ks.length - 1 && dateMs(ks[i + 1][0]) <= t) i++;
     let poly = keyPoly(ks, i);
@@ -1837,7 +1841,7 @@ const MapView = (() => {
       poly = poly.map((p, j) => [p[0] + (q[j][0] - p[0]) * u, p[1] + (q[j][1] - p[1]) * u]);
     }
     let A = 0; for (let j = 0; j < poly.length; j++) { const p = poly[j], q = poly[(j + 1) % poly.length]; A += p[0] * q[1] - q[0] * p[1]; }
-    return Math.abs(A / 2) < 0.02 ? null : jagLine(poly.concat([poly[0]]), JAG.afr, f.clip ? clipRings(f.clip) : null, f.clip).slice(0, -1);
+    return Math.abs(A / 2) < 0.02 ? null : jagLine(poly.concat([poly[0]]), jagAfr(poly), f.clip ? clipRings(f.clip) : null, f.clip).slice(0, -1);
   }
   function frontMoved(f, t) { let last = null; f.keys.forEach((k, i) => { if (i && dateMs(k[0]) <= t) last = k[0]; }); return last; }
   function clipRings(key) {
