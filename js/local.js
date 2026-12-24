@@ -243,13 +243,13 @@ function localAdvance(step, newClock) {
       out.dispatches.push({ from: 'Мариам Н’Дяй', channel: 'устно', text: 'Курьеры ушли. Ответов пока нет — сеть отвечает медленно.', reliability: 'из первых рук' });
     }
   }
-  /* север: бои у Подора продолжаются; Сен-Луи не меняет владельца без штурма */
+  /* север: бои в Ферло продолжаются; Сен-Луи не меняет владельца без штурма */
   if (step !== 'hour' && chance(0.6)) {
     const z = ((S.player_known.map.political || {}).zones || {}).ferlo;
     const n = 1 + Math.floor(Math.random() * 3);
     out.map_patch.truth.zones = (out.map_patch.truth.zones || []).concat([{ id: 'ferlo', clashes: n + 1 }]);
-    out.map_patch.known.zones = (out.map_patch.known.zones || []).concat([{ id: 'ferlo', clashes: n, conf: 0.55, source: 'гарнизон Подора', delay_h: chance(0.5) ? 24 : 0 }]);
-    if (z && chance(0.5)) dispatches.push({ from: 'Гарнизон Подора', channel: 'радио', text: 'В песках к востоку снова бой. Связи с очагом по-прежнему нет; со слов пастухов, держатся.', reliability: 'со слов' });
+    out.map_patch.known.zones = (out.map_patch.known.zones || []).concat([{ id: 'ferlo', clashes: n, conf: 0.55, source: 'дружины в Ферло', delay_h: chance(0.5) ? 24 : 0 }]);
+    if (z && chance(0.5)) dispatches.push({ from: 'Дружины в Ферло', channel: 'радио', text: 'В песках к востоку снова бой. Связи с очагом по-прежнему нет; со слов пастухов, держатся.', reliability: 'со слов' });
   }
   /* входящие инициативы извне */
   const POOL = [

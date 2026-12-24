@@ -567,7 +567,10 @@ const MapView = (() => {
        кроме настоящих котлов (замкнутых рубежей) */
     const pockets = frontsOf(P()).filter(f => f.closed);
     const ringArea = r => { let A = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) A += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(A / 2); };
-    const keep = r => ringArea(r) >= 0.02 || pockets.some(f => f.points.some(q => inRing(q[0], q[1], r)));
+    /* островок поля целиком внутри зоны противника (захваченный город в ней) уже закрашен зоной — второй слой дал бы тёмное пятно */
+    const zPolys = Object.values(P().zones || {}).filter(z => z.polygon && z.status !== 'gov').map(z => z.polygon);
+    const inZone = r => zPolys.some(zp => r.every(q => inRing(q[0], q[1], zp) || !inRing(q[0], q[1], senRing)));
+    const keep = r => !inZone(r) && (ringArea(r) >= 0.02 || pockets.some(f => f.points.some(q => inRing(q[0], q[1], r))));
     const rings = r0.filter(r => cLat(r) >= 13.6).concat(r1.filter(r => cLat(r) < 13.6)).filter(keep);
     const closeR = r => (r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) ? r : r.concat([r[0]]);
     const jagR = rings.map(r => jagLine(closeR(r), JAG.sen, [senRing], 'SEN'));
@@ -1712,12 +1715,13 @@ const MapView = (() => {
     if ((rivIdx && (rivIdx.net || !(typeof window !== 'undefined' && window.NET_DATA))) || !GEO_DATA || !GEO_DATA.rivers) return rivIdx;
     const lines = [], bins = new Map(), C = 0.1;
     GEO_DATA.rivers.forEach(r => (r.lines || []).forEach(l => { if (l.length > 1) lines.push(l); }));
+    const geoN = lines.length;
     const NET = typeof window !== 'undefined' && window.NET_DATA; if (NET && NET.rivers) NET.rivers.forEach(r => { if (r.t >= 1 && r.t <= 3) r.lines.forEach(l => { if (l.length > 1) lines.push(l); }); });
     lines.forEach((l, li) => { for (let i = 0; i + 1 < l.length; i++) {
       const x0 = Math.floor(Math.min(l[i][0], l[i + 1][0]) / C) - 1, x1 = Math.floor(Math.max(l[i][0], l[i + 1][0]) / C) + 1, y0 = Math.floor(Math.min(l[i][1], l[i + 1][1]) / C) - 1, y1 = Math.floor(Math.max(l[i][1], l[i + 1][1]) / C) + 1;
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ':' + y; (bins.get(k) || bins.set(k, []).get(k)).push([li, i]); }
     } });
-    return (rivIdx = { lines, bins, C, net: !!(typeof window !== 'undefined' && window.NET_DATA) });
+    return (rivIdx = { lines, bins, C, geoN, net: !!(typeof window !== 'undefined' && window.NET_DATA) });
   }
   function nearRiver(p, J) {
     const R = riverIndex(); if (!R) return false; const T = (J === JAG.sen ? 0.015 : 0.03) * 1.2;
@@ -1779,8 +1783,10 @@ const MapView = (() => {
   }
   function riverProj(p, T) {
     const R = riverIndex(); const L = R && R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return null; let best = null, bd = T;
-    for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; best = q; } }
-    return best;
+    /* сначала русло из общей сети (его и рисуем на карте), geo — только если рядом его нет (Фалеме, Казаманс) */
+    let bg = null, dg = T;
+    for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (li < R.geoN) { if (d < dg) { dg = d; bg = q; } } else if (d < bd) { bd = d; best = q; } }
+    return best || bg;
   }
   function nearRiverT(p, T) {
     const R = riverIndex(); const L = R && R.bins.get(Math.floor(p[0] / R.C) + ':' + Math.floor(p[1] / R.C)); if (!L) return false;
@@ -1790,7 +1796,7 @@ const MapView = (() => {
   function jagLine(pts, J, border, bkey) {
     if (!pts || pts.length < 2) return pts || [];
     let sx = 0, sy = 0; for (const p of pts) { sx += p[0] * 1.37; sy += p[1] * 0.71; }
-    const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4);
+    const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4) + (riverIndex() && riverIndex().net ? 'n' : 'g');   /* реки общей сети приходят позже — без этого остаётся линия, привязанная к старому руслу */
     const hit = jagMemo.get(key); if (hit) return hit.map(p => p.slice());
     const res = jagRiverAware(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
   }
