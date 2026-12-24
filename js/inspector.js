@@ -373,6 +373,14 @@ function inspCountry(box, iso, viaMarker) {
   iRows(box, '', [['Режим', f.regime], ['Лидер', f.leader], ['Группа', f.congress], ['Города', caps.join(', ')]]);
   if (f.levers && f.levers.length) { const s = ib('div', 'isec'); s.append(ib('h6', '', 'Рычаги давления')); const ul = ib('ul', 'ilist'); f.levers.forEach(l => ul.append(ib('li', '', l))); s.append(ul); box.append(s); }
   iText(box, f.note);
+  const C = typeof STATES_1961 !== 'undefined' && STATES_1961[iso];
+  if (C) {
+    const nd = v => v == null || v === '' ? 'нет данных' : v, a = C.army || {};
+    iRows(box, 'Армия (июнь 1961)', [['Численность', a.men != null ? '≈ ' + a.men.toLocaleString('ru-RU') + ' чел.' + (a.men_at ? ' (' + a.men_at + ')' : '') : 'нет данных'], ['Командование', nd(a.chief)], ['Качество', nd(a.quality)], ['Вооружение', nd(a.equipment)], ['Авиация', nd(a.air)]]);
+    iText(box, a.note);
+    iRows(box, 'Государство', [['Иностранные войска', nd(C.foreign_forces)], ['Советники', nd(C.advisers)], ['Бюджет', nd(C.budget)], ['Стабильность', nd(C.stability)], ['Опора власти', nd(C.support)], ['Союзы', nd(C.alliances)]]);
+    if (C.src && C.src.length) iText(box, 'Источники: ' + C.src.join('; '), 'src');
+  }
   if (viaMarker && viaMarker.kind !== 'foreign') iRows(box, 'Узел', [[MapView.T.kind[viaMarker.kind] || 'узел', viaMarker.name], ['', viaMarker.note]]);
   const inis = Object.values(KP().initiatives || {}).filter(i => i.from === iso && i.status !== 'expired');
   if (inis.length) { const s = ib('div', 'isec'); s.append(ib('h6', '', 'Входящие инициативы')); inis.forEach(i => { const b = ib('button', 'idiff'); b.type = 'button'; b.append(ib('b', '', i.title), ib('span', '', MapView.T.ini[i.kind] + ' · ' + MapView.T.iniStatus[i.status])); b.onclick = () => openInspector('initiative', i.id); s.append(b); }); box.append(s); }

@@ -298,7 +298,7 @@ const MapView = (() => {
     staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -28, lat: 4, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
     staticLabels.push({ text: 'ИНДИЙСКИЙ  ОКЕАН', lon: 66, lat: -14, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
     WA_LABELS.forEach(l => staticLabels.push({ text: l[0], lon: l[1], lat: l[2], cls: 'lb-cty', size: l[3], lv: ['wa'], prio: 4.6, fallback: true }));   /* запасная подпись, только если основная не поместилась */
-    staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -19.1, lat: 14.6, cls: 'lb-sea', size: 11, lv: ['wa', 'sen'], prio: 9, rot: -90 });
+    /* вблизи (Западная Африка, Сенегал) океаны не подписываются: только на общем виде Африки */
     /* у Сенегала, как у других стран, на среднем приближении названия нет */
     /* регіони й провінції не підписуються: назва — при наведенні та натисканні */
     const SEN = geo.wa.find(c => c.iso === 'SEN');
@@ -473,7 +473,7 @@ const MapView = (() => {
     const g = svg.querySelector('.L-zones'), f = svg.querySelector('.L-fogz'); g.textContent = ''; f.textContent = '';
     zoneLabels = [];
     Object.values(P().zones || {}).forEach(z => {
-      const rings = polyOf(z); if (!rings || !z.name || z.status === 'uncertain') return;
+      const rings = polyOf(z); if (!rings || !z.name || z.status === 'uncertain' || z.status === 'occupied' || z.status === 'active_desert_resistance') return;
       const alts = interiorCands(rings).filter(q => inRing(q[0], q[1], senRing.concat([senRing[0]])));
       const c = alts[0] || interiorPoint(rings); if (!c) return;
       zoneLabels.push({ text: z.name, lon: c[0], lat: c[1], alts, cls: 'lb-zone z-' + z.status, size: 10.5, lv: ['sen'], prio: 2.5, sel: ['zone', z.id], poly: rings, poly2: [senRing] });
@@ -497,6 +497,8 @@ const MapView = (() => {
         const rs = polyOf(z); if (rs) { const jr = rs.map(r => jagLine(r.concat([r[0]]), JAG.sen, [senRing], 'SEN')); jr.forEach(r => senZoneJag.push(r)); const dj = jr.map(ringD).join(''); base.setAttribute('d', dj); sv('path', { d: dj, class: 'zfront' }, g); }
       }
       /* связь — не свойство территории: на карте не рисуется, только в подсказке и карточке */
+      /* земля противника — как остальная его территория: без своей подсказки и надписи, наведение попадает в область под ней */
+      if (base.classList.contains('enfill')) { base.style.pointerEvents = 'none'; return; }
       bindHit(base, 'zone', z.id, () => ({ t: z.name || 'Зона', l: [T.zone[z.status], battle && z.comms === 'cut' ? 'наши части внутри отрезаны, связи с Дакаром нет' : '', tipConf(z.conf) + (z.source ? ' · ' + z.source : '')] }));
     });
     /* туман разведки по участкам: заливка за такими участками приглушается маской (без вуалей и надписей) */
