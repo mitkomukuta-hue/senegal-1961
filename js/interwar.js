@@ -181,7 +181,9 @@ const InterWar = (() => {
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= s.nx || jj >= s.ny) continue;
           const n = jj * s.nx + ii; if (g[n] !== side) continue;
-          const w = cf.road[n] && !cf.dead[n] ? 1 : 3, nd = cur + w;
+          /* без дороги шаг тем дороже, чем труднее местность (пустыня, горы, болота): снабжение жмётся к дорогам и проходам;
+             на занятой чужой земле население враждебно — подвоз дороже */
+          const w = Math.round((cf.road[n] && !cf.dead[n] ? 1 : 3 / Math.max(0.35, cf.move[n])) * (s.own[n] !== side ? 1.3 : 1)), nd = cur + Math.max(1, w);
           if (nd < d[n]) { d[n] = nd; (buckets[nd] = buckets[nd] || []).push(n); }
         }
       }
