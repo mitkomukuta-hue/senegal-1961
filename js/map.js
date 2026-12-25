@@ -1617,6 +1617,8 @@ const MapView = (() => {
     const r = wrapRect(); if (!r.width || !r.height) return;
     if (Math.abs(r.width - W) < 1 && Math.abs(r.height - H) < 1) return;
     if (ovOn) { clearCss(); setOverscan(false); }
+    /* левый верхний край карты неподвижен: при выезде штаба карта сужается справа, а картинка не прыгает на полэкрана */
+    if (W && H && cam && cam.s) cam = { x: cam.x + (r.width - W) / (2 * cam.s), y: cam.y + (r.height - H) / (2 * cam.s), s: cam.s };
     W = r.width; H = r.height; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); cam = clampCam(cam); quickFrame(); fullScreen();
   }
 
