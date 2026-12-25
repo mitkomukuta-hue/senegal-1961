@@ -1040,11 +1040,17 @@ async function advance() {
     S.pending = [];
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     pushMsg({ kind: 'sum', src, time: newClock, headline: str(r.headline, 80), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' });
+    /* повторы: одно и то же донесение может прийти дважды — от ведущего и в поступке человека, или ведущий перепишет
+       прошлое донесение. Почти совпадающий текст (по словам) с донесениями этого хода и последними 40 не добавляется. */
+    const wset = t => new Set(String(t || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(w => w.length > 2));
+    const seenD = S.chat.filter(m => m.kind === 'disp').slice(-40).map(m => wset(m.text));
+    const dupD = t => { const a = wset(t); if (a.size < 4) return false; return seenD.some(b => { let k = 0; a.forEach(w => { if (b.has(w)) k++; }); return k / Math.min(a.size, b.size) >= 0.75; }); };
+    const pushD = m => { if (dupD(m.text)) { S.hidden_log.push({ t: newClock, what: 'Повтор донесения не показан: ' + str(m.text, 120) }); return; } seenD.push(wset(m.text)); pushMsg(m); };
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, (() => { const dd = (Date.parse(newClock) - Date.parse(prevClock)) / 864e5; return dd > 8 ? 32 : dd > 1.5 ? 16 : 8; })()).forEach(d => {   /* за месяц донесений больше, чем за день */
-      if (d && d.text) pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
+      if (d && d.text) pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
     });
-    (mech && mech.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
-    (npcOut && npcOut.dispatches || []).forEach(d => pushMsg({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
+    (mech && mech.dispatches || []).forEach(d => pushD({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
+    (npcOut && npcOut.dispatches || []).forEach(d => pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
     /* войны Сенегала со странами: куда бьют наши и противник в следующий ход (замысел ведущего по приказам игрока) */
     (Array.isArray(r.our_war_ops) ? r.our_war_ops : []).forEach(o => {
       const iw = o && S.world_truth.iwars && S.world_truth.iwars[o.war]; if (!iw || iw.ended || (iw.a !== 'SEN' && iw.b !== 'SEN')) return;
