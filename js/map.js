@@ -1547,8 +1547,9 @@ const MapView = (() => {
         if (t >= 1) { fly = null; tgt = null; } else more = true;
       } else if (tgt) {
         /* сглаженный зум к курсору: экспоненциальное приближение к цели, якорь под курсором неподвижен */
-        const k = 1 - Math.exp(-(now - (tgt.t || now)) / 32); tgt.t = now;
-        const ls = Math.log(cam.s) + (Math.log(tgt.s) - Math.log(cam.s)) * Math.min(1, k || 0.25);
+        /* время кадра rAF бывает раньше момента прокрутки колеса: отрицательный шаг на миг отдалял карту */
+        const dt = now - (tgt.t || now), k = dt > 0 ? 1 - Math.exp(-dt / 32) : 0.25; tgt.t = Math.max(now, tgt.t || now);
+        const ls = Math.log(cam.s) + (Math.log(tgt.s) - Math.log(cam.s)) * Math.min(1, k);
         const s = Math.exp(ls);
         cam = clampCam({ x: tgt.wx - (tgt.sx - W / 2) / s, y: tgt.wy - (tgt.sy - H / 2) / s, s });
         if (Math.abs(Math.log(tgt.s / cam.s)) < 0.002) tgt = null; else more = true;
