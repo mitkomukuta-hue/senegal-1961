@@ -106,6 +106,10 @@ async function devSkip(years) {
   S.ui.prevStep = S.ui.step === 'to' ? S.ui.prevStep : S.ui.step; S.ui.step = 'to'; S.ui.target = d.toISOString(); renderTime();
   await advance();
 }
+const MST_KEY = 'senegal1961_mapstyle';
+const MAP_STYLES = ['Обычный (как сейчас)', 'Чуть темнее', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки'];
+const mapStyle = () => { let v = 0; try { v = +localStorage.getItem(MST_KEY) || 0; } catch (e) { } return v >= 0 && v < MAP_STYLES.length ? v : 0; };
+function applyMapStyle() { const c = document.documentElement.classList; for (let i = 1; i < MAP_STYLES.length; i++) c.toggle('mst-' + i, mapStyle() === i); }
 function openSettings() {
   openWin(box => {
     box.append(winHead('Настройки', 'временная база: позже будет переделано'));
@@ -136,6 +140,11 @@ function openSettings() {
     fs.onchange = () => { try { localStorage.setItem('senegal1961_mapfont', fs.value); } catch (e) { } applyMapFont(); showPrev(); document.fonts && document.fonts.ready.then(() => renderMap(false)); renderMap(false); };
     showPrev();
     const fl = el('label', 'setrow'); fl.append(el('span', '', 'Шрифт названий стран'), fs); mf.append(fl, prev);
+    const ms = document.createElement('select'); ms.className = 'setsel';
+    MAP_STYLES.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; ms.append(o); });
+    ms.value = mapStyle(); ms.onchange = () => { try { localStorage.setItem(MST_KEY, ms.value); } catch (e) { } applyMapStyle(); };
+    const ml = el('label', 'setrow'); ml.append(el('span', '', 'Стиль карты'), ms); mf.append(ml);
+    mf.append(el('p', 'dim', 'Меняется сразу: закройте окно и посмотрите карту.'));
 
     const d = sec('Режим разработчика');
     const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = devOn();
@@ -1181,7 +1190,7 @@ function boot(data) {
   $('#flagBtn').onclick = openCountry;
   $('#aibadge').onclick = openSettings;
   $('#newsBtn').onclick = openNews; renderNewsBadge();
-  applyMapFont(); if (document.fonts) document.fonts.ready.then(() => renderMap(false));
+  applyMapStyle(); applyMapFont(); if (document.fonts) document.fonts.ready.then(() => renderMap(false));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (S.ui.step === 'year') S.ui.step = 'month';
   document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => setStaffTab(b.dataset.t); });
   document.querySelectorAll('#cmode button').forEach(b => { b.onclick = () => { staffMode = b.dataset.m; renderStaff(true); $('#chatin').focus(); }; });
