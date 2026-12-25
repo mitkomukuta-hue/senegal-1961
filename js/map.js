@@ -245,7 +245,12 @@ const MapView = (() => {
     gWorld.appendChild(svg.querySelector('.L-admb')); gWorld.appendChild(bordersG); gWorld.appendChild(svg.querySelector('.afr-outline'));
     /* контуры провинций соседей Сенегала — копия без кликов, поверх рек (сами провинции ниже — для наведения) */
     const gNpb = layer('L-npb lod-wa');
-    geo.nprov.forEach(p => sv('path', { d: nprovD[p.id], class: 'npb' }, gNpb));
+    /* общие границы — один раз (без двойного пунктира), по госгранице не дублируются; по реке — сплошные */
+    geo.nprov.forEach(p => {
+      if (!p.lines && !p.rlines) { sv('path', { d: nprovD[p.id], class: 'npb' }, gNpb); return; }
+      if (p.lines && p.lines.length) sv('path', { d: p.lines.map(lineD).join(''), class: 'npb' }, gNpb);
+      if (p.rlines && p.rlines.length) sv('path', { d: p.rlines.map(lineD).join(''), class: 'npb riv' }, gNpb);
+    });
     /* контуры областей поверх заливки противника: границы читаются, области кликабельны */
     const gRegB = layer('L-regb');
     (geo.regions || []).forEach(r => sv('path', { d: ringsD(r.rings), class: 'regb' }, gRegB));
@@ -1335,7 +1340,7 @@ const MapView = (() => {
           if (found) { p = found[0]; size = found[1]; w = textW(l.text, size, ls); h = size + 3; }
         }
         /* название страны: кегль и разрядка по ширине территории на широте подписи, без выхода за границу */
-        let lsp = null, lrot = 0, lines2 = null;
+        let lsp = null, lrot = 0, lines2 = null, force = false;
         if (l.cls.indexOf('lb-cty') === 0 && l.poly && l.anchor) {
           /* название страны: якорь — самая «внутренняя» точка территории; кегль — по ширине территории на этой широте, симметрично от якоря;
              разрядка умеренная (не больше 0,14 кегля), чтобы буквы не распадались */
@@ -1352,7 +1357,7 @@ const MapView = (() => {
           /* сначала строго по якорю; если не влезает — по центру той же строки территории (не к краю) */
           /* оба варианта (по якорю и по центру строки) — берётся тот, где кегль крупнее: подпись по середине территории, а не у края */
           /* подпись стороны не сползает с места и не сжимается: не помещается — не пишется */
-          const fac = l.cls.indexOf('lb-fac') >= 0, dys = fac ? [0] : [0, -0.5, 0.5, -1, 1], szMin = fac ? 11 : 8, szMax = fac ? 16 : 17;
+          const fac = l.cls.indexOf('lb-fac') >= 0, dys = fac ? [0] : [0, -0.5, 0.5, -1, 1], szMin = fac ? 11 : 8, szMax = fac ? 16 : whole ? 24 : 17;
           /* длинное название из двух слов можно писать в две строки: так оно крупнее и по центру, а не мелко в одну */
           const vars = [[l.text]];
           if (!fac && l.text.length > 9) { const cuts = []; for (let i = 1; i < l.text.length - 1; i++) if (l.text[i] === ' ' || l.text[i] === '-') cuts.push(i); if (cuts.length) { const mid = l.text.length / 2, ci = cuts.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))[0]; vars.push([l.text.slice(0, ci + (l.text[ci] === '-' ? 1 : 0)).trim(), l.text.slice(ci + 1).trim()]); } }
@@ -1397,7 +1402,12 @@ const MapView = (() => {
           const rb = rotatedLabel(l, inside, r => hits(r, LM !== 'old'));
           if (rb && !(fac && rb[2] < szMin) && (!best ? rb[7] >= 3 : (rb[7] >= 5 && rb[2] >= best[2] + 3))) { p = [rb[0], rb[1]]; size = Math.min(rb[2], szMax); lsp = rb[3]; w = rb[4]; h = rb[5]; lrot = rb[6]; }
           else if (best) { p = [best[0], best[1]]; size = best[2]; lsp = best[3]; w = best[6]; h = best[7]; if (best[5].length > 1) lines2 = best[5]; }
-          else continue;
+          else if (whole) {
+            /* название не пропадает: если нигде не помещается целиком — мелко по середине страны (кроме совсем крошечных на этом зуме) */
+            const ww = ctyW(l.text, szMin, 0.6, / dep/.test(l.cls)), bw = bb[2] - bb[0];
+            if (bw < ww * 0.75 || !inside(p0[0], p0[1])) continue;
+            p = p0; size = szMin; lsp = 0.6; w = ww; h = szMin + 3; force = true;
+          } else continue;
         }
         /* подпись без своей области (например «кто против кого»): первая свободная из точек-кандидатов */
         if (l.alts && !l.poly) {
@@ -1408,12 +1418,12 @@ const MapView = (() => {
         if (r.x + r.w < 0 || r.x > W || r.y > H || r.y + r.h < 0) continue;
         if (!l.text) { empty++; continue; }
         /* подпись рисуется, только если вся её рамка внутри своей области */
-        if (l.poly && !lrot) {
+        if (l.poly && !lrot && !force) {
           const pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], [p[0], p[1]]].map(q => s2ll(q[0], q[1]));
           if (!pts.every(q => inRings(q[0], q[1], l.poly) && (!l.poly2 || inRings(q[0], q[1], l.poly2)))) { outside++; continue; }
         }
         const isCty = l.cls.indexOf('lb-cty') === 0;
-        if (hits(r, isCty && lblMode() !== 'old') || dupe(l.text, p[0], p[1])) continue;
+        if ((!force && hits(r, isCty && lblMode() !== 'old')) || dupe(l.text, p[0], p[1])) continue;
         if (isCty && lblMode() === 'hide') ctyRects.push(r);
         seenText.push([l.text, p[0], p[1]]);
         drawn++;
@@ -1701,6 +1711,8 @@ const MapView = (() => {
     adm.prov.forEach(p => {
       const el = sv('path', { d: ringsD(p.rings), class: 'adm' + (p.nb ? ' nb' : '') }, ga);
       if (p.lines && p.lines.length) sv('path', { d: p.lines.map(lineD).join(''), class: 'admb' + (p.nb ? ' nb' : '') }, gb);
+      /* участки границы по реке — сплошной линией */
+      if (p.rlines && p.rlines.length) sv('path', { d: p.rlines.map(lineD).join(''), class: 'admb riv' + (p.nb ? ' nb' : '') }, gb);
       const cname = countryNameNow(p.iso, (cb.foreign && cb.foreign(p.iso) || {}).name || countryName(p.iso));
       bindHit(el, 'adm', p.id, () => ({ t: p.name, l: ['провинция · ' + cname] }));
       admLabels.push({ text: p.name, lon: p.label[0], lat: p.label[1], cls: 'lb-adm' + (p.nb ? ' nb' : ''), size: 10, lv: ['wa', 'sen'], minppd: 45, prio: 8, nb: !!p.nb, sel: ['adm', p.id], poly: p.rings });
