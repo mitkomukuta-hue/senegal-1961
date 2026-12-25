@@ -631,7 +631,6 @@ function renderList() {
   const L = $('#slist'); L.textContent = '';
   const cur = curChat().id;
   const GR = [['top', ''], ['group', 'Группы'], ['own', 'Ваши люди'], ['enemy', 'Противник · через парламентёров'], ['foreign', 'Иностранцы · через послов'], ['state', 'Страны']];
-  { const nb = el('button', 'li newgrp'); nb.type = 'button'; nb.append(el('span', 'av ic', '+'), el('span', 'lt', 'Новая группа')); nb.onclick = () => openNewGroup(); L.append(nb); }
   GR.forEach(([g, title]) => {
     const items = chatList().filter(c => c.grp === g); if (!items.length) return;
     if (title) L.append(el('div', 'lgh', title));
@@ -652,6 +651,13 @@ function makeGroup(name, members) {
   const ok = members.filter(m => rosterList().some(x => x.id === m)).slice(0, 8); if (ok.length < 2) return null;
   const G = { id: 'g:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: str(name || 'Совещание', 60), members: ok };
   S.ui.groups = (S.ui.groups || []).concat([G]).slice(-20); return G;
+}
+/* групповой чат из ответа ведущего: собирается по ходу событий или когда правитель сам созывает людей */
+function applyGroupChat(r) {
+  if (!(r && r.group_chat && Array.isArray(r.group_chat.members))) return null;
+  const gc = r.group_chat, G = makeGroup(gc.name, gc.members.map(String)); if (!G) return null;
+  (Array.isArray(gc.messages) ? gc.messages : []).slice(0, 6).forEach(x => { const p = rosterList().find(q => q.id === String(x && x.who) || String(x && x.who || '').includes(surname(q.name))); if (p && G.members.includes(p.id) && x.text) pushMsg({ kind: 'npc', thr: G.id, who: p.name, text: str(x.text, 700) }); });
+  return G;
 }
 function openNewGroup() {
   openWin(box => {
@@ -969,6 +975,7 @@ async function sendChat() {
     /* групповой чат: отвечают только участники */
     if (cc.G) { const ms = cc.G.members.map(m => rosterList().find(x => x.id === m)).filter(Boolean); reps = reps.map(x => { const p = ms.find(q => String(x.who || '').includes(surname(q.name)) || x.who === q.id); return p ? Object.assign({}, x, { who: p.name }) : null; }).filter(Boolean); }
     reps.slice(0, cc.G ? 4 : 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
+    { const G = applyGroupChat(r); if (G) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Создан групповой чат «' + G.name + '» — он в списке, в разделе «Группы».' }); }
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
       const t = str(o && (o.text || o), 240); if (t && S.pending.length < 12) S.pending.push({ text: t });
     });
@@ -1103,10 +1110,7 @@ async function advance() {
       X[x.id] = { state: c.state === 'repaired' ? 'ok' : 'destroyed', at: newClock, by: str(c.by, 60) };
     });
     /* конференция по ходу событий: ведущий собрал людей — в штабе появляется групповой чат */
-    if (r.group_chat && Array.isArray(r.group_chat.members)) {
-      const gc = r.group_chat, G = makeGroup(gc.name, gc.members.map(String));
-      if (G) (Array.isArray(gc.messages) ? gc.messages : []).slice(0, 6).forEach(x => { const p = rosterList().find(q => q.id === String(x && x.who) || String(x && x.who || '').includes(surname(q.name))); if (p && G.members.includes(p.id) && x.text) pushMsg({ kind: 'npc', thr: G.id, who: p.name, text: str(x.text, 700) }); });
-    }
+    applyGroupChat(r);
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200) });
     /* война кончилась — событие на экране */
     try {

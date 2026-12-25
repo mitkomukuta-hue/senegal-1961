@@ -85,6 +85,7 @@ const CHAT_SCHEMA = `ФОРМАТ ОТВЕТА НА РЕПЛИКУ ИГРОКА 
 {
  "replies": [ {"who":"имя и должность","text":"реплика в характере, 1–4 предложения"} ],   // 1–3 штуки
  "queued_orders": [ {"text":"суть приказа, одним предложением"} ],
+ "group_chat": {"name":"название","members":["id людей из world_truth.npcs, 2–6"],"messages":[{"who":"id участника","text":"реплика"}]},   // только если правитель сам собирает людей вместе (совещание, созвон, общий разговор) и это возможно сейчас; тогда в штабе появляется групповой чат
  "npc_updates": {...}, "hidden_log_add": [...], "truth_patch": {...},
  "known_patch": {...}, "known_metrics": {...}, "known_metric_notes": {...}, "map_patch": {"truth": {"political":{...},"unite":{...}}, "known": {"political":{...},"unite":{...}}}
 }
