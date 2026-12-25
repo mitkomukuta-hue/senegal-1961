@@ -301,9 +301,8 @@ const MapView = (() => {
       staticLabels.push({ text: countryNameNow(c.iso, c.name).replace(/\s*\([^)]*\)/g, '').toUpperCase(), lon: c.label[0], lat: c.label[1], cls: 'lb-cty' + (st !== 'independent' ? ' dep' : ''), size: st === 'independent' ? 10.5 : 9.5, lv: ['afr', 'wa'], minppd: 3, prio: 3 + (c.minl || 4) / 10, sel: ['country', c.iso], poly: c.rings, anchor: c.anchor || c.label });
     });
     /* океаны: крупно и только на отдалённой карте; размер привязан к карте (в градусах), как у названий стран */
-    [[['АТЛАНТИЧЕСКИЙ', 'ОКЕАН'], -18, -15], [['АТЛАНТИЧЕСКИЙ', 'ОКЕАН'], -45, 35], [['ИНДИЙСКИЙ', 'ОКЕАН'], 75, -15], [['ТИХИЙ', 'ОКЕАН'], -140, 5], [['ТИХИЙ', 'ОКЕАН'], 165, 15],
-     [['СЕВЕРНЫЙ ЛЕДОВИТЫЙ', 'ОКЕАН'], 20, 79], [['ЮЖНЫЙ', 'ОКЕАН'], 20, -60]].forEach(([ln, lon, lat]) =>
-      staticLabels.push({ text: ln.join(' '), lines: ln, lon, lat, cls: 'lb-sea big', wsz: 3, lv: ['afr'], prio: 9 }));
+    [['АТЛАНТИЧЕСКИЙ  ОКЕАН', -20, -8], ['ИНДИЙСКИЙ  ОКЕАН', 78, -18], ['ТИХИЙ  ОКЕАН', -140, 5], ['СЕВЕРНЫЙ  ЛЕДОВИТЫЙ  ОКЕАН', -5, 83], ['ЮЖНЫЙ  ОКЕАН', 20, -60]]
+      .forEach(([text, lon, lat]) => staticLabels.push({ text, lon, lat, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 }));
     WA_LABELS.forEach(l => staticLabels.push({ text: l[0], lon: l[1], lat: l[2], cls: 'lb-cty', size: l[3], lv: ['wa'], prio: 4.6, fallback: true }));   /* запасная подпись, только если основная не поместилась */
     /* на крупном приближении (Сенегал) океан не подписывается */
     /* у Сенегала, как у других стран, на среднем приближении названия нет */
