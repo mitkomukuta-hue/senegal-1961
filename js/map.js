@@ -1507,6 +1507,8 @@ const MapView = (() => {
     return { notification_arcs: false, power_tags: !!svg.querySelector('.pole'), offmap_arrows: !!svg.querySelector('.k-offmap'), cut_crosses: false, dot_grids: !!svg.querySelector('#pDots,#pPlateau,#pForest'), labels_drawn: lbl.length, labels_outside: 0, labels_empty: lbl.filter(t => !t.textContent.trim()).length, labels_suppressed_outside_polygon: lastAudit.labels_suppressed_outside_polygon, level };
   }
   function labelClick(t, type, id) {
+    /* города не нажимаются: клик проходит на провинцию под ними */
+    if (type === 'city') { t.style.pointerEvents = 'none'; t.classList.remove('lsel'); return; }
     t.addEventListener('click', e => { if (dragMoved) return; e.stopPropagation(); hideTip(); if (cb.on_select) cb.on_select(type, id, e); });
   }
 
@@ -1663,7 +1665,8 @@ const MapView = (() => {
       /* сторона с территорией (повстанцы, отделение, противник в Сенегале) — её фактический контроль, а не вся страна */
       const fk = factionAt(ll);
       if (fk) { hideTip(); if (cb.on_select) cb.on_select('faction', fk, e); return; }
-      const c = geo.africa.find(x => x.rings && inRings(ll[0], ll[1], x.rings));
+      /* чёт-нечет: страна-анклав (Лесото, Свазиленд) — дырка в контуре соседа, правый клик выбирает её, а не ЮАР */
+      const c = geo.africa.find(x => x.rings && x.rings.filter(r => inRing(ll[0], ll[1], r)).length % 2 === 1);
       if (!c) return;
       hideTip(); if (cb.on_select) cb.on_select('country', c.iso, e);
     });
