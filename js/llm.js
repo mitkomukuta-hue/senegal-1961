@@ -62,13 +62,41 @@ async function geminiCheck(key) {
   return true;
 }
 
+/* учёт расхода Gemini за последнюю минуту (только в этом браузере): сколько текста ушло, когда Google сказал «лимит в минуту»
+   и сколько обычно тратит ход. Из этого — таймер «следующий ход лучше через …» у кнопки «Далее». Токены — оценка по длине текста. */
+const GQ_KEY = 'senegal61_gq', TURN_ROLES = ['long', 'world', 'until', 'short', 'turn'];
+function gqGet() { try { const o = JSON.parse(localStorage.getItem(GQ_KEY) || '{}'); o.log = (o.log || []).filter(x => Date.now() - x[0] < 60000); return o; } catch (e) { return { log: [] }; } }
+function gqPut(o) { try { localStorage.setItem(GQ_KEY, JSON.stringify(o)); } catch (e) { } }
+function gqLog(chars, role) {
+  const o = gqGet(), now = Date.now(), tok = Math.round(chars / 3.5);
+  o.log.push([now, tok]);
+  if (TURN_ROLES.includes(role || 'long')) { if (!o.tAt || now - o.tAt > 45000) { if (o.tAcc) o.turnTok = o.tAcc; o.tAcc = 0; } o.tAcc += tok; o.tAt = now; if (!o.turnTok || o.tAcc > o.turnTok) o.turnTok = o.tAcc; }
+  gqPut(o);
+}
+function gqHit(waitS) {
+  const o = gqGet(), used = o.log.reduce((a, x) => a + x[1], 0);
+  o.until = Date.now() + waitS * 1000;
+  if (used > 0) o.limit = o.limit ? Math.min(o.limit, used) : used;
+  gqPut(o);
+}
+/* через сколько секунд Gemini, по оценке, примет ход; 0 — можно сейчас */
+function gqReadyIn() {
+  const o = gqGet(), now = Date.now();
+  let t = o.until && o.until > now ? (o.until - now) / 1000 : 0;
+  if (o.limit && o.turnTok) {
+    const used = o.log.reduce((a, x) => a + x[1], 0); let need = used + o.turnTok - o.limit;
+    for (const x of o.log) { if (need <= 0) break; need -= x[1]; t = Math.max(t, (x[0] + 60000 - now) / 1000); }
+  }
+  return Math.max(0, Math.ceil(t));
+}
+
 /* та же сигнатура, что у встроенного sample(): (prompt, {signal}) → {text, truncated} */
 const GEMINI_NO_THINK = new Set();   // модель|уровень, которые Google не принял   // если модель не принимает настройку «глубины размышления», больше её не шлём
 function makeGemini(key, model) {
   const once = async (prompt, opts, think) => {
     const gc = { responseMimeType: 'application/json', temperature: 1 };
     if (think && !GEMINI_NO_THINK.has(model + '|' + think)) gc.thinkingConfig = { thinkingLevel: think };
-    let res;
+    let res; gqLog(prompt.length, opts && opts.role);
     try {
       res = await fetch(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST', signal: opts && opts.signal,
@@ -88,7 +116,7 @@ function makeGemini(key, model) {
     /* лимит в минуту: Google сам говорит, сколько подождать — ждём и повторяем; дневной лимит — сразу честная ошибка */
     for (let tries = 0; res.status === 429 && tries < 2; tries++) {
       if (isDailyQuota(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
-      const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), wait = Math.min(65, m ? +m[1] + 1 : 30);
+      const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), wait = Math.min(65, m ? +m[1] + 1 : 30); gqHit(wait);
       for (let left = Math.ceil(wait); left > 0; left--) { if (typeof setBusy === 'function') setBusy(true, 'Gemini: лимит запросов в минуту, жду ' + left + ' с…'); await new Promise(r => setTimeout(r, 1000)); }
       ({ res, body } = await once(prompt, opts, GEMINI_NO_THINK.has(model + '|' + think) ? null : think));
     }

@@ -1146,6 +1146,14 @@ function renderCal() {
   }
   p.append(head, grid, el('div', 'calf', 'Переход к дате — один ход: всё, что случится за это время, будет рассчитано сразу. Не дальше месяца вперёд.'));
 }
+/* таймер у «Далее»: когда Gemini, по оценке, примет следующий ход (минутный лимит бесплатного ключа) */
+function renderAiWait() {
+  const e = $('#aiwait'); if (!e) return;
+  if (typeof AI_SOURCE === 'undefined' || AI_SOURCE !== 'gemini' || typeof gqReadyIn !== 'function') { e.hidden = true; return; }
+  const s = gqReadyIn(); e.hidden = false; e.classList.toggle('wait', s > 0);
+  e.textContent = s > 0 ? 'Gemini: ход лучше через ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' (оценка по минутному лимиту)' : 'Gemini: можно делать ход';
+}
+setInterval(renderAiWait, 1000);
 function renderTime() {
   document.querySelectorAll('#tseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.ui.step ? 'true' : 'false'));
   if (S.ui.step === 'to' && !(S.ui.target && Date.parse(S.ui.target) > Date.parse(S.clock))) S.ui.step = S.ui.prevStep || 'day';
