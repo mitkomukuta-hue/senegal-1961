@@ -1044,7 +1044,7 @@ async function advance() {
        прошлое донесение. Почти совпадающий текст (по словам) с донесениями этого хода и последними 40 не добавляется. */
     const wset = t => new Set(String(t || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(w => w.length > 2));
     const seenD = S.chat.filter(m => m.kind === 'disp').slice(-40).map(m => wset(m.text));
-    const dupD = t => { const a = wset(t); if (a.size < 4) return false; return seenD.some(b => { let k = 0; a.forEach(w => { if (b.has(w)) k++; }); return k / Math.min(a.size, b.size) >= 0.75; }); };
+    const dupD = t => { const a = wset(t); if (a.size < 4) return false; return seenD.some(b => { let k = 0; a.forEach(w => { if (b.has(w)) k++; }); return k / Math.min(a.size, b.size) >= 0.85; }); };
     const pushD = m => { if (dupD(m.text)) { S.hidden_log.push({ t: newClock, what: 'Повтор донесения не показан: ' + str(m.text, 120) }); return; } seenD.push(wset(m.text)); pushMsg(m); };
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, (() => { const dd = (Date.parse(newClock) - Date.parse(prevClock)) / 864e5; return dd > 8 ? 32 : dd > 1.5 ? 16 : 8; })()).forEach(d => {   /* за месяц донесений больше, чем за день */
       if (d && d.text) pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
