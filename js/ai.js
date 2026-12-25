@@ -46,6 +46,7 @@ const GM_RULES = `Ты — ведущий (GM) нескриптовой поли
  • poles (в truth и known): {usa|ussr|china:{stance, channel_to_dakar:none|embassy|trade|covert, presence:[ISO3], conf}} — фон холодной войны, меняй редко.
  • Задержка донесений: в known любой элемент может иметь delay_h (часы) — он дойдёт до штаба позже. Используй для дальних районов (Подор, Казаманс, юго-восток).
  • Маркер может нести controller вместо status (gov|enemy|contested). Не переворачивай владельцев без событий.
+ • ГЕОГРАФИЯ ПО КАРТЕ: где пункт (на линии фронта или в тылу и как далеко) бери только из положение_пунктов_по_карте и линий фронта. Не называй пункт «на рубеже», если он в глубоком тылу. Угрозы, диверсии и рейды придумывай свободно, но они должны быть возможны по этой географии: сторона не может «взорвать» то, что у неё в тылу, чтобы отрезать противника; рейд вглубь чужого тыла — редкость и требует причины.
  • Страны, столицы и города Африки на июнь 1961 года (статусы колоний, протекторатов, подопечных территорий) и события эпохи — статический слой карты: не добавляй их в markers. Мир за пределами Африки — тёмный силуэт вне театра. Не создавай стрелок «уведомлений»: внешнее давление идёт только через initiatives.
  • Координаты: Сенегал lon −17.6…−11.3, lat 12.3…16.7; Тамбакунда (−13.67, 13.77), Кедугу (−12.18, 12.56), Мако (−12.36, 12.85), Велингара (−14.12, 13.15), Колда (−14.95, 12.89), Зигиншор (−16.27, 12.58), Сарайя (−11.78, 12.85), Салемата (−12.82, 12.63), Луга (−16.22, 15.62), Матам (−13.26, 15.65), Подор (−14.97, 16.65), Сен-Луи (−16.49, 16.03). Внешние точки — в пределах Африки.
 10. МЕСТНОСТЬ И МАРШРУТ (работает в каждом ходе, в каждой ветке и теме). У каждой области и провинции есть поле terrain (биом, рельеф, высота, реки, укрытие, move — множитель скорости, atk — поправка атакующему, def — поправка обороне). Правила — terrain_rules; сводка по каждому приказу — route_context (откуда, с какой стороны заходим, дистанция, местность старта/пути/цели, реки и переправы, дорога, расчётные поправки и дни марша). Переводи это в конкретику: скорость = base_km_day × move (по дороге не ниже 0,85); в пустыне и песках, в горах, во влажном лесу, на болотах — жёсткое замедление и минимальный шаг (min_step_km) за ход, если нет особых условий (колонна на трассе, оазисы, проводники, авиация — назови их явно и тогда ставь в front_ops "terrain_ok":true); атака по местности цели получает atk, оборона — def; река без переправы — форсирование (штраф атаке, плюс обороне, в сезон дождей сильнее). Не двигай фронт дальше, чем позволяет местность. Линия фронта никогда не ровная: когда меняешь рубеж (front_ops), сдвигай его неравномерно — вклинения там, где наступающему помогают дорога, переправа или открытая местность, и отступления или удержание там, где лес, болото, река или упорная оборона; не выравнивай рубеж по прямой и не двигай его целиком на одно расстояние. Рваный рисунок линии карта добавляет сама.
@@ -156,6 +157,17 @@ function routeContext() {
     return out.length ? out : null;
   } catch (e) { return null; }
 }
+/* где каждый пункт Сенегала относительно линии фронта — по карте, а не по сюжету: на рубеже или в тылу и на сколько */
+function pointsVsFront() {
+  const pol = (S.world_truth.map || {}).political || {}, F = Object.values(pol.fronts || {}).filter(f => f && Array.isArray(f.points) && f.points.length > 1);
+  if (!F.length) return null;
+  const pts = []; F.forEach(f => f.points.forEach(q => pts.push([q[0], q[1]])));
+  return Object.values(pol.markers || {}).filter(m => m && isFinite(m.lon) && m.lon > -17.8 && m.lon < -11.2 && m.lat > 12.2 && m.lat < 16.8 && !['event', 'foreign', 'institution', 'base'].includes(m.kind)).map(m => {
+    let d = 1e9; for (const q of pts) { const v = kmBetween([m.lon, m.lat], q); if (v < d) d = v; }
+    const who = (m.controller || m.status) === 'gov' ? 'у нас' : (m.controller || m.status) === 'enemy' ? 'у противника' : 'спорный';
+    return m.name + ': ' + who + ', ' + (d < 8 ? 'на линии фронта' : 'в тылу, ≈' + Math.round(d) + ' км от линии');
+  });
+}
 function ctxJSON(toISO) {
   const recent = S.chat.filter(m => m.kind !== 'sys').slice(-12).map(m => ({
     кто: m.from || m.who || (m.kind === 'me' ? 'Сарра' : 'штаб'),
@@ -171,6 +183,7 @@ function ctxJSON(toISO) {
     terrain_rules: terrainRulesCtx(),
     regions_terrain: regionsTerrainCtx(),
     route_context: routeContext(),
+    положение_пунктов_по_карте: pointsVsFront(),
     пожелания_игрока_к_ведению: (S.gm_notes || []).map(n => n.note),
     механика_хода: S.mech || null,
     справки_государств_июнь_1961: typeof STATES_1961 !== 'undefined' ? STATES_1961 : null,   /* реальные данные по армиям и союзам; null — неизвестно; поле est — игровые оценки (помечены как оценка), опора там, где данных нет */
@@ -187,6 +200,8 @@ async function callAI(prompt, think, role) {
   try {
     const res = await AI(prompt, { cache: false, modelTier: 'default', signal: ctl.signal, think, role });
     if (res && res.truncated) throw new Error('ответ ведущего обрезан');
+    /* для окна «За кулисами» (режим разработчика): последние ответы ведущего, только в памяти вкладки */
+    (window.DEV_AI = window.DEV_AI || []).push({ at: S.clock, role: role || 'turn', plen: prompt.length, text: String(res && res.text || '') }); if (DEV_AI.length > 8) DEV_AI.shift();
     return extractJSON(res && res.text);
   } finally { clearTimeout(timer); }
 }
@@ -350,7 +365,7 @@ function applyNPCs(res, toISO, flags) {
     n.log = (n.log || []).concat([{ t: toISO, what, why: String(a.why || '').slice(0, 160), seen_as: a.seen_as || 'HIDDEN' }]).slice(-30);
     n.last_action = what;
     if (a.attitude) n.attitude_to_sarr = String(a.attitude).slice(0, 120);
-    S.hidden_log.push({ t: toISO, what: n.name + ': ' + what + (a.why ? ' (' + String(a.why).slice(0, 120) + ')' : '') });
+    S.hidden_log.push({ t: toISO, who: a.id, seen: a.seen_as || 'HIDDEN', what: n.name + ': ' + what + (a.why ? ' (' + String(a.why).slice(0, 120) + ')' : '') });
     if (a.war === 'attack') { flags.attack = true; out.war.push(n.name); }
     else if (a.war === 'hold') flags.defend = true;
     else if (a.war === 'mutiny') { const M = S.world_truth.metrics; M.army = Math.max(0, M.army - 6); M.stability = Math.max(0, M.stability - 4); }

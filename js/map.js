@@ -1290,7 +1290,7 @@ const MapView = (() => {
   const ctyCtx = document.createElement('canvas').getContext('2d');
   const ctyW = (s, size, ls, it) => { ctyCtx.font = (it ? 'italic ' : '') + (MAP_FONT().w) + ' ' + size + 'px ' + MAP_FONT().css; return ctyCtx.measureText(s).width + s.length * (ls || 0) + 3; };
   /* как названия стран уживаются со значками: old (как было), under, hide, nudge — выбирается в настройках */
-  const lblMode = () => { let v = 'under'; try { v = localStorage.getItem('senegal1961_lblmode') || v; } catch (e) { } return ['old', 'under', 'hide', 'nudge'].includes(v) ? v : 'under'; };
+  const lblMode = () => { let v = 'map'; try { v = localStorage.getItem('senegal1961_lblmode') || v; } catch (e) { } return ['map', 'same', 'old', 'under', 'hide', 'nudge'].includes(v) ? v : 'map'; };
   function placeLabels() {
     renderRelief();
     const g = svg.querySelector('.S-labels'); g.textContent = '';
@@ -1341,6 +1341,29 @@ const MapView = (() => {
         }
         /* название страны: кегль и разрядка по ширине территории на широте подписи, без выхода за границу */
         let lsp = null, lrot = 0, lines2 = null, force = false;
+        const LMf = lblMode();
+        if ((LMf === 'map' || LMf === 'same') && l.cls.indexOf('lb-cty') === 0 && l.cls.indexOf('lb-fac') < 0 && l.poly && l.sel && l.sel[0] === 'country') {
+          const F = fixedCty(l); if (!F) continue;
+          let fx, fy, fsz, flines;
+          if (LMf === 'map') {
+            if (!F.best) continue; fsz = F.best.sz * cam.s;
+            if (fsz < 7 || fsz > 80) continue;   /* слишком мелко на этом отдалении или слишком крупно вблизи — не пишется */
+            fx = F.best.x; fy = F.best.y; flines = F.best.lines;
+          } else {
+            fsz = / dep/.test(l.cls) ? 11 : 12.5; fx = F.c0[0]; fy = F.c0[1];
+            const vi = F.vars.findIndex((ls, i) => F.fits(fx, fy, F.units[i] * fsz / cam.s, ls.length * fsz * 1.12 / cam.s)); if (vi < 0) continue;
+            flines = F.vars[vi];
+          }
+          const sp0 = fsz * 0.08, q = toScreen(fx, fy), ww = Math.max(...flines.map(t => ctyW(t, fsz, sp0, F.it))), hh = flines.length * fsz * 1.12;
+          const r = { x: q[0] - ww / 2, y: q[1] - hh / 2, w: ww, h: hh };
+          if (r.x + r.w < 0 || r.x > W || r.y > H || r.y + r.h < 0) continue;
+          seenText.push([l.text, q[0], q[1]]); drawn++; placed.push(r);
+          const t = sv('text', { class: 'lb ' + l.cls + ' lsel', 'font-size': fsz.toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central', x: q[0].toFixed(1), y: q[1].toFixed(1) }, gC || g);
+          t.style.letterSpacing = sp0.toFixed(1) + 'px';
+          if (flines.length > 1) flines.forEach((z, i) => { const ts = sv('tspan', { x: q[0].toFixed(1), dy: i ? '1.12em' : '-0.56em' }, t); ts.textContent = z; }); else t.textContent = l.text;
+          labelClick(t, l.sel[0], l.sel[1]);
+          continue;
+        }
         if (l.cls.indexOf('lb-cty') === 0 && l.poly && l.anchor) {
           /* название страны: якорь — самая «внутренняя» точка территории; кегль — по ширине территории на этой широте, симметрично от якоря;
              разрядка умеренная (не больше 0,14 кегля), чтобы буквы не распадались */
@@ -2048,6 +2071,53 @@ const MapView = (() => {
       if (sc > bs) { bs = sc; best = [x, y]; }
     }
     return best;
+  }
+  /* названия стран, привязанные к карте: место (и для режима «map» — размер) считаются один раз в координатах карты,
+     а не по экрану, поэтому при сдвиге и приближении не меняются. Пересчёт — только когда меняется своя территория (зоны сторон конфликта).
+     Пишутся по основной части страны: далёкие острова (Канары, Балеары, Биоко…) не растягивают название. */
+  const fixCache = new Map();
+  function mainRings(rings) {
+    const ar = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return Math.abs(a); };
+    const A = rings.map(ar), m = Math.max(...A); return rings.filter((r, i) => A[i] >= m * 0.35);
+  }
+  function fixedCty(l) {
+    const cuts = l.sel && l.sel[0] === 'country' ? cutRings(l.sel[1]) : [];
+    const key = l.text + '|' + MAP_FONT().css + MAP_FONT().w + (document.fonts ? document.fonts.status : '') + '|' + cuts.map(r => r.length + ':' + r[0][0].toFixed(2) + ',' + r[0][1].toFixed(2) + ':' + r[r.length >> 1][0].toFixed(2)).join(';');
+    if (fixCache.has(key)) return fixCache.get(key);
+    const main = mainRings(l.poly), w2l = (x, y) => [x / KX + LON0, LAT0 - y / K];
+    const inside = (x, y) => { const g = w2l(x, y); return inRings(g[0], g[1], main) && !cuts.some(r => inRing(g[0], g[1], r)); };
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    main.forEach(r => r.forEach(q => { const p = prj(q[0], q[1]); x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }));
+    const span = Math.max(x1 - x0, y1 - y0), diag = Math.hypot(x1 - x0, y1 - y0);
+    /* середина: точка подписи страны, если она на своей земле; иначе самая «внутренняя» точка */
+    let c0 = prj(l.lon, l.lat);
+    if (!inside(c0[0], c0[1])) {
+      const st = span / 60, ext = (x, y, dx, dy) => { let d = 0; while (d < span && inside(x + dx * (d + st), y + dy * (d + st))) d += st; return d; };
+      let bs = -1, g = span / 24;
+      for (let x = x0 + g / 2; x < x1; x += g) for (let y = y0 + g / 2; y < y1; y += g) { if (!inside(x, y)) continue; const sc = Math.min(ext(x, y, 1, 0) + ext(x, y, -1, 0), 3 * Math.min(ext(x, y, 0, 1), ext(x, y, 0, -1))); if (sc > bs) { bs = sc; c0 = [x, y]; } }
+      if (bs < 0) { fixCache.set(key, null); return null; }
+    }
+    const it = / dep/.test(l.cls), u1 = ctyW(l.text, 100, 8, it) / 100;
+    const vars = [[l.text]];
+    if (l.text.length > 9) { const cuts2 = []; for (let i = 1; i < l.text.length - 1; i++) if (l.text[i] === ' ' || l.text[i] === '-') cuts2.push(i); if (cuts2.length) { const mid = l.text.length / 2, ci = cuts2.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; vars.push([l.text.slice(0, ci + (l.text[ci] === '-' ? 1 : 0)).trim(), l.text.slice(ci + 1).trim()]); } }
+    const units = vars.map(ls => Math.max(...ls.map(t => ctyW(t, 100, 8, it) / 100)));
+    const fits = (x, y, ww, hh) => { for (const fx of [-0.5, -0.25, 0, 0.25, 0.5]) for (const fy of [-0.5, 0, 0.5]) if (!inside(x + ww * fx, y + hh * fy)) return false; return true; };
+    /* размер «по карте»: самый крупный, при котором название целиком на своей земле; ближе к середине — лучше; не крупнее 2,2° */
+    const CAP = 2.2 * K; let best = null, bestSc = 0;
+    const cands = [[c0[0], c0[1], 0]], g = span / 20;
+    for (let x = x0 + g / 2; x < x1; x += g) for (let y = y0 + g / 2; y < y1; y += g) { const d = Math.hypot(x - c0[0], y - c0[1]) / diag; if (d <= 0.25 && inside(x, y)) cands.push([x, y, d]); }
+    cands.sort((a, b) => a[2] - b[2]);
+    for (const c of cands) {
+      if (CAP * (1 - 1.6 * c[2]) <= bestSc) break;
+      vars.forEach((ls, vi) => {
+        let lo = 0, hi = CAP;
+        for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2, hh = ls.length * m * 1.12; if (fits(c[0], c[1], units[vi] * m, hh)) lo = m; else hi = m; }
+        lo *= 0.9; const sc = lo * (1 - 1.6 * c[2]) * (ls.length > 1 ? 0.92 : 1);
+        if (sc > bestSc) { bestSc = sc; best = { x: c[0], y: c[1], sz: lo, lines: ls, u: units[vi] }; }
+      });
+    }
+    const res = { c0, best, vars, units, fits, it };
+    fixCache.set(key, res); return res;
   }
   /* участки, вырезаемые из территории страны: земля сторон конфликта и оккупированные участки (на текущую дату) */
   function cutRings(iso) {

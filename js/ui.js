@@ -145,8 +145,8 @@ function openSettings() {
     ms.value = mapStyle(); ms.onchange = () => { try { localStorage.setItem(MST_KEY, ms.value); } catch (e) { } applyMapStyle(); };
     const ml = el('label', 'setrow'); ml.append(el('span', '', 'Стиль карты'), ms); mf.append(ml);
     const lm = document.createElement('select'); lm.className = 'setsel';
-    [['old', 'Как было: уступают значкам и сжимаются'], ['under', 'Под значками: всегда в центре, не сжимаются'], ['hide', 'Значки уступают: точка столицы под буквами прячется'], ['nudge', 'Небольшой сдвиг без сжатия']].forEach(([k, n]) => { const o = document.createElement('option'); o.value = k; o.textContent = n; lm.append(o); });
-    try { lm.value = localStorage.getItem('senegal1961_lblmode') || 'under'; } catch (e) { lm.value = 'under'; }
+    [['map', 'Привязаны к карте: место и размер не меняются (по умолчанию)'], ['same', 'Один размер для всех стран, место не меняется'], ['old', 'Как было: уступают значкам и сжимаются'], ['under', 'Под значками: всегда в центре, не сжимаются'], ['hide', 'Значки уступают: точка столицы под буквами прячется'], ['nudge', 'Небольшой сдвиг без сжатия']].forEach(([k, n]) => { const o = document.createElement('option'); o.value = k; o.textContent = n; lm.append(o); });
+    try { lm.value = localStorage.getItem('senegal1961_lblmode') || 'map'; } catch (e) { lm.value = 'map'; }
     lm.onchange = () => { try { localStorage.setItem('senegal1961_lblmode', lm.value); } catch (e) { } renderMap(false); };
     const ll = el('label', 'setrow'); ll.append(el('span', '', 'Названия стран и значки'), lm); mf.append(ll);
     mf.append(el('p', 'dim', 'Меняется сразу: закройте окно и посмотрите карту.'));
@@ -160,6 +160,7 @@ function openSettings() {
     const tools = el('div', 'devgrid');
     const btn = (label, fn, title) => { const b = el('button', 'btn', label); b.type = 'button'; if (title) b.title = title; b.onclick = fn; tools.append(b); };
     btn(debugOn ? 'Скрыть панель отладки' : 'Панель отладки', () => { toggleDebug(); closeWin(); }, 'Истинное состояние мира, скрытый журнал, очередь приказов (то же, что Ctrl+Shift+G)');
+    btn('За кулисами', () => openBackstage(), 'Что происходит за спиной игрока: скрытый журнал, поступки людей, ответы ведущего');
     btn(showTruth ? 'Выключить истинную карту' : 'Истинная карта', () => { setTruthMap(!showTruth); closeWin(); }, 'Показать на карте то, чего штаб не знает');
     btn('Скачать сохранение', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'senegal1961_' + S.clock.slice(0, 10) + '.json'; a.click(); });
     btn('Загрузить сохранение', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const st = migrateState(JSON.parse(await i.files[0].text())); if (!st) throw new Error('старая или чужая версия'); S = st; WorldSim.restore(); closeWin(); renderAll(); renderChat(); renderNewsBadge(); save(); } catch (e) { alertLine('Не удалось загрузить: ' + str(e && e.message, 80)); } }; i.click(); });
@@ -206,6 +207,54 @@ function renderNewsBadge() {
   const n = (S && S.news_unread) || 0; b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n);
 }
 function openNews() { openChat(true); setStaffTab('world'); }
+/* «За кулисами» (режим разработчика): читаемый вид того, что ведущий и люди делают за спиной игрока */
+let bsTab = 'log';
+function openBackstage() {
+  const SEEN = { HIDDEN: ['скрыто', 'bs-h'], REPORT: ['дошло донесением', 'bs-r'], RUMOR: ['дошло слухом', 'bs-u'] };
+  openWin(box => {
+    box.append(winHead('За кулисами', 'режим разработчика: игроку это не видно'));
+    const tabs = el('div', 'bs-tabs');
+    [['log', 'Скрытый журнал'], ['npc', 'Люди'], ['ai', 'Ответы ведущего']].forEach(([k, l]) => { const b = el('button', 'btn' + (bsTab === k ? ' on' : ''), l); b.type = 'button'; b.onclick = () => { bsTab = k; openBackstage(); }; tabs.append(b); });
+    const wb = el('div', 'wb bs'); box.append(tabs, wb);
+    if (bsTab === 'log') {
+      const L = (S.hidden_log || []).slice().reverse();
+      wb.append(el('p', 'dim', 'Всего записей: ' + L.length + ' (хранятся последние 400). Сюда пишут ведущий (hidden_log_add), поступки людей и механика фронта.'));
+      let day = '';
+      L.forEach(h => {
+        const d = fmtDate(h.t); if (d !== day) { day = d; wb.append(el('h6', 'bs-day', d)); }
+        const r = el('div', 'bs-row'); r.append(el('span', 'bs-t', fmtDT(h.t).replace(/^.*?(\d\d:\d\d)$/, '$1')));
+        const src = h.who ? 'человек' : /^(Рубеж|Зона|Инвариант|Механика)/.test(h.what) ? 'механика' : 'ведущий';
+        r.append(el('span', 'bs-src', src));
+        if (h.seen && SEEN[h.seen]) r.append(el('span', 'bs-tag ' + SEEN[h.seen][1], SEEN[h.seen][0]));
+        r.append(el('span', 'bs-w', h.what)); wb.append(r);
+      });
+      if (!L.length) wb.append(el('p', 'dim', 'Пока пусто: сделайте ход.'));
+    } else if (bsTab === 'npc') {
+      const N = S.world_truth.npcs || {};
+      Object.keys(N).forEach(id => {
+        const n = N[id], c = el('div', 'bs-card');
+        c.append(el('h4', '', (n.name || id) + (n.alive === false || n.status === 'мёртв' ? ' — мёртв' : '')));
+        const kv = (k, v) => { if (v == null || v === '' || (Array.isArray(v) && !v.length)) return; const d = el('div', 'bs-kv'); d.append(el('b', '', k + ': '), el('span', '', Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : String(v))); c.append(d); };
+        kv('роль', n.role); kv('сторона', n.faction); kv('где', n.location); kv('отношение к Сарру', n.attitude_to_sarr); kv('готовность предать', n.betrayal_readiness); kv('цели', n.goals); kv('страхи', n.fears); kv('нити', n.threads);
+        const lg = (n.log || []).slice(-6).reverse();
+        if (lg.length) { c.append(el('div', 'bs-sub', 'Последние поступки')); lg.forEach(x => { const r = el('div', 'bs-row'); r.append(el('span', 'bs-t', fmtDate(x.t))); if (SEEN[x.seen_as]) r.append(el('span', 'bs-tag ' + SEEN[x.seen_as][1], SEEN[x.seen_as][0])); r.append(el('span', 'bs-w', x.what + (x.why ? ' — зачем: ' + x.why : ''))); c.append(r); }); }
+        else c.append(el('div', 'dim', 'Поступков ещё нет.'));
+        wb.append(c);
+      });
+    } else {
+      const A = (window.DEV_AI || []).slice().reverse();
+      wb.append(el('p', 'dim', 'Последние ответы Gemini в этой вкладке (после перезагрузки страницы список пуст). Видно, сколько ведущий пишет за ход и что из этого игроку не показано.'));
+      if (!A.length) wb.append(el('p', 'dim', 'Пока нет: сделайте ход с подключённым Gemini.'));
+      A.forEach(a => {
+        let obj = null; try { obj = extractJSON(a.text); } catch (e) { }
+        const det = document.createElement('details'); det.className = 'bs-ai';
+        const keys = obj && typeof obj === 'object' ? Object.keys(obj).map(k => k + (Array.isArray(obj[k]) ? ' ×' + obj[k].length : '')).join(', ') : '';
+        det.append(el('summary', '', fmtDT(a.at) + ' · ' + a.role + ' · запрос ' + Math.round(a.plen / 1000) + ' тыс. знаков, ответ ' + Math.round(a.text.length / 100) / 10 + ' тыс.' + (keys ? ' · ' + keys : '')));
+        det.append(el('pre', '', obj ? JSON.stringify(obj, null, 1) : a.text)); wb.append(det);
+      });
+    }
+  });
+}
 function winHead(title, sub, flag) {
   const h = el('div', 'wh');
   if (flag) { const f = el('div', 'flagsm'); f.innerHTML = flagSVG(); h.append(f); }
@@ -1105,20 +1154,56 @@ function renderTime() {
   else $('#tnext').textContent = (S.ui.step === 'to' ? 'к ' : 'до ') + fmtDate(addStep(S.clock, S.ui.step)) + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
 }
 
-/* голосовой ввод: речь браузера (Chrome, Edge), по-русски; текст появляется в поле, отправляете вы сами */
+/* голосовой ввод: речь браузера (Chrome, Edge), по-русски; текст появляется в поле, отправляете вы сами.
+   Браузер не ставит знаков препинания — каждую фразу (между паузами) оформляем сами: заглавная буква, запятые перед союзами,
+   точка или вопрос в конце; продиктованные «запятая», «точка», «вопросительный знак» становятся знаками. */
+function punctRu(t) {
+  t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t) return '';
+  /* \b в JS не понимает кириллицу: границы слова задаём сами */
+  const L = '(?<![а-яё])', R = '(?![а-яё])', rx = (w, f) => new RegExp(L + w + R, f || 'gi');
+  t = t.replace(rx('\\s*(?:вопросительный знак|знак вопроса)'), '?').replace(rx('\\s*восклицательный знак'), '!')
+       .replace(rx('\\s*точка с запятой'), ';').replace(rx('\\s*запятая'), ',').replace(rx('\\s*двоеточие'), ':').replace(rx('\\s*точка'), '.');
+  t = t.replace(/\s*(вопросительный знак|знак вопроса)/gi, '?');
+  /* запятая перед союзами и союзными словами внутри фразы */
+  t = t.replace(new RegExp('([^\\s,.;:!?—-])\\s+(а|но|однако|зато|чтобы|потому что|так как|если|хотя|который|которая|которое|которые|которого|которой|которым|которых|где|куда|откуда|почему|зачем)' + R, 'gi'), '$1, $2');
+  t = t.replace(new RegExp('([а-яё]+)\\s+(что)' + R + '(?!\\s*(?:-то|то|ли)' + R + ')', 'gi'), (m, a, b) => /^(потому|так|то|не|ни|вот|ну|а|и|но|за|при|про)$/i.test(a) ? m : a + ', ' + b);
+  t = t.replace(/\s+([,.;:!?])/g, '$1').replace(/([,.;:!?])(?=[^\s,.;:!?])/g, '$1 ').replace(/,\s*,/g, ',').replace(/,\s*([.!?])/g, '$1');
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  t = t.replace(/([.!?]\s+)([а-яёa-z])/gi, (m, a, b) => a + b.toUpperCase());
+  if (!/[.!?…]$/.test(t)) {
+    const last = t.split(/[.!?]\s+/).pop();
+    const q = rx('^(?:почему|зачем|как|что|где|когда|кто|куда|откуда|сколько|какой|какая|какие|какое|чей|можно ли|разве|неужели)', 'i').test(last) || rx('ли', 'i').test(last.split(' ').slice(0, 4).join(' '));
+    t += q ? '?' : '.';
+  }
+  return t;
+}
 function initVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $('#chatmic'); if (!SR || !mic) return;
   mic.hidden = false;
-  let rec = null, base = '';
-  const stop = () => { if (rec) { try { rec.stop(); } catch (e) { } } };
+  let rec = null, base = '', done = [], want = false;
+  const inp = () => $('#chatin');
+  const show = tmp => { const i = inp(); i.value = base + done.join(' ') + (tmp ? (done.length ? ' ' : '') + tmp : ''); i.scrollTop = i.scrollHeight; };
+  const start = () => {
+    rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    let seen = 0;
+    rec.onresult = e => {
+      let tmp = '';
+      for (let k = e.resultIndex; k < e.results.length; k++) {
+        const r = e.results[k], t = r[0].transcript;
+        if (r.isFinal) { if (k >= seen) { const f = punctRu(t); if (f) done.push(f); seen = k + 1; } }
+        else tmp += t;
+      }
+      show(tmp.trim());
+    };
+    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; pushMsg({ kind: 'sys', tab: 'talk', thr: S.ui.talkTo || '', text: 'Браузер не дал доступ к микрофону. Разрешите микрофон для этой страницы и нажмите ещё раз.' }); renderStaff(); } };
+    /* браузер сам обрывает запись после паузы — пока вы не нажали «стоп», запись продолжается */
+    rec.onend = () => { rec = null; show(''); if (want) { try { start(); return; } catch (e) { } } mic.classList.remove('rec'); want = false; inp().focus({ preventScroll: true }); };
+    rec.start(); mic.classList.add('rec');
+  };
   mic.onclick = () => {
-    if (rec) return stop();
-    rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true;
-    const inp = $('#chatin'); base = inp.value ? inp.value.replace(/\s*$/, ' ') : '';
-    rec.onresult = e => { let fin = '', tmp = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else tmp += t; } inp.value = base + fin + tmp; inp.scrollTop = inp.scrollHeight; };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') pushMsg({ kind: 'sys', tab: 'talk', thr: S.ui.talkTo || '', text: 'Браузер не дал доступ к микрофону. Разрешите микрофон для этой страницы (значок замка в адресной строке).' }); };
-    rec.onend = () => { rec = null; mic.classList.remove('rec'); $('#chatin').focus(); };
-    try { rec.start(); mic.classList.add('rec'); } catch (e) { rec = null; }
+    if (want) { want = false; if (rec) { try { rec.stop(); } catch (e) { } } return; }
+    const i = inp(); base = i.value ? i.value.replace(/\s*$/, ' ') : ''; done = []; want = true;
+    try { start(); } catch (e) { rec = null; want = false; }
   };
 }
 function renderAll(animate) { renderTop(); renderMap(animate); renderTime(); renderAIBadge(); renderWarBar(); }
