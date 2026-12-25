@@ -239,7 +239,7 @@ const MapView = (() => {
     geo.rivers.filter(r => r.name === 'Фалеме' || r.name === 'Казаманс').forEach(r => r.lines.forEach(L => drawRiver(gWat, L, RIVER_W[r.name], 2, geo.outline.flat(), (p, list) => { let b = 1e9; for (let i = 0; i < list.length; i += 3) { const d = kmLL(p, list[i]); if (d < b) b = d; } return b; })));
     layer('L-net');
     layer('L-corr pol lod-sen');
-    layer('L-zones pol lod-wa', null, { 'clip-path': 'url(#cSen)' });
+    layer('L-zones pol', null, { 'clip-path': 'url(#cSen)' });
     layer('L-fogz pol lod-wa', null, { 'clip-path': 'url(#cSen)' });
     /* границы провинций, стран и Сенегала — поверх рек, заливок сторон и зон противника (единый слой границ) */
     gWorld.appendChild(svg.querySelector('.L-admb')); gWorld.appendChild(bordersG); gWorld.appendChild(svg.querySelector('.afr-outline'));
@@ -1339,9 +1339,11 @@ const MapView = (() => {
         if (l.cls.indexOf('lb-cty') === 0 && l.poly && l.anchor) {
           /* название страны: якорь — самая «внутренняя» точка территории; кегль — по ширине территории на этой широте, симметрично от якоря;
              разрядка умеренная (не больше 0,14 кегля), чтобы буквы не распадались */
-          const ex = l.sel && l.sel[0] === 'country' ? cutRings(l.sel[1]) : [];
+          const LM = lblMode(), facL = l.cls.indexOf('lb-fac') >= 0, whole = LM !== 'old' && !facL;
+          /* новые режимы: название страны — по всей её территории (земля сторон конфликта не вырезается), от середины страны и почти без блуждания */
+          const ex = !whole && l.sel && l.sel[0] === 'country' ? cutRings(l.sel[1]) : [];
           const inside = (x, y) => { const g = s2ll(x, y); return inRings(g[0], g[1], l.poly) && (!l.poly2 || inRings(g[0], g[1], l.poly2)) && !ex.some(r => inRings(g[0], g[1], [r])); };
-          let p0 = ll2s(l.anchor[0], l.anchor[1]); const st = 2;
+          let p0 = whole ? ll2s(l.lon, l.lat) : ll2s(l.anchor[0], l.anchor[1]); const st = 2;
           /* при смене контроля якорь пересчитывается по собственной территории: самая «внутренняя» точка */
           if (ex.length || !inside(p0[0], p0[1])) p0 = poleOf(l.poly, inside) || p0;
           const boxOk = (x, y, sz, sp, ww, hh) => { const r0 = { x: x - ww / 2, y: y - hh / 2, w: ww, h: hh };
@@ -1367,11 +1369,10 @@ const MapView = (() => {
             }
             cands.sort((a, b) => a[2] - b[2]);
           }
-          const PEN = 9;   /* штраф в пунктах кегля за уход от середины на половину размера страны */
+          const PEN = whole ? 16 : 9;   /* штраф в пунктах кегля за уход от середины на половину размера страны */
           /* режим названий (настройка): old — уступают значкам и сжимаются (как было); under/hide — значки не мешают;
              nudge — сначала размер без учёта значков, потом поиск места рядом того же размера, иначе поверх значков */
-          const LM = lblMode();
-          let NOMK = LM !== 'old', bestSc = -1e9, szHi = szMax, szLo = szMin, dMax = 9;
+          let NOMK = LM !== 'old', bestSc = -1e9, szHi = szMax, szLo = szMin, dMax = whole ? 0.3 : 9;
           for (let pass = 0; pass < (LM === 'nudge' ? 2 : 1); pass++) {
           if (pass === 1) { if (!best) break; const b0 = best; NOMK = false; szHi = szLo = b0[2]; dMax = 0.22; best = null; bestSc = -1e9;
             searchC(); if (!best) best = b0; break; }
