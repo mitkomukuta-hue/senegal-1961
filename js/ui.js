@@ -956,7 +956,8 @@ async function advance() {
   if (S.ui.step === 'year') S.ui.step = 'month';
   const untilEv = S.ui.step === 'event';
   if (untilEv && !AI) { aiFail('Ход «до события» работает только с Gemini: подключите ключ в настройках.', true); return; }
-  let newClock = untilEv ? addStep(S.clock, 'month') : addStep(S.clock, S.ui.step);
+  /* «до события» — не дальше недели: в своей стране что-то, требующее правителя, случается куда чаще */
+  let newClock = untilEv ? addStep(S.clock, 'week') : addStep(S.clock, S.ui.step);
   if (!navigator.webdriver && Date.parse(newClock) > Date.parse(addStep(S.clock, 'month'))) newClock = addStep(S.clock, 'month');
   /* переход к дате — один ход нужной длины: механика считает всё время, ведущему сообщается ближайший по длине шаг */
   const stepOf = () => { const jh = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6; return S.ui.step !== 'to' && !untilEv ? S.ui.step : jh >= 24 * 25 ? 'month' : jh >= 24 * 6 ? 'week' : jh >= 20 ? 'day' : 'hour'; };
