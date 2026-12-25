@@ -815,7 +815,7 @@ const MapView = (() => {
         capDone.add(cc.key);
         const col = factionColor(R.id, f);
         const grp = sv('g', { class: 'ctx city cap faccap' }, g); markItem(grp, 'faction', R.id + '|' + f.kind);
-        sv('circle', { r: 5, class: 'csym ring', style: 'stroke:' + col }, grp); sv('circle', { r: 2.2, class: 'csym', style: 'fill:' + col }, grp);
+        sv('circle', { r: 5, class: 'csym ring' }, grp); sv('circle', { r: 2.2, class: 'csym', style: 'fill:' + col }, grp);
         bindHit(grp, 'faction', R.id + '|' + f.kind, () => ({ t: cap[0], l: ['центр стороны · ' + (R.sides[f.kind] || f.name), cap[4] || ''] }));
         addItem(grp, cap[1], cap[2], { layer: 'ctx', type: 'faction', id: R.id + '|' + f.id + '|cap', lvMin: 'afr', minppd: 6, label: cap[0].split(' · ')[0], labelMinppd: CAP_PPD, prio: 1.2, small: true, ctx: true, sym: 1, capital: true, lcls: 'l-cap' });
       });
