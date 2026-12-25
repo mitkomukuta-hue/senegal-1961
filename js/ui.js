@@ -144,6 +144,11 @@ function openSettings() {
     MAP_STYLES.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; ms.append(o); });
     ms.value = mapStyle(); ms.onchange = () => { try { localStorage.setItem(MST_KEY, ms.value); } catch (e) { } applyMapStyle(); };
     const ml = el('label', 'setrow'); ml.append(el('span', '', 'Стиль карты'), ms); mf.append(ml);
+    const lm = document.createElement('select'); lm.className = 'setsel';
+    [['old', 'Как было: уступают значкам и сжимаются'], ['under', 'Под значками: всегда в центре, не сжимаются'], ['hide', 'Значки уступают: точка столицы под буквами прячется'], ['nudge', 'Небольшой сдвиг без сжатия']].forEach(([k, n]) => { const o = document.createElement('option'); o.value = k; o.textContent = n; lm.append(o); });
+    try { lm.value = localStorage.getItem('senegal1961_lblmode') || 'under'; } catch (e) { lm.value = 'under'; }
+    lm.onchange = () => { try { localStorage.setItem('senegal1961_lblmode', lm.value); } catch (e) { } renderMap(false); };
+    const ll = el('label', 'setrow'); ll.append(el('span', '', 'Названия стран и значки'), lm); mf.append(ll);
     mf.append(el('p', 'dim', 'Меняется сразу: закройте окно и посмотрите карту.'));
 
     const d = sec('Режим разработчика');

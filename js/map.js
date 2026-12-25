@@ -253,7 +253,7 @@ const MapView = (() => {
     layer('U-inf', gU); layer('U-blind', gU); layer('U-routes', gU);
     gScreen = sv('g', { class: 'screen' }, svg);
     /* выделение (жёлтый контур, обводка провинции) — в мировых координатах, но поверх рек и линий фронта */
-    ['S-relief', 'S-ctx', 'S-front pol', 'S-vec pol', 'L-sel', 'S-fric', 'S-trace', 'S-marks', 'S-cells net', 'S-sel', 'S-labels', 'S-truth'].forEach(c => sv('g', { class: c }, gScreen));
+    ['S-relief', 'S-cty', 'S-ctx', 'S-front pol', 'S-vec pol', 'L-sel', 'S-fric', 'S-trace', 'S-marks', 'S-cells net', 'S-sel', 'S-labels', 'S-truth'].forEach(c => sv('g', { class: c }, gScreen));
     buildStaticLabels();
   }
 
@@ -1136,7 +1136,7 @@ const MapView = (() => {
      привязан к камере, при которой его разложили, — при любом движении он едет вместе с картой */
   let labCam = null;
   function followLabels() {
-    const gs = [svg.querySelector('.S-labels'), svg.querySelector('.S-relief')].filter(Boolean); if (!gs.length) return;
+    const gs = [svg.querySelector('.S-labels'), svg.querySelector('.S-relief'), svg.querySelector('.S-cty')].filter(Boolean); if (!gs.length) return;
     if (!labCam) { gs.forEach(g => g.removeAttribute('transform')); return; }
     const k = cam.s / labCam.s, tx = W / 2 + (labCam.x - cam.x) * cam.s - W / 2 * k, ty = H / 2 + (labCam.y - cam.y) * cam.s - H / 2 * k;
     gs.forEach(g => g.setAttribute('transform', `translate(${tx.toFixed(2)},${ty.toFixed(2)}) scale(${k.toFixed(5)})`));
@@ -1284,9 +1284,15 @@ const MapView = (() => {
   /* ширина названия страны — по настоящему шрифту (засечки уже рубленого) */
   const ctyCtx = document.createElement('canvas').getContext('2d');
   const ctyW = (s, size, ls, it) => { ctyCtx.font = (it ? 'italic ' : '') + (MAP_FONT().w) + ' ' + size + 'px ' + MAP_FONT().css; return ctyCtx.measureText(s).width + s.length * (ls || 0) + 3; };
+  /* как названия стран уживаются со значками: old (как было), under, hide, nudge — выбирается в настройках */
+  const lblMode = () => { let v = 'under'; try { v = localStorage.getItem('senegal1961_lblmode') || v; } catch (e) { } return ['old', 'under', 'hide', 'nudge'].includes(v) ? v : 'under'; };
   function placeLabels() {
     renderRelief();
     const g = svg.querySelector('.S-labels'); g.textContent = '';
+    /* названия стран — под значками: значки столиц и событий рисуются поверх букв, название не убегает и не сжимается из-за них */
+    const ctyRects = [];
+    svg.querySelectorAll('.capoff').forEach(e => e.classList.remove('capoff'));
+    const gC = svg.querySelector('.S-cty'); if (gC) { gC.textContent = ''; gC.removeAttribute('transform'); gC.style.visibility = ''; }
     labCam = { x: cam.x, y: cam.y, s: cam.s }; g.removeAttribute('transform'); g.style.visibility = '';
     const placed = [], obst = [];
     const addPt = (x, y) => { if (x > -50 && y > -50 && x < W + 50 && y < H + 50) obst.push([x, y]); };
@@ -1299,14 +1305,14 @@ const MapView = (() => {
     ['#mapctl', '#maptools', '#timectl'].forEach(sel => { const e = document.querySelector(sel); if (e && e.offsetParent !== null && !(e.closest && e.closest('#chat'))) { const cr = e.getBoundingClientRect(); if (cr.width) placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); } });
     const ctl = document.getElementById('zoomctl');
     if (ctl) { const cr = ctl.getBoundingClientRect(); placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); }
-    const hits = r => {
+    const hits = (r, noMk) => {
       if (r.x < 4 || r.y < 4 || r.x + r.w > W - 4 || r.y + r.h > H - 4) return true;
-      for (const q of placed) if (over(r, q)) return true;
+      for (const q of placed) if (!(noMk && q.mk) && over(r, q)) return true;
       for (const p of obst) if (p[0] > r.x && p[0] < r.x + r.w && p[1] > r.y && p[1] < r.y + r.h) return true;
       return false;
     };
     const active = it => it.layer === mode || it.layer === 'both' || it.layer === 'ctx' || (mode === 'unite' && it.layer === 'political' && it.prio <= 1);
-    items.forEach(it => { if (it.vis && !it.dc) { const X = it.sx + (it.ox || 0), Y = it.sy + (it.oy || 0); if (it.box) placed.push({ x: X + it.box.x, y: Y + it.box.y, w: it.box.w, h: it.box.h }); else { const r = it.ctx ? 6 : 9; placed.push({ x: X - r, y: Y - r, w: 2 * r, h: 2 * r }); } } });
+    items.forEach(it => { if (it.vis && !it.dc) { const X = it.sx + (it.ox || 0), Y = it.sy + (it.oy || 0); if (it.box) placed.push({ x: X + it.box.x, y: Y + it.box.y, w: it.box.w, h: it.box.h, mk: 1 }); else { const r = it.ctx ? 6 : 9; placed.push({ x: X - r, y: Y - r, w: 2 * r, h: 2 * r, mk: 1 }); } } });
     const jobs = [];
     const npst = P().nprov || {};
     staticLabels.concat(sitLabels.filter(l => l.cls.indexOf('lb-fac') >= 0), facLabelsSen()).forEach(l => { if (l.nb && level === 'sen') return; if (l.npid && !(npst[l.npid] && npst[l.npid].status)) return; if (l.lv.includes(level) && (!l.minppd || ppd() >= l.minppd) && !(l.cls.indexOf('lb-cty') === 0 && ppd() > CTY_MAXPPD)) jobs.push({ s: l, prio: l.prio }); });
@@ -1339,7 +1345,7 @@ const MapView = (() => {
           /* при смене контроля якорь пересчитывается по собственной территории: самая «внутренняя» точка */
           if (ex.length || !inside(p0[0], p0[1])) p0 = poleOf(l.poly, inside) || p0;
           const boxOk = (x, y, sz, sp, ww, hh) => { const r0 = { x: x - ww / 2, y: y - hh / 2, w: ww, h: hh };
-            return [[r0.x, r0.y], [r0.x + ww, r0.y], [r0.x, r0.y + hh], [r0.x + ww, r0.y + hh], [r0.x + ww / 2, r0.y], [r0.x + ww / 2, r0.y + hh], [r0.x + ww / 4, r0.y + hh / 2], [r0.x + ww * 3 / 4, r0.y + hh / 2]].every(q => inside(q[0], q[1])) && !hits(r0); };
+            return [[r0.x, r0.y], [r0.x + ww, r0.y], [r0.x, r0.y + hh], [r0.x + ww, r0.y + hh], [r0.x + ww / 2, r0.y], [r0.x + ww / 2, r0.y + hh], [r0.x + ww / 4, r0.y + hh / 2], [r0.x + ww * 3 / 4, r0.y + hh / 2]].every(q => inside(q[0], q[1])) && !hits(r0, NOMK); };
           let best = null;
           /* сначала строго по якорю; если не влезает — по центру той же строки территории (не к краю) */
           /* оба варианта (по якорю и по центру строки) — берётся тот, где кегль крупнее: подпись по середине территории, а не у края */
@@ -1362,21 +1368,32 @@ const MapView = (() => {
             cands.sort((a, b) => a[2] - b[2]);
           }
           const PEN = 9;   /* штраф в пунктах кегля за уход от середины на половину размера страны */
-          let bestSc = -1e9;
+          /* режим названий (настройка): old — уступают значкам и сжимаются (как было); under/hide — значки не мешают;
+             nudge — сначала размер без учёта значков, потом поиск места рядом того же размера, иначе поверх значков */
+          const LM = lblMode();
+          let NOMK = LM !== 'old', bestSc = -1e9, szHi = szMax, szLo = szMin, dMax = 9;
+          for (let pass = 0; pass < (LM === 'nudge' ? 2 : 1); pass++) {
+          if (pass === 1) { if (!best) break; const b0 = best; NOMK = false; szHi = szLo = b0[2]; dMax = 0.22; best = null; bestSc = -1e9;
+            searchC(); if (!best) best = b0; break; }
+          searchC();
+          }
+          function searchC() {
           for (const c of cands) {
+            if (c[2] > dMax) continue;
             const pen = PEN * c[2] * 2;
-            if (szMax - pen <= bestSc) break;
+            if (szHi - pen <= bestSc) break;
             for (const lines of vars) {
               const hh0 = lines.length;
-              for (let sz = szMax; sz >= szMin; sz -= 1) {
+              for (let sz = szHi; sz >= szLo; sz -= 1) {
                 const sc = sz - pen - (hh0 > 1 ? 1.5 : 0); if (sc <= bestSc) break;
                 const sp = Math.min(1.6, sz * 0.08), ww = Math.max(...lines.map(t => ctyW(t, sz, sp, / dep/.test(l.cls)))), hh = lines.length * (sz + 2) + 1;
                 if (boxOk(c[0], c[1], sz, sp, ww, hh)) { best = [c[0], c[1], sz, sp, false, lines, ww, hh]; bestSc = sc; break; }
               }
             }
           }
+          }
           /* вытянутая страна: подпись вдоль оси, только если так она заметно крупнее горизонтальной */
-          const rb = rotatedLabel(l, inside, hits);
+          const rb = rotatedLabel(l, inside, r => hits(r, LM !== 'old'));
           if (rb && !(fac && rb[2] < szMin) && (!best ? rb[7] >= 3 : (rb[7] >= 5 && rb[2] >= best[2] + 3))) { p = [rb[0], rb[1]]; size = Math.min(rb[2], szMax); lsp = rb[3]; w = rb[4]; h = rb[5]; lrot = rb[6]; }
           else if (best) { p = [best[0], best[1]]; size = best[2]; lsp = best[3]; w = best[6]; h = best[7]; if (best[5].length > 1) lines2 = best[5]; }
           else continue;
@@ -1394,11 +1411,13 @@ const MapView = (() => {
           const pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], [p[0], p[1]]].map(q => s2ll(q[0], q[1]));
           if (!pts.every(q => inRings(q[0], q[1], l.poly) && (!l.poly2 || inRings(q[0], q[1], l.poly2)))) { outside++; continue; }
         }
-        if (hits(r) || dupe(l.text, p[0], p[1])) continue;
+        const isCty = l.cls.indexOf('lb-cty') === 0;
+        if (hits(r, isCty && lblMode() !== 'old') || dupe(l.text, p[0], p[1])) continue;
+        if (isCty && lblMode() === 'hide') ctyRects.push(r);
         seenText.push([l.text, p[0], p[1]]);
         drawn++;
         placed.push(r);
-        const t = sv('text', Object.assign({ class: 'lb ' + l.cls + (l.sel ? ' lsel' : ''), 'font-size': size, 'text-anchor': 'middle', 'dominant-baseline': 'central', x: p[0].toFixed(1), y: p[1].toFixed(1) }, lrot ? { transform: `rotate(${lrot.toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)})` } : {}), g);
+        const t = sv('text', Object.assign({ class: 'lb ' + l.cls + (l.sel ? ' lsel' : ''), 'font-size': size, 'text-anchor': 'middle', 'dominant-baseline': 'central', x: p[0].toFixed(1), y: p[1].toFixed(1) }, lrot ? { transform: `rotate(${lrot.toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)})` } : {}), isCty && gC && lblMode() !== 'old' ? gC : g);
         if (lsp != null) t.style.letterSpacing = lsp.toFixed(1) + 'px';
         if (l.parts) l.parts.forEach(q => { const ts = sv('tspan', q[0] ? { class: 'k-' + q[0] } : { class: 'vs-sep' }, t); ts.textContent = q[1]; });
         else if (lines2) lines2.forEach((q, i) => { const ts = sv('tspan', { x: p[0].toFixed(1), dy: i ? '1.12em' : '-0.56em' }, t); ts.textContent = q; });
@@ -1425,10 +1444,17 @@ const MapView = (() => {
         placed.push(ok.r);
         const t = sv('text', { class: 'lb lb-mk lsel' + (it.lcls ? ' ' + it.lcls : '') + (it.weak ? ' weak' : '') + (it.prio === 0 ? ' cap' : '') + (it.layer === 'unite' ? ' net' : '') + (it.layer !== mode && it.layer !== 'both' ? ' dim' : ''), 'font-size': size, 'dominant-baseline': 'central', x: (it.sx + ok.c[0]).toFixed(1), y: (it.sy + ok.c[1] + h / 2).toFixed(1) }, g);
         t.textContent = it.label;
-        labelClick(t, it.type, it.id);
+        labelClick(t, it.type, it.id); t.dataset.k = it.type + ':' + it.id;
         drawn++;
       }
     }
+    /* режим «значки уступают»: точка столицы под буквами названия страны прячется на этом зуме (вместе со своей подписью); события остаются */
+    if (ctyRects.length) items.forEach(it => {
+      if (!it.vis || it.dc || !(it.capital || it.lcls === 'l-cap')) return;
+      const X = it.sx + (it.ox || 0), Y = it.sy + (it.oy || 0);
+      if (!ctyRects.some(r => X > r.x - 4 && X < r.x + r.w + 4 && Y > r.y - 4 && Y < r.y + r.h + 4)) return;
+      it.el.classList.add('capoff'); const lt = g.querySelector('text[data-k="' + (it.type + ':' + it.id).replace(/"/g, '\\"') + '"]'); if (lt) lt.remove();
+    });
     /* синхронный LOD: у населённого пункта без подписи прячется и точка */
     items.forEach(it => { if (it.sync && it.vis && !it.dc && it.label && active(it) && !labelled.has(it)) { it.dc = true; it.el.style.display = 'none'; } });
     lastAudit = { labels_drawn: drawn, labels_suppressed_outside_polygon: outside, labels_empty: empty };

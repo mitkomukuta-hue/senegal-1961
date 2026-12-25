@@ -1191,3 +1191,4 @@ html.mst-7 #map.style-color .brd.afr{stroke:#0c0d0e;stroke-width:1.5px}
 .miniprof .btn{align-self:stretch}
 /* корень страницы не прокручивается никогда: фокус в уезжающей панели штаба сдвигал весь интерфейс */
 html,body{overflow:clip}
+#map .capoff{display:none}
