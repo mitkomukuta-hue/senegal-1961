@@ -608,6 +608,7 @@ const grpOf = id => { const n = (S.world_truth.npcs || {})[id] || {}; return /в
 const shortName = p => !p.id ? 'Весь штаб' : /^Посланник\s+/.test(p.name) ? p.name.replace(/^Посланник\s+/, '') : /\(/.test(p.name) ? p.name.replace(/\s*\(.*$/, '') : surname(p.name);
 function chatList() {
   const out = [{ id: 'disp', name: 'Донесения', sub: 'итог хода и сводки', grp: 'top', ic: '≡' }, { id: '', name: 'Весь штаб', sub: 'общее совещание', grp: 'top', ic: '∗' }];
+  (S.ui.groups || []).forEach(G => out.push({ id: G.id, name: G.name, sub: G.members.map(m => { const p = rosterList().find(x => x.id === m); return p ? shortName(p) : null; }).filter(Boolean).join(', '), grp: 'group', ic: '◎', G }));
   rosterList().forEach(p => { if (!p.id) return; out.push({ id: p.id, name: p.name, short: shortName(p), sub: p.role || '', grp: grpOf(p.id), p }); });
   STATES.concat((S.ui.xstates || []).filter(i => !STATES.some(x => x[0] === i)).map(i => [i, 'через МИД'])).forEach(([iso, how]) => out.push({ id: 'c:' + iso, name: ctyName(iso), sub: how, grp: 'state', ic: iso.slice(0, 2) }));
   return out;
@@ -621,7 +622,7 @@ function chatOf(id) { return chatList().find(c => c.id === id) || chatList()[0];
 function curChat() { const id = S.ui.talkTo == null ? 'disp' : S.ui.talkTo; return chatOf(id); }
 function chatMsgs(id) {
   if (id === 'disp') return S.chat.filter(m => m.kind === 'disp' || m.kind === 'sum');
-  if (/^c:/.test(id)) return S.chat.filter(m => m.thr === id);
+  if (/^[cg]:/.test(id)) return S.chat.filter(m => m.thr === id);
   return threadOf(id);
 }
 function chatUnread(id) { const seen = ((S.ui.seen || {}).chats || {})[id] || 0; return chatMsgs(id).filter(m => m.kind !== 'me' && (m.seq || 0) > seen).length; }
@@ -629,7 +630,8 @@ function markChatSeen(id) { S.ui.seen = S.ui.seen || {}; S.ui.seen.chats = S.ui.
 function renderList() {
   const L = $('#slist'); L.textContent = '';
   const cur = curChat().id;
-  const GR = [['top', ''], ['own', 'Ваши люди'], ['enemy', 'Противник · через парламентёров'], ['foreign', 'Иностранцы · через послов'], ['state', 'Страны']];
+  const GR = [['top', ''], ['group', 'Группы'], ['own', 'Ваши люди'], ['enemy', 'Противник · через парламентёров'], ['foreign', 'Иностранцы · через послов'], ['state', 'Страны']];
+  { const nb = el('button', 'li newgrp'); nb.type = 'button'; nb.append(el('span', 'av ic', '+'), el('span', 'lt', 'Новая группа')); nb.onclick = () => openNewGroup(); L.append(nb); }
   GR.forEach(([g, title]) => {
     const items = chatList().filter(c => c.grp === g); if (!items.length) return;
     if (title) L.append(el('div', 'lgh', title));
@@ -642,6 +644,31 @@ function renderList() {
       b.onclick = () => { S.ui.talkTo = c.id; if (c.id === 'disp') staffMode = 'order'; else if (staffMode === 'order' && cur === 'disp') staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
       L.append(b);
     });
+  });
+}
+/* групповые чаты: совещание с несколькими людьми сразу; создаёт игрок или ведущий (конференция по ходу событий) */
+function groupOf(id) { return (S.ui.groups || []).find(G => G.id === id) || null; }
+function makeGroup(name, members) {
+  const ok = members.filter(m => rosterList().some(x => x.id === m)).slice(0, 8); if (ok.length < 2) return null;
+  const G = { id: 'g:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: str(name || 'Совещание', 60), members: ok };
+  S.ui.groups = (S.ui.groups || []).concat([G]).slice(-20); return G;
+}
+function openNewGroup() {
+  openWin(box => {
+    box.append(winHead('Новая группа', 'совещание с несколькими людьми'));
+    const wb = el('div', 'wb'); box.append(wb);
+    const nm = el('input', 'setsel'); nm.placeholder = 'Название, например «Военный совет»'; nm.style.width = '100%'; wb.append(nm);
+    const picked = new Set();
+    const GRN = { own: 'Ваши люди', enemy: 'Противник', foreign: 'Иностранцы' };
+    Object.keys(GRN).forEach(g => {
+      const ps = rosterList().filter(p => p.id && grpOf(p.id) === g); if (!ps.length) return;
+      wb.append(el('h6', 'bs-day', GRN[g]));
+      ps.forEach(p => { const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.onchange = () => { cb.checked ? picked.add(p.id) : picked.delete(p.id); }; lab.append(cb, el('span', '', p.name + (p.role ? ' — ' + p.role : ''))); wb.append(lab); });
+    });
+    const go = el('button', 'btn', 'Создать'); go.type = 'button';
+    const err = el('p', 'dim', '');
+    go.onclick = () => { const G = makeGroup(nm.value.trim(), [...picked]); if (!G) { err.textContent = 'Выберите хотя бы двух человек.'; return; } S.ui.talkTo = G.id; staffView = 'main'; staffMode = 'talk'; closeWin(); save(); renderStaff(); $('#chatin').focus(); };
+    wb.append(go, err);
   });
 }
 /* карточка человека: крупное фото и то, что о нём знает штаб */
@@ -939,7 +966,9 @@ async function sendChat() {
     let reps = (Array.isArray(r.replies) ? r.replies : []).filter(x => x && x.text);
     /* личный чат: отвечает только собеседник */
     if (cc.p) { const sn = surname(cc.name); const own = reps.filter(x => String(x.who || '').includes(sn)); reps = (own.length ? own : reps.slice(0, 1)).map(x => Object.assign({}, x, { who: cc.name })); }
-    reps.slice(0, 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
+    /* групповой чат: отвечают только участники */
+    if (cc.G) { const ms = cc.G.members.map(m => rosterList().find(x => x.id === m)).filter(Boolean); reps = reps.map(x => { const p = ms.find(q => String(x.who || '').includes(surname(q.name)) || x.who === q.id); return p ? Object.assign({}, x, { who: p.name }) : null; }).filter(Boolean); }
+    reps.slice(0, cc.G ? 4 : 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
       const t = str(o && (o.text || o), 240); if (t && S.pending.length < 12) S.pending.push({ text: t });
     });
@@ -1073,6 +1102,11 @@ async function advance() {
       const X = S.world_truth.xing = S.world_truth.xing || {};
       X[x.id] = { state: c.state === 'repaired' ? 'ok' : 'destroyed', at: newClock, by: str(c.by, 60) };
     });
+    /* конференция по ходу событий: ведущий собрал людей — в штабе появляется групповой чат */
+    if (r.group_chat && Array.isArray(r.group_chat.members)) {
+      const gc = r.group_chat, G = makeGroup(gc.name, gc.members.map(String));
+      if (G) (Array.isArray(gc.messages) ? gc.messages : []).slice(0, 6).forEach(x => { const p = rosterList().find(q => q.id === String(x && x.who) || String(x && x.who || '').includes(surname(q.name))); if (p && G.members.includes(p.id) && x.text) pushMsg({ kind: 'npc', thr: G.id, who: p.name, text: str(x.text, 700) }); });
+    }
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200) });
     /* война кончилась — событие на экране */
     try {
