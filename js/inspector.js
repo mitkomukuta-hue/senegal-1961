@@ -82,7 +82,7 @@ function iActions(box, list, note) {
     g.append(b);
   });
   s.append(g);
-  s.append(ib('p', 'inote', note || 'Действие создаёт черновик приказа в окне штаба. Исполнение — при «Далее», с задержками; распоряжения через сеть могут утечь.'));
+  if (note) s.append(ib('p', 'inote', note));
   box.append(s);
 }
 
@@ -530,7 +530,6 @@ function inspAdm(box, id) {
   if (R) { const st = MapView.sitStateAt(R); iText(box, R.title + '. ' + (st.phase ? st.phase[1] : R.summary.split('. ')[0] + '.'), 'dyn'); }
   const cities = (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).filter(c => c[3] === p.iso).map(c => c[0]);
   iRows(box, '', [['Страна', f.name || countryName(p.iso)], ['Власть', f.leader], ['Города страны', cities.join(', ')]]);
-  iText(box, 'Провинция вне театра: подробная обстановка доступна через досье страны и донесения МИД.', 'src');
   iActions(box, [['Справка по провинции', 'МИД, справка по провинции «' + p.name + '» (' + (f.name || p.iso) + '): власть, настроения, связи с нами.'], ['Досье страны', 'МИД, досье по стране «' + (f.name || p.iso) + '».']]);
   if (R) { const b = ib('button', 'ilink', 'Обстановка в регионе →'); b.onclick = () => openInspector('sit', R.id); box.append(b); }
 }
@@ -695,7 +694,7 @@ function inspWay(box, id) {
   } else {
     acts.push(['Справка', 'Справка по ' + name + ': кто контролирует, можно ли по ней везти грузы и людей, что известно из прессы и посольств.' + ref]);
   }
-  iActions(box, acts, 'Действие создаёт черновик приказа в окне штаба; ИИ штаба видит, о какой дороге речь, и может отметить изменения на карте.');
+  iActions(box, acts);
 }
 /* повстанці, підпілля, сепаратисти, суперницький уряд — окрема сутність зі своєю територією (як країна) */
 /* противник в Сенегале — сторона с территорией (как страна): карточка по сведениям штаба */

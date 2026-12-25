@@ -1172,7 +1172,20 @@ html.mst-6 #map{filter:sepia(.18) brightness(.88)}
 html.mst-7 #map.style-color .cty.afr{fill-opacity:.36}
 html.mst-7 #map.style-color .ocean{fill:#0f171d}
 html.mst-7 #map.style-color .cty.far.far{fill:#181b1e}
-html.mst-7 #map.style-color .river{stroke:#5a9ccb;stroke-opacity:1}
-html.mst-7 #map.style-color .lake{fill:#4683b0;stroke:#5a9ccb}
+html.mst-7 #map.style-color .river{stroke:#4f8dba;stroke-opacity:.92}
+html.mst-7 #map.style-color .lake{fill:#3f78a2;stroke:#4f8dba}
 html.mst-7 #map.style-color .brd.afr{stroke:#0c0d0e;stroke-width:1.5px}
 #map.moving{filter:none}
+#map .lake,#map .river,#map .river-c,#map .rivcase{pointer-events:none}
+.wh.mini{border-bottom:none;padding-top:6px;padding-bottom:0;min-height:0;background:transparent}.wh.mini h3{display:none}.wh.mini .wx{margin-left:auto}
+.av.click{cursor:pointer}
+.av.click:hover{box-shadow:0 0 0 2px rgba(224,213,180,.55)}
+.miniprof{position:fixed;z-index:60;width:260px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:8px}
+.miniprof .mpt{display:flex;gap:10px;align-items:flex-start}
+.miniprof .mpt img{width:64px;height:76px;object-fit:cover;border-radius:8px;flex:none}
+.miniprof .mpn{display:flex;flex-direction:column;gap:2px;min-width:0}
+.miniprof .mpn b{font-size:14px}
+.miniprof .mpn span{font-size:12px;opacity:.8}
+.miniprof .mpn em{font-size:11px;opacity:.6;font-style:normal}
+.miniprof p{margin:0;font-size:12px}
+.miniprof .btn{align-self:stretch}

@@ -107,8 +107,8 @@ async function devSkip(years) {
   await advance();
 }
 const MST_KEY = 'senegal1961_mapstyle';
-const MAP_STYLES = ['Обычный (как сейчас)', 'Чуть темнее', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки'];
-const mapStyle = () => { let v = 0; try { v = +localStorage.getItem(MST_KEY) || 0; } catch (e) { } return v >= 0 && v < MAP_STYLES.length ? v : 0; };
+const MAP_STYLES = ['Прежний (светлее)', 'Чуть темнее (по умолчанию)', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки'];
+const mapStyle = () => { let v = 1; try { const x = localStorage.getItem(MST_KEY); if (x != null && x !== '') v = +x; } catch (e) { } return v >= 0 && v < MAP_STYLES.length ? v : 1; };
 function applyMapStyle() { const c = document.documentElement.classList; for (let i = 1; i < MAP_STYLES.length; i++) c.toggle('mst-' + i, mapStyle() === i); }
 function openSettings() {
   openWin(box => {
@@ -214,7 +214,7 @@ function openCountry() {
   const K = S.player_known;
   if (!$('#overlay').hidden && $('#overlay').classList.contains('side') && $('#overlay').classList.contains('in')) return closeWin();
   openWin(box => {
-    box.append(winHead('Республика Сенегал', 'Положение на ' + fmtDT(S.clock) + ' · по докладам', true));
+    { const h = winHead('', null, false); h.classList.add('mini'); box.append(h); }
     const b = el('div', 'wb');
     const prof = el('div', 'prof'), ph = el('div', 'ph'); ph.append(portraitImg('sarr', 'sarr'));
     const info = el('div');
@@ -223,7 +223,7 @@ function openCountry() {
       el('p', '', 'Вес в сети высок, но не решающ: сеть — не личная собственность и не слушается одного слова.'));
     prof.append(ph, info); b.append(prof);
 
-    const s1 = el('div', 'sec'); s1.append(el('h5', '', 'Положение дел (по докладам)'));
+    const s1 = el('div', 'sec'); s1.append(el('h5', '', 'Положение дел'));
     K.situation.forEach(x => s1.append(relLine(x.t, x.rel))); b.append(s1);
 
     const s2 = el('div', 'sec'); s2.append(el('h5', '', 'Курсы и направления'));
@@ -416,7 +416,7 @@ function msgEl(m, opt) {
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'npc') {
     const from = npcIdByName(m.who);
-    if (from && portraitFor(from)) { d.classList.add('face'); d.append(avatar({ id: from, name: m.who })); }
+    if (from && portraitFor(from)) { d.classList.add('face'); const av = avatar({ id: from, name: m.who }); av.classList.add('click'); av.title = 'Профиль'; av.onclick = e => { e.stopPropagation(); miniProfile(from, av); }; d.append(av); }
     const h = el('div', 'mh', (m.who || 'Штаб') + (m.time ? ' · ' + fmtTime(m.time) : '')); h.append(askBtn(m));
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'me') {
@@ -500,16 +500,37 @@ function renderBoard() {
 }
 
 /* строки донесений и новостей */
-function dispRow(m) {
+function dispRow(m, timeOnly) {
   const r = el('div', 'drow'); r.tabIndex = 0;
   const p = { id: m.from || '', name: m.from || 'Штаб' };
-  const h = el('div', 'dh'); h.append(el('b', '', m.from || 'Штаб'), el('span', '', (m.channel ? m.channel + ' · ' : '') + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time))));
+  const h = el('div', 'dh'); h.append(el('b', '', m.from || 'Штаб'), el('span', '', (m.channel ? m.channel + ' · ' : '') + (timeOnly || String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time))));
   if (m.rel) h.append(el('em', '', m.rel));
   if (m.seq) h.append(pinBtn(m));
   h.append(askBtn(m));
   const body = el('div', 'db'); body.append(h, richText('p', m.text));
-  r.append(avatar(p), body);
+  const av = avatar(p), nid = npcIdByName(m.from);
+  if (nid) { av.classList.add('click'); av.title = 'Профиль'; av.onclick = e => { e.stopPropagation(); miniProfile(nid, av); }; }
+  r.append(av, body);
   return r;
+}
+/* маленький профиль, как в мессенджере: по нажатию на аватарку; оттуда — в личную переписку */
+function miniProfile(id, anchor) {
+  document.querySelectorAll('.miniprof').forEach(x => x.remove());
+  const n = (S.world_truth.npcs || {})[id]; if (!n) return;
+  const pop = el('div', 'miniprof'), top = el('div', 'mpt');
+  const src = portraitFor(id); if (src) { const im = el('img'); im.alt = n.name; im.src = src; im.onerror = () => im.remove(); top.append(im); }
+  const t = el('div', 'mpn'); t.append(el('b', '', n.name)); if (n.role) t.append(el('span', '', n.role)); if (n.location) t.append(el('em', '', n.location));
+  top.append(t); pop.append(top);
+  const kn = (n.log || []).filter(x => x.seen_as && x.seen_as !== 'HIDDEN').slice(-1)[0];
+  if (kn) pop.append(el('p', 'dim', (kn.seen_as === 'RUMOR' ? 'Говорят: ' : 'Известно: ') + kn.what));
+  const can = rosterList().some(x => x.id === id);
+  const go = el('button', 'btn', can ? 'Написать' : 'Связи нет'); go.type = 'button'; go.disabled = !can;
+  go.onclick = () => { pop.remove(); S.ui.talkTo = id; staffView = 'main'; staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
+  pop.append(go); document.body.append(pop);
+  const r = anchor.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(innerWidth - W - 8, r.left)) + 'px';
+  pop.style.top = (r.bottom + 6 + H > innerHeight ? Math.max(8, r.top - H - 6) : r.bottom + 6) + 'px';
+  setTimeout(() => { const off = e => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', off, true); } }; document.addEventListener('mousedown', off, true); }, 0);
 }
 function newsRow(n) {
   const r = el('div', 'nrow k-' + (n.kind || 'x'));
@@ -595,7 +616,7 @@ function renderMain(v) {
     all.slice().sort((a, b) => tm(a) - tm(b) || (a.kind === 'sum') - (b.kind === 'sum') || (a.seq || 0) - (b.seq || 0)).forEach(m => {
       const day = String(m.time || '').slice(0, 10);
       if (day && day !== lastDay) { v.append(el('div', 'dsep', fmtDate(m.time))); lastDay = day; }
-      v.append(m.kind === 'sum' ? msgEl(m) : dispRow(m));
+      v.append(m.kind === 'sum' ? msgEl(m) : dispRow(m, true));
     });
     return;
   }
