@@ -1,3 +1,5 @@
+/* версия сборки — из адреса этого скрипта (?v=…): данные карты грузятся заново после каждой выкладки, а не из кэша браузера */
+window.APP_V = window.APP_V || ((document.currentScript && /[?&]v=(\d+)/.exec(document.currentScript.src)) || [])[1] || '';
 'use strict';
 /* ============================================================
    inspector.js — связка карты с интерфейсом: режимы карты,
@@ -761,7 +763,7 @@ function onMapSelect(type, id) {
 
 async function loadGeo() {
   if (window.__GEO) return window.__GEO;
-  const r = await fetch('data/geo.json'); if (!r.ok) throw new Error('geo ' + r.status);
+  const r = await fetch('data/geo.json?v=' + (window.APP_V || '')); if (!r.ok) throw new Error('geo ' + r.status);
   return r.json();
 }
 function initMap() {
@@ -771,10 +773,10 @@ function initMap() {
     MapView.setMode(mapMode());
     renderMap(false);
     $('#maploading').hidden = true;
-    fetch('data/admin1.json').then(r => r.ok ? r.json() : null).then(a => { if (a) { GEO_ADM = a; MapView.setExtra(a); } }).catch(() => { });
-    fetch('data/net.json').then(r => r.ok ? r.json() : null).then(n => { if (n) { window.NET_DATA = n; MapView.setNet(n); } }).catch(() => { });
+    fetch('data/admin1.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(a => { if (a) { GEO_ADM = a; MapView.setExtra(a); } }).catch(() => { });
+    fetch('data/net.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(n => { if (n) { window.NET_DATA = n; MapView.setNet(n); } }).catch(() => { });
     /* местность: те же данные читают карта (рельеф) и «Штаб» (модификаторы, сводка маршрута) */
-    fetch('data/terrain.json').then(r => r.ok ? r.json() : null).then(t => { if (t && typeof TERRAIN !== 'undefined') { TERRAIN.set(t); MapView.refreshRelief(); } }).catch(() => { });
+    fetch('data/terrain.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(t => { if (t && typeof TERRAIN !== 'undefined') { TERRAIN.set(t); MapView.refreshRelief(); } }).catch(() => { });
   }).catch(e => { $('#maploading').textContent = 'Карта не загрузилась: ' + str(e && e.message, 80); });
   $('#zin').onclick = () => MapView.zoom(1.5);
   $('#zout').onclick = () => MapView.zoom(1 / 1.5);
