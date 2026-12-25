@@ -612,7 +612,7 @@ function focusCountry(iso) {
 
 /* ===== «Связь»: мессенджер. Чаты: донесения, весь штаб, люди, противник, иностранцы, страны ===== */
 const STATES = [['MRT', 'через посольство в Нуакшоте'], ['GMB', 'британская администрация в Батерсте'], ['GNB', 'португальский губернатор в Бисау'], ['MAR', 'через посольство в Рабате'], ['GHA', 'через посольство в Аккре'], ['CIV', 'через посольство в Абиджане']];
-const grpOf = id => { const n = (S.world_truth.npcs || {})[id] || {}; return /внешний/.test(n.faction || '') ? 'foreign' : /прежний режим/.test(n.faction || '') ? 'enemy' : 'own'; };
+const grpOf = id => { const n = (S.world_truth.npcs || {})[id] || {}; return /внешний/.test(n.faction || '') ? 'foreign' : /прежний режим/.test(n.faction || '') ? 'enemy' : /L.Unit|сети|^молодые/i.test(n.faction || '') ? 'net' : 'own'; };
 const shortName = p => !p.id ? 'Весь штаб' : /^Посланник\s+/.test(p.name) ? p.name.replace(/^Посланник\s+/, '') : /\(/.test(p.name) ? p.name.replace(/\s*\(.*$/, '') : surname(p.name);
 function chatList() {
   const out = [{ id: 'disp', name: 'Донесения', sub: 'итог хода и сводки', grp: 'top', ic: '≡' }, { id: '', name: 'Весь штаб', sub: 'общее совещание', grp: 'top', ic: '∗' }];
@@ -638,14 +638,14 @@ function markChatSeen(id) { S.ui.seen = S.ui.seen || {}; S.ui.seen.chats = S.ui.
 function renderList() {
   const L = $('#slist'); L.textContent = '';
   const cur = curChat().id;
-  const GR = [['top', ''], ['group', 'Группы'], ['own', 'Ваши люди'], ['enemy', 'Противник · через парламентёров'], ['foreign', 'Иностранцы · через послов'], ['state', 'Страны']];
+  const GR = [['top', ''], ['group', 'Группы'], ['own', 'Ваши люди'], ['net', "L'Unité · сеть"], ['enemy', 'Противник · через парламентёров'], ['foreign', 'Иностранцы · через послов'], ['state', 'Страны']];
   GR.forEach(([g, title]) => {
     const items = chatList().filter(c => c.grp === g); if (!items.length) return;
     if (title) L.append(el('div', 'lgh', title));
     items.forEach(c => {
       const b = el('button', 'li' + (c.id === cur ? ' on' : '') + (c.id === 'disp' ? ' dispc' : '')); b.type = 'button';
       const av = c.p ? avatar(c.p) : el('span', 'av ic', c.ic || '·');
-      const tx = el('span', 'lt'); tx.append(el('b', '', c.p ? (g === 'own' ? c.name : c.short) : c.name), el('small', '', c.sub));
+      const tx = el('span', 'lt'); tx.append(el('b', '', c.p ? (g === 'own' || g === 'net' ? c.name : c.short) : c.name), el('small', '', c.sub));
       b.append(av, tx);
       const n = c.id === cur ? 0 : chatUnread(c.id); if (n) b.append(el('span', 'ub', String(n > 99 ? '99+' : n)));
       b.onclick = () => { S.ui.talkTo = c.id; if (c.id === 'disp') staffMode = 'order'; else if (staffMode === 'order' && cur === 'disp') staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
@@ -688,7 +688,7 @@ function openNewGroup() {
     const wb = el('div', 'wb'); box.append(wb);
     const nm = el('input', 'setsel'); nm.placeholder = 'Название, например «Военный совет»'; nm.style.width = '100%'; wb.append(nm);
     const picked = new Set();
-    const GRN = { own: 'Ваши люди', enemy: 'Противник', foreign: 'Иностранцы' };
+    const GRN = { own: 'Ваши люди', net: "L'Unité · сеть", enemy: 'Противник', foreign: 'Иностранцы' };
     Object.keys(GRN).forEach(g => {
       const ps = rosterList().filter(p => p.id && grpOf(p.id) === g); if (!ps.length) return;
       wb.append(el('h6', 'bs-day', GRN[g]));
