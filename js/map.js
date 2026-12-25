@@ -1569,7 +1569,8 @@ const MapView = (() => {
   }
   function zoomAt(f, sx, sy) {
     startMoving(); fly = null;
-    const base = tgt ? tgt.s : cam.s;
+    /* смена направления колеса: отсчёт от текущего масштаба, а не от накопленной цели (иначе карта ещё миг уезжала в прежнюю сторону) */
+    const base = tgt && (f > 1) === (tgt.s > cam.s) ? tgt.s : cam.s;
     const w = toWorld(sx, sy);
     const s = Math.max(S_MIN(), Math.min(PPD_MAX / K, base * f));
     if (reduceMotion()) { cam = clampCam({ x: w[0] - (sx - W / 2) / s, y: w[1] - (sy - H / 2) / s, s }); quickFrame(); scheduleSettle(); return; }
