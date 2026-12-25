@@ -1212,6 +1212,9 @@ function boot(data) {
   $('#aibadge').onclick = openSettings;
   $('#newsBtn').onclick = openNews; renderNewsBadge();
   applyMapStyle(); applyMapFont(); if (document.fonts) document.fonts.ready.then(() => renderMap(false));
+  /* страница не должна прокручиваться: если браузер сдвинул её (фокус в панели за краем экрана) — возвращаем на место */
+  const unscroll = () => { [document.documentElement, document.body].forEach(e => { if (e.scrollLeft || e.scrollTop) { e.scrollLeft = 0; e.scrollTop = 0; } }); if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
+  window.addEventListener('scroll', unscroll, true); document.addEventListener('focusin', () => requestAnimationFrame(unscroll));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (S.ui.step === 'year') S.ui.step = 'month';
   document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => setStaffTab(b.dataset.t); });
   document.querySelectorAll('#cmode button').forEach(b => { b.onclick = () => { staffMode = b.dataset.m; renderStaff(true); $('#chatin').focus(); }; });
