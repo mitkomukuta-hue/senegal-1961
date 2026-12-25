@@ -300,11 +300,12 @@ const MapView = (() => {
       const st = countryStatus(c.iso) ? countryStatus(c.iso)[0] : 'independent';
       staticLabels.push({ text: countryNameNow(c.iso, c.name).replace(/\s*\([^)]*\)/g, '').toUpperCase(), lon: c.label[0], lat: c.label[1], cls: 'lb-cty' + (st !== 'independent' ? ' dep' : ''), size: st === 'independent' ? 10.5 : 9.5, lv: ['afr', 'wa'], minppd: 3, prio: 3 + (c.minl || 4) / 10, sel: ['country', c.iso], poly: c.rings, anchor: c.anchor || c.label });
     });
-    staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -28, lat: 4, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
-    staticLabels.push({ text: 'ИНДИЙСКИЙ  ОКЕАН', lon: 66, lat: -14, cls: 'lb-sea', size: 11, lv: ['afr'], prio: 9 });
+    /* океаны: крупно и только на отдалённой карте; размер привязан к карте (в градусах), как у названий стран */
+    [[['АТЛАНТИЧЕСКИЙ', 'ОКЕАН'], -18, -15], [['АТЛАНТИЧЕСКИЙ', 'ОКЕАН'], -45, 35], [['ИНДИЙСКИЙ', 'ОКЕАН'], 75, -15], [['ТИХИЙ', 'ОКЕАН'], -140, 5], [['ТИХИЙ', 'ОКЕАН'], 165, 15],
+     [['СЕВЕРНЫЙ ЛЕДОВИТЫЙ', 'ОКЕАН'], 20, 79], [['ЮЖНЫЙ', 'ОКЕАН'], 20, -60]].forEach(([ln, lon, lat]) =>
+      staticLabels.push({ text: ln.join(' '), lines: ln, lon, lat, cls: 'lb-sea big', wsz: 3, lv: ['afr'], prio: 9 }));
     WA_LABELS.forEach(l => staticLabels.push({ text: l[0], lon: l[1], lat: l[2], cls: 'lb-cty', size: l[3], lv: ['wa'], prio: 4.6, fallback: true }));   /* запасная подпись, только если основная не поместилась */
     /* на крупном приближении (Сенегал) океан не подписывается */
-    staticLabels.push({ text: 'АТЛАНТИЧЕСКИЙ  ОКЕАН', lon: -19.1, lat: 14.6, cls: 'lb-sea', size: 11, lv: ['wa'], prio: 9, rot: -90 });
     /* у Сенегала, как у других стран, на среднем приближении названия нет */
     /* регіони й провінції не підписуються: назва — при наведенні та натисканні */
     const SEN = geo.wa.find(c => c.iso === 'SEN');
@@ -1329,6 +1330,14 @@ const MapView = (() => {
     for (const j of jobs) {
       if (j.s) {
         const l = j.s, ls = /lb-(river|forest|np|adm)/.test(l.cls) ? 0 : 2.2;
+        if (l.wsz) {
+          if (level !== 'afr') continue;
+          const fs = l.wsz * K * cam.s; if (fs < 9) continue;
+          const q = ll2s(l.lon, l.lat), t = sv('text', { class: 'lb ' + l.cls, 'font-size': fs.toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central', x: q[0].toFixed(1), y: q[1].toFixed(1) }, gC || g);
+          t.style.letterSpacing = (fs * 0.35).toFixed(1) + 'px';
+          l.lines.forEach((z, i) => { const ts = sv('tspan', { x: q[0].toFixed(1), dy: i ? '1.15em' : '-0.575em' }, t); ts.textContent = z; });
+          continue;
+        }
         if (l.fallback && seenText.some(q => q[0] === l.text)) continue;
         let p = ll2s(l.lon, l.lat), size = l.size, w = textW(l.text, size, ls), h = size + 3;
         /* для зон: перебор внутренних точек и уменьшенного кегля, чтобы подпись поместилась в свою область */
