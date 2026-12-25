@@ -936,7 +936,7 @@ function setBusy(on, label) {
   const c = $('#cpause'); c.classList.toggle('busy', on);
   $('span', c).textContent = on ? (label || 'ведущий думает…') : 'время стоит';
 }
-function renderAIBadge() { const ab = $('#aibadge'); ab.classList.toggle('ok', !!AI && !/^не ответил/.test(AI_LAST)); ab.classList.toggle('bad', !AI || /^не ответил/.test(AI_LAST)); ab.textContent = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); }
+function renderAIBadge() { const ab = $('#aibadge'); ab.classList.toggle('ok', !!AI && !/^не ответил/.test(AI_LAST)); ab.classList.toggle('bad', !AI || /^не ответил/.test(AI_LAST)); ab.dataset.base = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); ab.textContent = ab.dataset.base; renderAiWait(); }
 
 function str(v, n) { return String(v == null ? '' : v).slice(0, n || 400); }
 
@@ -1193,10 +1193,12 @@ function renderCal() {
 }
 /* таймер у «Далее»: когда Gemini, по оценке, примет следующий ход (минутный лимит бесплатного ключа) */
 function renderAiWait() {
-  const e = $('#aiwait'); if (!e) return;
-  if (typeof AI_SOURCE === 'undefined' || AI_SOURCE !== 'gemini' || typeof gqReadyIn !== 'function') { e.hidden = true; return; }
-  const s = gqReadyIn(); e.hidden = false; e.classList.toggle('wait', s > 0);
-  e.textContent = s > 0 ? 'Gemini: ход лучше через ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' (оценка по минутному лимиту)' : 'Gemini: можно делать ход';
+  const ab = $('#aibadge'); if (!ab) return;
+  if (ab.dataset.base == null) return;
+  const s = typeof AI_SOURCE !== 'undefined' && AI_SOURCE === 'gemini' && typeof gqReadyIn === 'function' ? gqReadyIn() : 0;
+  /* таймер — в той же строке, что и «ведущий», и только пока лимит не сбросился: кнопка «Далее» не сдвигается */
+  ab.textContent = ab.dataset.base + (s > 0 ? ' · ход лучше через ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '');
+  ab.classList.toggle('wait', s > 0);
 }
 setInterval(renderAiWait, 1000);
 function renderTime() {
