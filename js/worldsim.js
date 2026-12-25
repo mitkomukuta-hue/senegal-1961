@@ -73,21 +73,27 @@ const WorldSim = (() => {
   const GAME_START = Date.parse('1961-06-12T00:00:00Z');
   function lastKey(f) {
     if (!f.keys || !f.keys.length) return null;
-    const t0 = Math.max(GAME_START, Date.parse(f.keys[0][0])); let k = f.keys[0];
+    /* сторона, которая появляется уже после начала игры: живая фаза — с первого кадра, где у неё есть земля */
+    if (Date.parse(f.keys[0][0]) > GAME_START) return f.keys.find(x => !isSeed(x[1])) || f.keys[f.keys.length - 1];
+    const t0 = GAME_START; let k = f.keys[0];
     for (const x of f.keys) if (Date.parse(x[0]) <= t0) k = x;
     return k;
   }
   /* многоугольник фронта на момент t: undefined — смотреть ключевые кадры, null — конфликт кончился */
   function dynPoly(f, t) {
     if (typeof S === 'undefined' || !S || !S.world_truth || !f || !f.__rid) return undefined;
+    if ((S.world_truth.sit_absorb || {})[f.__rid + '|' + f.id]) return null;
     const d = (S.world_truth.sit_dyn || {})[f.__rid + '|' + f.id]; if (!d) return undefined;
     if (t < Date.parse(d.since)) return undefined;
     if (d.ended && t >= Date.parse(d.ended)) return null;
     return d.poly;
   }
+  const inPoly = (p, R) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const a = R[i], b = R[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  /* два района соприкасаются: вершина одного внутри другого или вершины ближе tol градусов */
+  const polyTouch = (A, B, tol) => A.some(p => inPoly(p, B)) || B.some(p => inPoly(p, A)) || A.some(p => B.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < tol));
   function ensureTags() { (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).forEach(R => (R.fronts || []).forEach(f => { f.__rid = R.id; })); }
   function stepSituations(fromISO, toISO, years, ai) {
-    const Wt = W(); Wt.sit_dyn = Wt.sit_dyn || {}; Wt.sit_grid = Wt.sit_grid || {};
+    const Wt = W(); Wt.sit_dyn = Wt.sit_dyn || {}; Wt.sit_grid = Wt.sit_grid || {}; Wt.sit_absorb = Wt.sit_absorb || {};
     const t = Date.parse(toISO);
     REGION_SITUATIONS.forEach(R => {
       if (R.from && Date.parse(R.from) > t) return;
@@ -98,8 +104,15 @@ const WorldSim = (() => {
       (R.fronts || []).forEach((f, i) => {
         if (f.kind === 'gov' || f.nofront || !f.keys || !f.keys.length) return;
         if (f.to && Date.parse(f.to) < t) return;
-        const lk = lastKey(f); if (Date.parse(lk[0]) > t || isSeed(lk[1])) return;
         const k = keyOf(R, f);
+        if (Wt.sit_absorb[k]) return;
+        /* новый очаг той же стороны там, где она уже воюет «вживую», — это та же война: он вливается в неё, а не рисуется поверх */
+        if (!Wt.sit_dyn[k] && f.from && Date.parse(f.from) > GAME_START && Date.parse(f.from) <= t) {
+          const fk = lastKey(f)[1];
+          const sib = (R.fronts || []).find(g => g !== f && g.kind === f.kind && Wt.sit_dyn[keyOf(R, g)] && !Wt.sit_dyn[keyOf(R, g)].ended && Wt.sit_dyn[keyOf(R, g)].poly);
+          if (sib && polyTouch(fk, Wt.sit_dyn[keyOf(R, sib)].poly, 0.3)) { Wt.sit_absorb[k] = keyOf(R, sib); return; }
+        }
+        const lk = lastKey(f); if (Date.parse(lk[0]) > t || isSeed(lk[1])) return;
         let d = Wt.sit_dyn[k];
         if (d && d.iw) return;
         if (!d) d = Wt.sit_dyn[k] = { since: lk[0], poly: lk[1].map(p => p.slice()), mom: rnd(-0.3, 0.15), frozen: false, ended: null };

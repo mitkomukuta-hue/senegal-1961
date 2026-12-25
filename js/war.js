@@ -149,6 +149,26 @@ const WarSim = (() => {
       }
     }
     const nodes = nodesOf(layer), lock = lockedFor(1);
+    /* полоска одной стороны шириной в пару километров между противником и госграницей (или морем) не держится:
+       её либо срезают, либо её не было бы вовсе. Города и опорные пункты своей стороны держат свою округу. */
+    {
+      const nearNode = new Set(); nodes.forEach(n => { const i0 = n.k % nx, j0 = (n.k - i0) / nx; for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) if (i >= 0 && j >= 0 && i < nx && j < ny) nearNode.add(j * nx + i + (n.m.status === 'gov' ? 0 : 0.5)); });
+      if (lock) lock.forEach(k => nearNode.add(k + 0.5));
+      const AX = [[1, 0], [0, 1], [1, 1], [1, -1]], MAXW = 3;
+      for (let pass = 0; pass < 2; pass++) {
+        const src = g.slice();
+        for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+          const k = j * nx + i; if (!ins[k]) continue; const v = src[k];
+          if (nearNode.has(k + (v > 0 ? 0 : 0.5))) continue;
+          for (const [ax, ay] of AX) {
+            /* ширина по оси: сколько своих клеток подряд в обе стороны и что за ними — граница или противник */
+            const run = (sx, sy) => { let n = 0, ii = i, jj = j; for (;;) { ii += sx; jj += sy; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return [n, 'out']; const q = jj * nx + ii; if (!ins[q]) return [n, 'out']; if (src[q] !== v) return [n, 'opp']; if (++n > MAXW) return [n, 'own']; } };
+            const r1 = run(ax, ay), r2 = run(-ax, -ay);
+            if (r1[0] + r2[0] + 1 <= MAXW && ((r1[1] === 'out' && r2[1] === 'opp') || (r1[1] === 'opp' && r2[1] === 'out'))) { g[k] = -v; break; }
+          }
+        }
+      }
+    }
     const comps = components(g);
     const big = { 1: 0, '-1': 0 }; comps.forEach(c => { if (c.size > big[c.side]) big[c.side] = c.size; });
     comps.forEach(c => {

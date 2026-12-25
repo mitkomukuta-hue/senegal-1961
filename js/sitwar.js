@@ -209,6 +209,17 @@ const SitWar = (() => {
         }
       });
     }
+    /* центр стороны держится вместе с округой: пока город её, фронт не проходит у самых его окраин */
+    sides.forEach(x => {
+      if (x.d.ended) return;
+      (R.points || []).forEach(q => {
+        if (q[3] !== x.f.kind) return;
+        const i0 = Math.round((q[1] - s.x0) / s.dx), j0 = Math.round((q[2] - s.y0) / s.dx), k0 = j0 * s.nx + i0;
+        if (i0 < 0 || j0 < 0 || i0 >= s.nx || j0 >= s.ny || g[k0] !== x.idx) return;
+        const r = Math.max(2, Math.round(25 / ((s.kx + s.ky) / 2)));
+        for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) { if (i < 0 || j < 0 || i >= s.nx || j >= s.ny || Math.hypot(i - i0, j - j0) > r) continue; const k = j * s.nx + i; if (g[k] >= 0) g[k] = x.idx; }
+      });
+    });
     clean(s, g, sides.map(x => x.idx));
     /* без ИИ столица не меняет хозяев сама собой при уборке */
     const enc = encode(s, g);
