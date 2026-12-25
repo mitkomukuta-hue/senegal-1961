@@ -214,7 +214,7 @@ function openBackstage() {
   openWin(box => {
     box.append(winHead('За кулисами', 'режим разработчика: игроку это не видно'));
     const tabs = el('div', 'bs-tabs');
-    [['log', 'Скрытый журнал'], ['npc', 'Люди'], ['ai', 'Ответы ведущего']].forEach(([k, l]) => { const b = el('button', 'btn' + (bsTab === k ? ' on' : ''), l); b.type = 'button'; b.onclick = () => { bsTab = k; openBackstage(); }; tabs.append(b); });
+    [['log', 'Скрытый журнал'], ['npc', 'Люди'], ['chron', 'Летопись'], ['ai', 'Ответы ведущего']].forEach(([k, l]) => { const b = el('button', 'btn' + (bsTab === k ? ' on' : ''), l); b.type = 'button'; b.onclick = () => { bsTab = k; openBackstage(); }; tabs.append(b); });
     const wb = el('div', 'wb bs'); box.append(tabs, wb);
     if (bsTab === 'log') {
       const L = (S.hidden_log || []).slice().reverse();
@@ -235,13 +235,21 @@ function openBackstage() {
         const n = N[id], c = el('div', 'bs-card');
         c.append(el('h4', '', (n.name || id) + (n.alive === false || n.status === 'мёртв' ? ' — мёртв' : '')));
         const kv = (k, v) => { if (v == null || v === '' || (Array.isArray(v) && !v.length)) return; const d = el('div', 'bs-kv'); d.append(el('b', '', k + ': '), el('span', '', Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : String(v))); c.append(d); };
-        kv('роль', n.role); kv('сторона', n.faction); kv('где', n.location); kv('отношение к Сарру', n.attitude_to_sarr); kv('готовность предать', n.betrayal_readiness); kv('цели', n.goals); kv('страхи', n.fears); kv('нити', n.threads);
+        kv('роль', n.role); kv('сторона', n.faction); kv('где', n.location); kv('отношение к Сарру', n.attitude_to_sarr); kv('готовность предать', n.betrayal_readiness); kv('цели', n.goals); kv('страхи', n.fears); kv('нити', n.threads); kv('план', n.plan ? n.plan.join(' → ') : null); kv('манера речи', n.voice); kv('давняя память', n.memory_old); kv('помнит', (n.memory || []).slice(-8).map(x => fmtDate(x.t) + ': ' + x.text));
         const lg = (n.log || []).slice(-6).reverse();
         if (lg.length) { c.append(el('div', 'bs-sub', 'Последние поступки')); lg.forEach(x => { const r = el('div', 'bs-row'); r.append(el('span', 'bs-t', fmtDate(x.t))); if (SEEN[x.seen_as]) r.append(el('span', 'bs-tag ' + SEEN[x.seen_as][1], SEEN[x.seen_as][0])); r.append(el('span', 'bs-w', x.what + (x.why ? ' — зачем: ' + x.why : ''))); c.append(r); }); }
         else c.append(el('div', 'dim', 'Поступков ещё нет.'));
         wb.append(c);
       });
-    } else {
+    } else if (bsTab === 'chron') {
+      const C = S.chronicle || { old: '', lines: [] };
+      wb.append(el('p', 'dim', 'Память мира: строка за каждый ход; когда строк больше 40, ведущий сам сжимает старые в «давнее».'));
+      if (C.old) { wb.append(el('h6', 'bs-day', 'Давнее (сжато)')); wb.append(el('p', '', C.old)); }
+      (C.lines || []).slice().reverse().forEach(x => { const r = el('div', 'bs-row'); r.append(el('span', 'bs-t', fmtDate(x.t)), el('span', 'bs-w', x.text)); wb.append(r); });
+      const M = S.motifs || {}; const ks = Object.keys(M).sort((a, b) => M[b].n - M[a].n);
+      if (ks.length) { wb.append(el('h6', 'bs-day', 'Сыгранные сюжетные ходы')); wb.append(el('p', '', ks.map(k => k + ' ×' + M[k].n).join(', '))); }
+      if (!C.old && !(C.lines || []).length) wb.append(el('p', 'dim', 'Пока пусто: сделайте ход с Gemini.'));
+else {
       const A = (window.DEV_AI || []).slice().reverse();
       wb.append(el('p', 'dim', 'Последние ответы Gemini в этой вкладке (после перезагрузки страницы список пуст). Видно, сколько ведущий пишет за ход и что из этого игроку не показано.'));
       if (!A.length) wb.append(el('p', 'dim', 'Пока нет: сделайте ход с подключённым Gemini.'));
@@ -652,6 +660,21 @@ function makeGroup(name, members) {
   const G = { id: 'g:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: str(name || 'Совещание', 60), members: ok };
   S.ui.groups = (S.ui.groups || []).concat([G]).slice(-20); return G;
 }
+/* проверка ответа кодом: мёртвый или выбывший человек не пишет; явное противоречие с картой отмечается в «За кулисами» */
+function deadName(who) {
+  const N = (S.world_truth && S.world_truth.npcs) || {}, w = String(who || '');
+  return Object.keys(N).some(id => { const n = N[id]; return n && n.name && (n.alive === false || n.status === 'мёртв') && w.includes(surname(n.name)); });
+}
+function mapCheck(text, at) {
+  try {
+    const pol = (S.world_truth.map || {}).political || {}, t = String(text || '');
+    Object.values(pol.markers || {}).forEach(m => {
+      if (!m || !m.name) return; const key = t.includes(m.name) ? m.name : (m.name.split(/\s+/).pop() || ''); if (key.length < 4 || !t.includes(key)) return;
+      const ctl = m.controller || m.status, i = t.indexOf(key), win = t.slice(Math.max(0, i - 60), i + key.length + 60).toLowerCase();
+      if (ctl === 'enemy' && /(наш[аиеу]?|у нас|удерживаем|наши части в)/.test(win) && !/(отбить|взять|вернуть|захвач|у противника|потеря)/.test(win)) S.hidden_log.push({ t: at, what: 'Проверка: в тексте «' + m.name + '» выглядит нашим, а по карте у противника — «' + t.slice(0, 90) + '…»' });
+    });
+  } catch (e) { }
+}
 /* групповой чат из ответа ведущего: собирается по ходу событий или когда правитель сам созывает людей */
 function applyGroupChat(r) {
   if (!(r && r.group_chat && Array.isArray(r.group_chat.members))) return null;
@@ -974,6 +997,7 @@ async function sendChat() {
     if (cc.p) { const sn = surname(cc.name); const own = reps.filter(x => String(x.who || '').includes(sn)); reps = (own.length ? own : reps.slice(0, 1)).map(x => Object.assign({}, x, { who: cc.name })); }
     /* групповой чат: отвечают только участники */
     if (cc.G) { const ms = cc.G.members.map(m => rosterList().find(x => x.id === m)).filter(Boolean); reps = reps.map(x => { const p = ms.find(q => String(x.who || '').includes(surname(q.name)) || x.who === q.id); return p ? Object.assign({}, x, { who: p.name }) : null; }).filter(Boolean); }
+    reps = reps.filter(x => !deadName(x.who)); reps.forEach(x => mapCheck(x.text, S.clock));
     reps.slice(0, cc.G ? 4 : 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
     { const G = applyGroupChat(r); if (G) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Создан групповой чат «' + G.name + '» — он в списке, в разделе «Группы».' }); }
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
@@ -1067,6 +1091,7 @@ async function advance() {
     S.clock = newClock; S.turn++; S.ui.prevKnown = prevKnown;
     S.lastStep = step;
     applyCommon(r, newClock);
+    if (typeof applyChronicle === 'function') applyChronicle(r, newClock);
     try { WarSim.reconcile(); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Перестройка фронта не удалась: ' + str(e && e.message, 120) }); }
     S.lastStep = null;
     /* журнал приказов: что стало с каждым приказом этого хода */
@@ -1081,7 +1106,7 @@ async function advance() {
     const wset = t => new Set(String(t || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(w => w.length > 2));
     const seenD = S.chat.filter(m => m.kind === 'disp').slice(-40).map(m => wset(m.text));
     const dupD = t => { const a = wset(t); if (a.size < 4) return false; return seenD.some(b => { let k = 0; a.forEach(w => { if (b.has(w)) k++; }); return k / Math.min(a.size, b.size) >= 0.85; }); };
-    const pushD = m => { if (dupD(m.text)) { S.hidden_log.push({ t: newClock, what: 'Повтор донесения не показан: ' + str(m.text, 120) }); return; } seenD.push(wset(m.text)); pushMsg(m); };
+    const pushD = m => { if (deadName(m.from)) { S.hidden_log.push({ t: newClock, what: 'Проверка: донесение от выбывшего человека не показано (' + str(m.from, 60) + ')' }); return; } mapCheck(m.text, newClock); if (dupD(m.text)) { S.hidden_log.push({ t: newClock, what: 'Повтор донесения не показан: ' + str(m.text, 120) }); return; } seenD.push(wset(m.text)); pushMsg(m); };
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, (() => { const dd = (Date.parse(newClock) - Date.parse(prevClock)) / 864e5; return dd > 8 ? 32 : dd > 1.5 ? 16 : 8; })()).forEach(d => {   /* за месяц донесений больше, чем за день */
       if (d && d.text) pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600) });
     });
