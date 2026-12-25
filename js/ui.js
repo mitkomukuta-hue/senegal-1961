@@ -249,7 +249,7 @@ function openBackstage() {
       const M = S.motifs || {}; const ks = Object.keys(M).sort((a, b) => M[b].n - M[a].n);
       if (ks.length) { wb.append(el('h6', 'bs-day', 'Сыгранные сюжетные ходы')); wb.append(el('p', '', ks.map(k => k + ' ×' + M[k].n).join(', '))); }
       if (!C.old && !(C.lines || []).length) wb.append(el('p', 'dim', 'Пока пусто: сделайте ход с Gemini.'));
-else {
+    } else {
       const A = (window.DEV_AI || []).slice().reverse();
       wb.append(el('p', 'dim', 'Последние ответы Gemini в этой вкладке (после перезагрузки страницы список пуст). Видно, сколько ведущий пишет за ход и что из этого игроку не показано.'));
       if (!A.length) wb.append(el('p', 'dim', 'Пока нет: сделайте ход с подключённым Gemini.'));
