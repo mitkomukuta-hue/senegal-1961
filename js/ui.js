@@ -1007,7 +1007,6 @@ async function sendChat() {
     /* групповой чат: отвечают только участники */
     if (cc.G) { const ms = cc.G.members.map(m => rosterList().find(x => x.id === m)).filter(Boolean); reps = reps.map(x => { const p = ms.find(q => String(x.who || '').includes(surname(q.name)) || x.who === q.id); return p ? Object.assign({}, x, { who: p.name }) : null; }).filter(Boolean); }
     reps = reps.filter(x => !deadName(x.who)); reps.forEach(x => mapCheck(x.text, S.clock));
-    if (!reps.length && !(Array.isArray(r.queued_orders) && r.queued_orders.length)) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Ответа нет: ведущий прислал пустой ответ. Попробуйте ещё раз.' });
     reps.slice(0, cc.G ? 4 : 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
     { const G = applyGroupChat(r); if (G) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Создан групповой чат «' + G.name + '» — он в списке, в разделе «Группы».' }); }
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
