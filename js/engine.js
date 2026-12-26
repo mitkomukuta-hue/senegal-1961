@@ -125,12 +125,30 @@ function applyCommon(r, stampISO) {
 function extractJSON(t) {
   t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '');
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a < 0 || b <= a) throw new Error('в ответе нет JSON');
+  if (a < 0) throw new Error('в ответе нет JSON');
+  if (b <= a) { try { const o = JSON.parse(closeJSON(repairJSON(t.slice(a)))); if (o && Object.keys(o).length) return o; } catch (e) {} throw new Error('в ответе нет JSON'); }
   const raw = t.slice(a, b + 1);
   try { return JSON.parse(raw); } catch (e) {
     /* модель иногда пишет «почти JSON»: комментарии //, лишние запятые, переводы строк внутри строк — чиним и пробуем ещё раз */
-    try { return JSON.parse(repairJSON(raw)); } catch (e2) { throw e; }
+    try { return JSON.parse(repairJSON(raw)); } catch (e2) {
+      /* ответ оборвался — закрываем открытые строки и скобки и берём то, что успело прийти */
+      try { return JSON.parse(closeJSON(repairJSON(t.slice(a)))); } catch (e3) { throw e; }
+    }
   }
+}
+function closeJSON(s) {
+  const st = []; let inS = false, esc = false, lastOk = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inS) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inS = false; continue; }
+    if (c === '"') inS = true; else if (c === '{' || c === '[') st.push(c); else if (c === '}' || c === ']') { st.pop(); lastOk = i + 1; } else if (c === ',') lastOk = i;
+  }
+  /* обрезаем до последнего целого элемента и закрываем скобки */
+  let cut = s.slice(0, lastOk).replace(/,\s*$/, ''); const st2 = [];
+  inS = false; esc = false;
+  for (const c of cut) { if (inS) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inS = false; continue; } if (c === '"') inS = true; else if (c === '{' || c === '[') st2.push(c); else if (c === '}' || c === ']') st2.pop(); }
+  while (st2.length) cut += st2.pop() === '{' ? '}' : ']';
+  return cut.replace(/,\s*([}\]])/g, '$1');
 }
 function repairJSON(s) {
   let out = '', inS = false, esc = false;
@@ -139,7 +157,12 @@ function repairJSON(s) {
     if (inS) {
       if (esc) { out += c; esc = false; continue; }
       if (c === '\\') { out += c; esc = true; continue; }
-      if (c === '"') { inS = false; out += c; continue; }
+      if (c === '"') {
+        /* кавычка внутри текста без «\» (частая ошибка: «он сказал "нет"») — если за ней не идёт , : } ] или конец, это часть текста */
+        let j = i + 1; while (j < s.length && /\s/.test(s[j])) j++;
+        if (j < s.length && !/[,:}\]]/.test(s[j]) && !(s[j] === '"' && /\n/.test(s.slice(i + 1, j)))) { out += '\\"'; continue; }
+        inS = false; out += c; continue;
+      }
       if (c === '\n') { out += '\\n'; continue; }
       if (c === '\r' || c === '\t') { out += ' '; continue; }
       out += c; continue;

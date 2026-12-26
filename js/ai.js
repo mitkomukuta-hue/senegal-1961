@@ -230,6 +230,7 @@ async function callAI(prompt, think, role) {
     /* ответ обрезан, пуст или не читается как JSON — одна повторная попытка с просьбой ответить короче и строго в JSON */
     const bad = r => { if (!r || r.truncated) return true; try { extractJSON(r.text); return false; } catch (e) { return true; } };
     if (bad(res)) {
+      (window.DEV_AI = window.DEV_AI || []).push({ at: S.clock, role: (role || 'turn') + ' · НЕЧИТАЕМЫЙ' + (res && res.truncated ? ' (обрыв)' : ''), plen: prompt.length, text: String(res && res.text || '') }); if (DEV_AI.length > 8) DEV_AI.shift();
       if (typeof setBusy === 'function') setBusy(true, 'Gemini прислал нечитаемый ответ — спрашиваю ещё раз…');
       const again = await AI(prompt + '\n\nВАЖНО: прошлый ответ ' + (res && res.truncated ? 'оборвался на середине' : 'не читался как JSON') + '. Верни ТОЛЬКО один корректный JSON, без комментариев и пояснений, тексты покороче.', { cache: false, modelTier: 'default', signal: ctl.signal, think, role });
       if (!bad(again)) res = again;
