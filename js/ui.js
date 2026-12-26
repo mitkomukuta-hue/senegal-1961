@@ -8,7 +8,16 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 
 let busy = false, debugOn = false, showTruth = false, dbgTab = 'truth';
 
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
+/* сохранение в браузере: если место кончилось (у браузера около 5 МБ), старые сообщения и записи журнала укорачиваются; не вышло — одно предупреждение */
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); return; } catch (e) { }
+  try {
+    if (S.chat.length > 500) S.chat = S.chat.slice(-500);
+    S.hidden_log = (S.hidden_log || []).slice(-200);
+    Object.values((S.world_truth && S.world_truth.npcs) || {}).forEach(n => { if (n && n.log) n.log = n.log.slice(-12); });
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+  } catch (e) { if (!save.warned) { save.warned = true; try { pushMsg({ kind: 'sys', text: 'Не удаётся сохранить игру в браузере: кончилось место. Скачайте сохранение в настройках (режим разработчика).' }); } catch (e2) { } } }
+}
 
 /* ---------- флаг и портреты ---------- */
 function flagSVG() {
@@ -961,7 +970,7 @@ function setBusy(on, label) {
 }
 function renderAIBadge() { const ab = $('#aibadge'); ab.classList.toggle('ok', !!AI && !/^не ответил/.test(AI_LAST)); ab.classList.toggle('bad', !AI || /^не ответил/.test(AI_LAST)); ab.dataset.base = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); ab.textContent = ab.dataset.base; renderAiWait(); }
 
-function str(v, n) { return String(v == null ? '' : v).slice(0, n || 400); }
+function str(v, n) { if (v && typeof v === 'object') v = (Array.isArray(v) ? v : Object.values(v)).map(x => x && typeof x === 'object' ? JSON.stringify(x) : x).join(' '); return String(v == null ? '' : v).slice(0, n || 400); }
 
 async function sendGM(text) {
   pushMsg({ kind: 'meooc', text });
@@ -992,12 +1001,13 @@ async function sendChat() {
     } else if (localAllowed()) r = localChat(text, to);
     else { pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не подключён: люди не отвечают. Вставьте ключ в настройках (шестерёнка вверху справа).' }); return; }
     applyCommon(r, S.clock);
-    let reps = (Array.isArray(r.replies) ? r.replies : []).filter(x => x && x.text);
+    let reps = (Array.isArray(r.replies) ? r.replies : typeof r.replies === 'string' ? [{ who: cc.name || 'Штаб', text: r.replies }] : []).map(x => typeof x === 'string' ? { who: cc.name || 'Штаб', text: x } : x).filter(x => x && x.text);
     /* личный чат: отвечает только собеседник */
     if (cc.p) { const sn = surname(cc.name); const own = reps.filter(x => String(x.who || '').includes(sn)); reps = (own.length ? own : reps.slice(0, 1)).map(x => Object.assign({}, x, { who: cc.name })); }
     /* групповой чат: отвечают только участники */
     if (cc.G) { const ms = cc.G.members.map(m => rosterList().find(x => x.id === m)).filter(Boolean); reps = reps.map(x => { const p = ms.find(q => String(x.who || '').includes(surname(q.name)) || x.who === q.id); return p ? Object.assign({}, x, { who: p.name }) : null; }).filter(Boolean); }
     reps = reps.filter(x => !deadName(x.who)); reps.forEach(x => mapCheck(x.text, S.clock));
+    if (!reps.length && !(Array.isArray(r.queued_orders) && r.queued_orders.length)) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Ответа нет: ведущий прислал пустой ответ. Попробуйте ещё раз.' });
     reps.slice(0, cc.G ? 4 : 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
     { const G = applyGroupChat(r); if (G) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Создан групповой чат «' + G.name + '» — он в списке, в разделе «Группы».' }); }
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
