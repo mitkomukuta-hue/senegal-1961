@@ -289,7 +289,7 @@ function openCountry() {
     const b = el('div', 'wb');
     const prof = el('div', 'prof'), ph = el('div', 'ph'); ph.append(portraitImg('sarr', 'sarr'));
     const info = el('div');
-    info.append(el('h4', '', 'Исмаил Сарра'), el('div', 'role', 'Руководитель Временного комитета'),
+    info.append(el('h4', '', 'Измаил Сарр'), el('div', 'role', 'Руководитель Временного комитета'),
       el('p', '', 'Правая рука покойного вождя подпольной сети L\'Unité. Сторонник африканского единства. Практик, который сам ещё нащупывает линию.'),
       el('p', '', 'Вес в сети высок, но не решающ: сеть — не личная собственность и не слушается одного слова.'));
     prof.append(ph, info); b.append(prof);
@@ -491,7 +491,7 @@ function msgEl(m, opt) {
     const h = el('div', 'mh', (m.who || 'Штаб') + (m.time ? ' · ' + fmtTime(m.time) : '')); h.append(askBtn(m));
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'me') {
-    d.append(el('div', 'mh', 'Сарра' + (m.to && !opt.thread ? ' → ' + m.to : '') + ' · ' + fmtTime(m.time)), el('p', '', m.text));
+    d.append(el('div', 'mh', 'Сарр' + (m.to && !opt.thread ? ' → ' + m.to : '') + ' · ' + fmtTime(m.time)), el('p', '', m.text));
   } else if (m.kind === 'meooc') {
     d.append(el('div', 'mh', 'Вы → ведущему'), el('p', '', m.text));
   } else if (m.kind === 'gm') {

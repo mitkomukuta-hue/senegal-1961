@@ -9,7 +9,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const chance = p => Math.random() < p;
 
-/* события: fx — истинные сдвиги метрик; log — что реально произошло; msg — что может дойти до Сарры */
+/* события: fx — истинные сдвиги метрик; log — что реально произошло; msg — что может дойти до Сарра */
 const LOCAL_EVENTS = [
   { s: 'порт возобновил разгрузку', fx: { stability: 2, treasury: 1 }, log: 'Часть диспетчеров порта вернулась на службу; разгрузка идёт под армейской охраной.',
     msg: { from: 'Диспетчерская порта', channel: 'телеграмма', text: 'Порт возобновил разгрузку: вернулись диспетчеры и часть грузчиков. Склады опечатаны армейскими постами.', rel: 'из первых рук', p: 0.8 } },
@@ -26,7 +26,7 @@ const LOCAL_EVENTS = [
     msg: { from: 'Агент в Салемате', channel: 'слух', text: 'Говорят, в Салемате появился человек с деньгами. Вожди стали разговорчивее. Имя не названо.', rel: 'слух', p: 0.35 } },
   { s: 'Фаль разослал письма вождям', fx: {}, enemyGrow: 4, log: 'Фаль разослал вождям письма с обещанием освобождения от налогов и земли.',
     msg: { from: 'Радиоперехват', channel: 'перехват', text: 'Перехвачена часть передачи из Кедугу: упоминаются «вожди» и «налоги». Расшифровка неполная.', rel: 'перехват, неполный', p: 0.4 } },
-  { s: 'L\'Unité провела закрытое совещание', fx: { stability: -1 }, lunite: 5, log: 'Старшие L\'Unité собрались без Сарры и спорили, чего требовать от Сарры; Ба и Сей разошлись без решения.',
+  { s: 'L\'Unité провела закрытое совещание', fx: { stability: -1 }, lunite: 5, log: 'Старшие L\'Unité собрались без Сарра и спорили, чего требовать от Сарра; Ба и Сей разошлись без решения.',
     msg: { from: 'Мариам Н’Дяй', channel: 'устно', text: 'Старшие собирались без нас. О чём говорили — точно не знаю. Секу Ба вышел мрачным.', rel: 'со слов', p: 0.6 } },
   { s: 'найден ещё один бежавший чиновник', fx: { stability: -1 }, log: 'Бывший министр транспорта обнаружен за границей и объявил о непризнании переворота.',
     msg: { from: 'МИД (остатки)', channel: 'телеграмма', text: 'Бывший министр транспорта объявился за границей и не признаёт новую власть.', rel: 'телеграмма посольства', p: 0.7 } },
@@ -232,12 +232,12 @@ function localAdvance(step, newClock) {
     out.map_patch.truth.unite = { influence: [{ id: 'inf_elders_dk', intensity: up }] };
     if (chance(0.6)) {
       out.map_patch.known.unite = { influence: [{ id: 'inf_elders_dk', intensity: up, conf: 0.55 }] };
-      out.map_patch.known.friction = [{ id: 'elders_' + S.turn, name: 'Старшие собирались без Сарры', lon: -17.445, lat: 14.69, radius_km: 4, conf: 0.6, note: 'О чём договорились — неизвестно. В кварталах заметили людей Ба.' }];
+      out.map_patch.known.friction = [{ id: 'elders_' + S.turn, name: 'Старшие собирались без Сарра', lon: -17.445, lat: 14.69, radius_km: 4, conf: 0.6, note: 'О чём договорились — неизвестно. В кварталах заметили людей Ба.' }];
     }
   }
   if (netOrder) {
     if (chance(0.35)) {
-      out.hidden_log_add.push('Распоряжение Сарры по сети дошло до Секу Ба раньше, чем до исполнителей.');
+      out.hidden_log_add.push('Распоряжение Сарра по сети дошло до Секу Ба раньше, чем до исполнителей.');
       out.map_patch.truth.unite = Object.assign(out.map_patch.truth.unite || {}, { cells: [{ id: 'dk_secr', risk: Math.min(1, ((TU.cells || {}).dk_secr || {}).risk + 0.1 || 0.8) }] });
     } else if (chance(0.5)) {
       out.dispatches.push({ from: 'Мариам Н’Дяй', channel: 'устно', text: 'Курьеры ушли. Ответов пока нет — сеть отвечает медленно.', reliability: 'из первых рук' });
@@ -265,7 +265,7 @@ function localAdvance(step, newClock) {
     out.map_patch.truth.initiatives = [it]; out.map_patch.known.initiatives = [it];
     dispatches.push({ from: 'МИД', channel: 'телеграмма', text: p.title + '. ' + p.text, reliability: 'из первых рук' });
   }
-  /* якорь: убийство главы L'Unité — тайно в момент события, до Сарры доходит курьером Мариам не раньше чем через 12 часов */
+  /* якорь: убийство главы L'Unité — тайно в момент события, до Сарра доходит курьером Мариам не раньше чем через 12 часов */
   const HA = S.hidden_world && S.hidden_world.lunite.assassination && S.hidden_world.lunite.assassination.chosen;
   if (HA && !HA.done && Date.parse(HA.at) <= Date.parse(newClock)) {
     out.world_patch = { assassination: { done: true, detail: 'локальный режим: ветка ' + HA.branch + (HA.service ? ' · ' + HA.service : '') } };
@@ -324,6 +324,6 @@ function localChat(text, toId) {
     queued.push({ text: raw.slice(0, 200) });
     const ack = pick(['Есть. Записал в приказы: «' + raw.slice(0, 90) + (raw.length > 90 ? '…' : '') + '». Начнём при следующем ходе.', 'Понял вас. Приказ в очереди; исполнение доложу.', 'Будет сделано, насколько хватит людей. Приказ записан.']);
     replies.push({ who: name, text: ack + (hits.length ? ' ' + hits[0] : '') });
-  } else replies.push({ who: name, text: pick(['Слушаю вас.', 'Я здесь. Что нужно?', 'Говорите, господин Сарра.']) });
+  } else replies.push({ who: name, text: pick(['Слушаю вас.', 'Я здесь. Что нужно?', 'Говорите, господин Сарр.']) });
   return { replies: replies.slice(0, 2), queued_orders: queued, hidden_log_add: [] };
 }

@@ -189,7 +189,7 @@ function initialMaps() {
   const C = (id, name, kind, lon, lat, region, o) => Object.assign({ id, name, kind, lon, lat, region, status: 'active', link: 'ok', risk: 0.2, conf: 0.8, upd: 0 }, o);
   const cells = {
     dk_elders: C('dk_elders', 'Дом Старших (Медина)', 'elder', -17.445, 14.685, 'capvert', { faction: 'ортодоксы (Секу Ба)', risk: 0.3, politics: 'Ба готовит «слово Старших» к полудню; сеть выше государства.', note: 'Старшие собираются в доме Ба на окраине Медины.' }),
-    dk_secr: C('dk_secr', 'Секретариат Сарры', 'safehouse', -17.437, 14.672, 'capvert', { faction: 'Мариам Н’Дяй', risk: 0.15, conf: 0.9, politics: 'Единственный мост Сарры к Старшим и шифрам ячеек.', note: 'Шифры связи с ячейками, курьеры всю ночь.' }),
+    dk_secr: C('dk_secr', 'Секретариат Сарра', 'safehouse', -17.437, 14.672, 'capvert', { faction: 'Мариам Н’Дяй', risk: 0.15, conf: 0.9, politics: 'Единственный мост Сарра к Старшим и шифрам ячеек.', note: 'Шифры связи с ячейками, курьеры всю ночь.' }),
     dk_youth: C('dk_youth', 'Молодёжное крыло (кварталы)', 'cell', -17.458, 14.712, 'capvert', { faction: 'молодые (Фатума Сей)', risk: 0.4, conf: 0.85, politics: 'Дружины на перекрёстках; листовки без согласования.', note: 'Около 3 тыс. активистов.' }),
     dk_port: C('dk_port', 'Портовая ячейка', 'cell', -17.424, 14.677, 'capvert', { faction: 'неясно', risk: 0.35, conf: 0.5, politics: 'Рядом армейские посты охраны порта.', note: 'Численность и подчинённость неясны.' }),
     thies_rail: C('thies_rail', 'Железнодорожники Тиеса', 'cell', -16.926, 14.797, 'thies', { faction: 'тянутся к ортодоксам', risk: 0.25, conf: 0.7, politics: 'Держат мастерские и движение на восток.', note: 'Крупнейшая ячейка вне Дакара.' }),
@@ -240,13 +240,13 @@ function initialMaps() {
   const unite_truth = JSON.parse(JSON.stringify(unite_known));
   Object.assign(unite_truth.cells.dk_secr, { risk: 0.7, politics: 'Мариам передаёт Ба копии бумаг секретариата.', note: 'Утечка: копии сводок уходят в Медину.' });
   Object.assign(unite_truth.cells.dk_port, { faction: 'ортодоксы (Секу Ба)', conf: 1, note: 'Около 40 дружинников Ба. Подчиняются только Старшим.' });
-  Object.assign(unite_truth.cells.kl_sec, { status: 'active', note: 'Ведёт разговоры с Ба в обход Сарры.' });
-  Object.assign(unite_truth.cells.louga_cell, { note: 'Ведёт разговоры с Ба в обход Сарры; проводники надёжны.' });
+  Object.assign(unite_truth.cells.kl_sec, { status: 'active', note: 'Ведёт разговоры с Ба в обход Сарра.' });
+  Object.assign(unite_truth.cells.louga_cell, { note: 'Ведёт разговоры с Ба в обход Сарра; проводники надёжны.' });
   Object.assign(unite_truth.cells.tb_cell, { status: 'compromised', note: 'Один из связных продаёт сведения людям Дьенга.' });
   Object.assign(unite_truth.cells.paris_c, { risk: 0.6, note: 'Французская полиция знает двух связных в Марселе.' });
   unite_truth.cells.leak_secr = C('leak_secr', 'Утечка: секретариат → Медина', 'leak', -17.44, 14.678, 'capvert', { risk: 0.8, conf: 1, note: 'Копии утренней сводки у Ба.' });
   unite_truth.cells.leak_tb = C('leak_tb', 'Утечка: Тамбакунда → Дьенг', 'leak', -13.62, 13.70, 'oriental', { risk: 0.9, conf: 1, note: 'Сведения о гарнизоне уходят на юг.' });
-  unite_truth.routes.r_ba_bypass = { id: 'r_ba_bypass', name: 'Связь Ба с регионами в обход Сарры', path: [[-17.445, 14.685], [-16.08, 14.16], [-16.2, 15.2], [-16.22, 15.62]], status: 'ok', risk: 0.3, upd: 0 };
+  unite_truth.routes.r_ba_bypass = { id: 'r_ba_bypass', name: 'Связь Ба с регионами в обход Сарра', path: [[-17.445, 14.685], [-16.08, 14.16], [-16.2, 15.2], [-16.22, 15.62]], status: 'ok', risk: 0.3, upd: 0 };
   Object.assign(unite_truth.routes.r_window_river, { status: 'watched', risk: 0.8, note: 'Лодочников отслеживают люди противника.' });
   unite_truth.routes.r_bypass_louga.status = 'ok';
   unite_truth.routes.r_dk_tb.status = 'watched';
