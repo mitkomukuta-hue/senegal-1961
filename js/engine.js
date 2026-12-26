@@ -126,5 +126,28 @@ function extractJSON(t) {
   t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '');
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
   if (a < 0 || b <= a) throw new Error('в ответе нет JSON');
-  return JSON.parse(t.slice(a, b + 1));
+  const raw = t.slice(a, b + 1);
+  try { return JSON.parse(raw); } catch (e) {
+    /* модель иногда пишет «почти JSON»: комментарии //, лишние запятые, переводы строк внутри строк — чиним и пробуем ещё раз */
+    try { return JSON.parse(repairJSON(raw)); } catch (e2) { throw e; }
+  }
+}
+function repairJSON(s) {
+  let out = '', inS = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inS) {
+      if (esc) { out += c; esc = false; continue; }
+      if (c === '\\') { out += c; esc = true; continue; }
+      if (c === '"') { inS = false; out += c; continue; }
+      if (c === '\n') { out += '\\n'; continue; }
+      if (c === '\r' || c === '\t') { out += ' '; continue; }
+      out += c; continue;
+    }
+    if (c === '"') { inS = true; out += c; continue; }
+    if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; out += '\n'; continue; }
+    if (c === '/' && s[i + 1] === '*') { i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i++; continue; }
+    out += c;
+  }
+  return out.replace(/,\s*([}\]])/g, '$1').replace(/}\s*{/g, '},{').replace(/]\s*\[/g, '],[').replace(/"\s*\n\s*"/g, '",\n"');
 }
