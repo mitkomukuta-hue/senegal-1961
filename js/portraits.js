@@ -6,7 +6,7 @@
    одежде и возрасту. Выбор хранится в S.portraits и больше не меняется.
    Реальным историческим лицам и странам лица из запаса не выдаются.
    ============================================================ */
-const PORTRAIT_DIR = 'img/portraits/';
+const PORTRAIT_DIR = 'img/people/';
 const PORTRAIT_HEROES = ['sarr', 'diallo', 'mariam', 'sekou_ba', 'fatouma', 'kamara', 'konate', 'toure', 'dieng', 'gaye', 'leroy', 'bamako',
   'ndao', 'sane', 'sylla', 'badiane', 'fall', 'gomis', 'barry', 'cisse', 'ndiaye', 'mendy', 'thiam', 'mbaye', 'lu_traore', 'lu_mensah', 'lu_diop', 'lu_okafor', 'lu_ako', 'lu_soumare', 'kande', 'keita',
   'diouf', 'niang', 'drame', 'carvalho', 'sambou', 'seck_d', 'diagne', 'coly', 'sokhna', 'loum', 'coulibaly', 'faye_m', 'diatta', 'gueye', 'sidibe', 'khoury', 'salle', 'lam', 'danfa', 'talla', 'bertrand', 'whitaker', 'orlov', 'morel', 'jallow', 'lu_oued', 'lu_sidi', 'lu_ngoie', 'lu_tucker', 'lu_hamisi',

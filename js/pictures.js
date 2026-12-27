@@ -356,7 +356,7 @@ function placePic(name) {
 
 /* ---------- люди: вырезанный снимок и цвет стороны ---------- */
 const SIDE_COL = { own: 'palm', net: 'ochre', enemy: 'lat', foreign: 'slate', state: 'indigo', top: 'indigo', group: 'indigo' };
-function cutoutFor(id) { const p = portraitFor(id); return p ? p.replace('portraits/', 'people/') : null; }
+function cutoutFor(id) { return portraitFor(id); }
 /* за спиной человека — его дело: военный — у колонны, казначей — у мешков арахиса, сеть — ночной двор */
 function personPic(p, grp) {
   const r = String((p && p.role) || '');
