@@ -624,7 +624,7 @@ function chatMsgs(id) {
 function chatUnread(id) { const seen = ((S.ui.seen || {}).chats || {})[id] || 0; return chatMsgs(id).filter(m => m.kind !== 'me' && (m.seq || 0) > seen).length; }
 function markChatSeen(id) { S.ui.seen = S.ui.seen || {}; S.ui.seen.chats = S.ui.seen.chats || {}; S.ui.seen.chats[id] = S.msgSeq || 0; }
 /* открыть разговор с человеком, группой или страной */
-function talkTo(id) { closeWin(); if (/^en_/.test(id)) envoyJoin(id.slice(3).toUpperCase()); S.ui.talkTo = id; staffView = 'main'; openChat(true); renderStaff(); save(); $('#chatin').focus(); }
+function talkTo(id) { closeWin(); if (/^en_/.test(id)) envoyJoin(id.slice(3).toUpperCase()); S.ui.talkTo = id; staffView = 'main'; openChat(true); renderStaff(); save(); if (!document.documentElement.classList.contains('touch')) $('#chatin').focus(); }
 /* групповые чаты: совещание с несколькими людьми сразу; создаёт игрок или ведущий (конференция по ходу событий) */
 function groupOf(id) { return (S.ui.groups || []).find(G => G.id === id) || null; }
 function makeGroup(name, members) {

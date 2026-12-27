@@ -1524,6 +1524,7 @@ const MapView = (() => {
     hovLine(hovCur && hovCur.classList.contains('cty') ? hovCur : null);
   }
   function hovSync(e) {
+    if (e.pointerType === 'touch') return;
     const t = e.target && e.target.closest ? e.target.closest('.hov-able') : null;
     if (t !== hovCur) setHov(t && t.isConnected ? t : null);
   }
@@ -1535,9 +1536,9 @@ const MapView = (() => {
     /* страна при наведении поднимается над соседями, чтобы её граница была видна целиком, а не наполовину под соседними */
     /* страна при наведении: её контур рисуется отдельной линией поверх соседей (сама страна в DOM не двигается — иначе подсветка «залипает») */
     el.classList.add('hov-able');
-    el.addEventListener('pointerenter', () => setHov(el));
+    el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') setHov(el); });
     el.addEventListener('pointerleave', () => { if (hovCur === el) setHov(null); });
-    el.addEventListener('pointerenter', e => { clearTimeout(tipTimer); if (moving || dragging) return; tipTimer = setTimeout(() => { if (!moving && !dragging) showTip(tipf(e), e.clientX, e.clientY); }, 200); });
+    el.addEventListener('pointerenter', e => { clearTimeout(tipTimer); if (moving || dragging || e.pointerType === 'touch') return; tipTimer = setTimeout(() => { if (!moving && !dragging) showTip(tipf(e), e.clientX, e.clientY); }, 200); });
     el.addEventListener('pointermove', e => { if (!tip.hidden) moveTip(e.clientX, e.clientY); });
     el.addEventListener('pointerleave', () => { clearTimeout(tipTimer); hideTip(); });
   }
@@ -1545,7 +1546,7 @@ const MapView = (() => {
     el.classList.add('hit');
     el.addEventListener('pointerenter', e => {
       clearTimeout(tipTimer);
-      if (moving || dragging) return;
+      if (moving || dragging || e.pointerType === 'touch') return;
       tipTimer = setTimeout(() => {
         if (moving || dragging) return;
         if (selected && selected.type === type && selected.id === id) return;   /* без дублирующей плашки поверх выбранной цели */
@@ -1601,7 +1602,7 @@ const MapView = (() => {
     clearTimeout(settleT);
     settleT = setTimeout(() => requestAnimationFrame(() => {
       /* камера ещё движется (перетаскивание, полёт, зум) — не раскладываем подписи по устаревшему кадру */
-      if ((dragging && dragMoved) || fly || tgt || raf) { scheduleSettle(); return; }
+      if ((dragging && dragMoved) || pinch || fly || tgt || raf) { scheduleSettle(); return; }
       moving = false; svg.classList.remove('moving'); endCss(); fullScreen();
     }), cssBase ? 60 : 90);
   }
@@ -1649,7 +1650,88 @@ const MapView = (() => {
     cssFrame(performance.now());
     loop();
   }
+  /* страна или сторона целиком: правая кнопка мыши или долгое нажатие пальцем */
+  function pickWhole(e) {
+    const ll = s2llEv(e);
+    /* сторона с территорией (повстанцы, отделение, противник в Сенегале) — её фактический контроль, а не вся страна */
+    const fk = factionAt(ll);
+    if (fk) { hideTip(); if (cb.on_select) cb.on_select('faction', fk, e); return; }
+    /* чёт-нечет: страна-анклав (Лесото, Свазиленд) — дырка в контуре соседа, правый клик выбирает её, а не ЮАР */
+    const c = geo.africa.find(x => x.rings && x.rings.filter(r => inRing(ll[0], ll[1], r)).length % 2 === 1);
+    if (!c) return;
+    hideTip(); if (cb.on_select) cb.on_select('country', c.iso, e);
+  }
+
+  /* ---------- пальцы ----------
+     один палец двигает карту, два приближают и двигают, двойное касание приближает,
+     долгое нажатие делает то же, что правая кнопка мыши */
+  const pts = new Map();
+  let pinch = null, holdT = 0, noClickTill = 0, lastTap = { t: 0, x: 0, y: 0 }, lastTouch = -1e4;
+  const TOUCH_SLOP = 9, HOLD_MS = 480;
+  /* пока пальцы на карте, картинка едет целиком; полный кадр — когда показался бы пустой край */
+  function touchFrame() {
+    if (raf) return;
+    raf = requestAnimationFrame(now => {
+      raf = 0; if (!dragging && !pinch) return;
+      if (cssBase && (Math.abs(cssBase.x - cam.x) * cam.s > W * OVF * 0.9 || Math.abs(cssBase.y - cam.y) * cam.s > H * OVF * 0.9)) clearCss();
+      cssFrame(now);
+    });
+  }
+  function pinchStart() {
+    const [a, b] = [...pts.values()], r = wrapRect();
+    clearTimeout(holdT); dragging = null; dragMoved = true; fly = null; tgt = null;
+    const w = toWorld((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), s: cam.s, wx: w[0], wy: w[1] };
+    startMoving();
+  }
+  function pinchMove() {
+    const [a, b] = [...pts.values()], r = wrapRect(), mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+    const s = Math.max(S_MIN(), Math.min(PPD_MAX / K, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+    startMoving(); cam = clampCam({ x: pinch.wx - (mx - W / 2) / s, y: pinch.wy - (my - H / 2) / s, s }); touchFrame();
+  }
+  function touchDown(e) {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); lastTouch = performance.now(); noClickTill = 0; setHov(null); hideTip();
+    if (pts.size === 2) return pinchStart();
+    if (pts.size > 2) return;
+    fly = null; tgt = null; endCss(); dragMoved = false;
+    dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+    clearTimeout(holdT); holdT = setTimeout(() => { if (pts.size !== 1 || dragMoved) return; dragging = null; noClickTill = Infinity; lastTap.t = 0; pickWhole(e); }, HOLD_MS);
+  }
+  function touchMove(e) {
+    const p = pts.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
+    if (pinch) return pinchMove();
+    if (!dragging) return;
+    if (!dragMoved) {
+      if (Math.hypot(e.clientX - dragging.x, e.clientY - dragging.y) <= TOUCH_SLOP) return;
+      clearTimeout(holdT); dragMoved = true; dragging.x = e.clientX; dragging.y = e.clientY;
+    }
+    startMoving(); cam = clampCam({ x: dragging.cx - (e.clientX - dragging.x) / cam.s, y: dragging.cy - (e.clientY - dragging.y) / cam.s, s: cam.s }); touchFrame();
+  }
+  function touchUp(e) {
+    if (!pts.delete(e.pointerId)) return; clearTimeout(holdT); lastTouch = performance.now();
+    if (pinch) {
+      if (pts.size >= 2) return pinchStart();
+      pinch = null;
+      if (pts.size === 1) { const p = [...pts.values()][0]; dragging = { x: p.x, y: p.y, cx: cam.x, cy: cam.y }; return; }
+    }
+    if (pts.size) return;
+    const moved = dragMoved; dragging = null;
+    if (moved) { noClickTill = lastTouch + 350; lastTap.t = 0; scheduleSettle(); setTimeout(() => { if (!pts.size) dragMoved = false; }, 0); return; }
+    if (e.type === 'pointercancel' || noClickTill === Infinity) { if (noClickTill === Infinity) noClickTill = lastTouch + 700; return; }
+    if (lastTouch - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 34) {
+      const r = wrapRect(); lastTap.t = 0; noClickTill = lastTouch + 350; zoomAt(1.9, e.clientX - r.left, e.clientY - r.top);
+    } else lastTap = { t: lastTouch, x: e.clientX, y: e.clientY };
+  }
+  function bindTouch() {
+    svg.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touchDown(e); });
+    window.addEventListener('pointermove', e => { if (e.pointerType === 'touch') touchMove(e); });
+    ['pointerup', 'pointercancel'].forEach(k => window.addEventListener(k, e => { if (e.pointerType === 'touch') touchUp(e); }));
+    /* после сдвига, щипка или долгого нажатия браузер может прислать лишний щелчок */
+    svg.addEventListener('click', e => { if (performance.now() < noClickTill) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+
   function bindInput() {
+    bindTouch();
     svg.addEventListener('pointermove', hovSync, { passive: true });
     svg.addEventListener('pointerleave', () => setHov(null));
     svg.addEventListener('wheel', e => {
@@ -1660,26 +1742,19 @@ const MapView = (() => {
     }, { passive: false });
     /* правый клик: страна целиком (в Африке и вне её) — карточка и подсветка всей территории */
     svg.addEventListener('contextmenu', e => {
-      e.preventDefault(); if (dragMoved) return;
-      const ll = s2llEv(e);
-      /* сторона с территорией (повстанцы, отделение, противник в Сенегале) — её фактический контроль, а не вся страна */
-      const fk = factionAt(ll);
-      if (fk) { hideTip(); if (cb.on_select) cb.on_select('faction', fk, e); return; }
-      /* чёт-нечет: страна-анклав (Лесото, Свазиленд) — дырка в контуре соседа, правый клик выбирает её, а не ЮАР */
-      const c = geo.africa.find(x => x.rings && x.rings.filter(r => inRing(ll[0], ll[1], r)).length % 2 === 1);
-      if (!c) return;
-      hideTip(); if (cb.on_select) cb.on_select('country', c.iso, e);
+      e.preventDefault(); if (dragMoved || pts.size || performance.now() - lastTouch < 900) return;
+      pickWhole(e);
     });
-    svg.addEventListener('pointerdown', e => { if (e.button !== 0) return; fly = null; tgt = null; endCss(); dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragMoved = false; });
+    svg.addEventListener('pointerdown', e => { if (e.button !== 0 || e.pointerType === 'touch') return; fly = null; tgt = null; endCss(); dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragMoved = false; });
     window.addEventListener('pointermove', e => {
-      if (!dragging) return;
+      if (!dragging || e.pointerType === 'touch') return;
       const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
       if (!dragMoved && Math.hypot(dx, dy) > 4) { dragMoved = true; svg.classList.add('drag'); startMoving(); }
       if (dragMoved) { startMoving(); cam = clampCam({ x: dragging.cx - dx / cam.s, y: dragging.cy - dy / cam.s, s: cam.s }); if (!raf) raf = requestAnimationFrame(() => { raf = 0; quickFrame(); }); }
     });
-    window.addEventListener('pointerup', () => { if (!dragging) return; const moved = dragMoved; dragging = null; svg.classList.remove('drag'); if (moved) scheduleSettle(); setTimeout(() => { dragMoved = false; }, 0); });
+    window.addEventListener('pointerup', e => { if (!dragging || e.pointerType === 'touch') return; const moved = dragMoved; dragging = null; svg.classList.remove('drag'); if (moved) scheduleSettle(); setTimeout(() => { dragMoved = false; }, 0); });
     svg.addEventListener('click', () => { if (!dragMoved && cb.on_empty) cb.on_empty(); });
-    svg.addEventListener('dblclick', e => { e.preventDefault(); const r = wrapRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
+    svg.addEventListener('dblclick', e => { e.preventDefault(); if (performance.now() - lastTouch < 900) return; const r = wrapRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
     window.addEventListener('resize', resize);
     if (window.ResizeObserver) new ResizeObserver(resize).observe(svg.parentNode || svg);
   }
