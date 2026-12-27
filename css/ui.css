@@ -12,6 +12,10 @@
 :root{--top:64px;--barh:0px;--railw:116px;--panelw:clamp(620px,54vw,1180px);--landw:clamp(400px,29vw,560px);--dockw:calc(var(--railw) + var(--panelw));--ease:cubic-bezier(.22,.8,.26,1)}
 html,body{font:15px/1.5 var(--read)}
 *{scrollbar-width:thin;scrollbar-color:#5a5f77 transparent}
+/* текстовый курсор только там, где можно писать; выделять можно лишь сами тексты */
+body{cursor:default;caret-color:transparent;-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable=true]{caret-color:auto;cursor:text;-webkit-user-select:text;user-select:text}input[type=checkbox],input[type=range],input[type=radio]{cursor:pointer}
+.msg p,.drow p,.hero p,.olddays p,.pn p,.wb p,.olog p{-webkit-user-select:text;user-select:text}
 ::selection{background:var(--ochre);color:var(--ink)}
 button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
 .ic{display:block;width:22px;height:22px;flex:none}
