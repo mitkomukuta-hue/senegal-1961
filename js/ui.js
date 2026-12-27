@@ -423,7 +423,7 @@ function askBtn(m) {
     const g0 = sec('');
     tile(g0, 'Ведущий', 'Ведущему — вопрос вне игры', icAv('gm'), () => { setStaffTab('gm'); fill(); });
     tile(g0, 'Весь штаб', 'Общее совещание', icAv('people', 'palm'), () => open(''));
-    const GRN = [['own', 'Ваши люди'], ['enemy', 'Противник'], ['foreign', 'Иностранцы'], ['state', 'Страны']];
+    const GRN = [['own', 'Ваши люди'], ['net', "Сеть L'Unité"], ['enemy', 'Противник'], ['foreign', 'Иностранцы'], ['state', 'Страны']];
     const all = chatList();
     GRN.forEach(([gk, gn]) => {
       const items = all.filter(c => c.grp === gk); if (!items.length) return;
