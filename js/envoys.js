@@ -36,6 +36,32 @@ const ENVOYS = {
   LBN: ['Камиль Азар', 'm', 48, 'консул Ливана', 'na', 'suit', 'защитить ливанских торговцев', 'погромов', 'родственник Хури по жене', 'общителен'],
   CUB: ['Рамон Эррера', 'm', 30, 'посланник Гаваны, проездом', 'na', 'army', 'найти друзей в Африке', 'американцев', 'после Плайя-Хирон верит, что победить можно любого', 'пылок'],
   IND: ['Рагхунатх Мехта', 'm', 54, 'посол Индии', 'na', 'suit', 'держать Африку вне блоков', 'раздела Конго', 'пишет Неру длинные честные письма', 'мудр и мягок'],
+  /* страны без посольства и те, кто приезжает ненадолго */
+  PRT: ['Луиш Феррейра', 'm', 52, 'консул Португалии', 'eu', 'suit', 'чтобы Дакар выгнал повстанцев с юга', 'что консульство закроют', 'посылает в Бисау списки людей, которых видел у границы', 'холоден и вежлив'],
+  TCD: ['Абакар Идрисс', 'm', 41, 'представитель Чада', 'wa', 'trad', 'учителей и врачей для Форт-Лами', 'ссоры севера и юга у себя дома', 'ищет, кто даст кредит без французов', 'сдержан'],
+  CAF: ['Гастон Йомбо', 'm', 38, 'поверенный Центральноафриканской Республики', 'wa', 'suit', 'не потерять французскую помощь', 'что о его стране все забудут', 'живёт в гостинице и сам печатает депеши', 'застенчив'],
+  COG: ['Проспер Мабиала', 'm', 45, 'посланник Браззавиля', 'wa', 'suit', 'собрать новых друзей для аббата Юлу', 'левых профсоюзов', 'зовёт Сарра посредником между двумя Конго', 'любит красивые речи'],
+  GAB: ['Эмиль Ондо', 'm', 47, 'представитель Габона', 'wa', 'suit', 'сохранить союз бывших французских колоний', 'примера Дакара', 'каждую неделю обедает с французами', 'надменен'],
+  LBY: ['Салем аль-Макариф', 'm', 50, 'посланник Ливии', 'na', 'trad', 'мусульманскую солидарность', 'влияния Каира', 'рассказывает о нефти, которую только что нашли', 'набожен и щедр'],
+  SDN: ['Хасан Абдельрахим', 'm', 48, 'посол Судана', 'na', 'suit', 'спокойные отношения между армейскими правительствами', 'мятежа на юге', 'сам из военных и сразу спросил, кто командует гарнизонами', 'прямолинеен'],
+  SOM: ['Юсуф Фарах', 'm', 36, 'представитель Сомали', 'na', 'suit', 'поддержку в споре о границах', 'Эфиопии', 'возит с собой карту, которую никто не признаёт', 'горд'],
+  KEN: ['Питер Мванги', 'm', 34, 'посланец партии КАНУ из Найроби', 'wa', 'suit', 'голоса за освобождение Кениаты', 'что англичане затянут независимость', 'денег хватило на билет в один конец', 'остроумен'],
+  TZA: ['Джозеф Муши', 'm', 32, 'посланец партии ТАНУ из Дар-эс-Салама', 'wa', 'suit', 'узнать, как строить государство в первый год', 'нехватки обученных людей', 'записывает всё в школьную тетрадь', 'любознателен'],
+  MDG: ['Жан Ракутумалала', 'm', 49, 'посол Мадагаскара', 'na', 'suit', 'сохранить союз с Францией', 'коммунистов', 'помнит восстание 1947 года', 'мягок'],
+  AGO: ['Мануэл Кизунга', 'm', 31, 'представитель ангольских повстанцев', 'wa', 'work', 'оружие и врачей для северной Анголы', 'людей Салазара', 'его ищет португальский консул', 'измучен и решителен'],
+  ZAF: ['Питер Крюгер', 'm', 57, 'торговый агент из Кейптауна, без статуса', 'eu', 'suit', 'заход судов в порт', 'бойкота', 'в гостинице его отказались обслуживать', 'сух'],
+  /* другие иностранцы */
+  FRA_2: ['сестра Жанна Дюваль', 'f', 47, 'монахиня, ведёт приют в Рюфиске', 'eu', 'trad', 'прокормить сорок сирот', 'что монастыри закроют', 'прячет у себя раненого из людей Диа', 'спокойна и упряма', 'Рюфиск'],
+  FRA_3: ['доктор Андре Массон', 'm', 54, 'военный врач, остался после ухода гарнизона', 'eu', 'work', 'спасти госпиталь', 'приказа вернуться во Францию', 'лечит раненых обеих сторон', 'ворчлив и честен'],
+  FRA_4: ['Марсель Тибо', 'm', 61, 'директор арахисовой компании', 'eu', 'suit', 'не допустить национализации', 'докеров и кооперативов', 'вывозит кассу пароходом', 'обходителен и жаден'],
+  USA_2: ['Дороти Хейз', 'f', 35, 'американская учительница, приехала с миссией помощи', 'eu', 'work', 'открыть вечерние курсы', 'что её примут за шпионку', 'пишет домой письма о каждом дне', 'приветлива'],
+  USA_3: ['Сэм Картер', 'm', 40, 'журналист из Чикаго', 'wa', 'suit', 'рассказать Америке о новой Африке', 'что газета урежет статью', 'дружит со студентами университета', 'весел и внимателен'],
+  RUS_2: ['Вера Климова', 'f', 42, 'хирург советской миссии Красного Креста', 'eu', 'work', 'оперировать там, где нужна', 'что её отзовут по политическим причинам', 'учит местных медсестёр', 'строга и добра'],
+  GBR_2: ['Томас Грей', 'm', 45, 'корреспондент лондонского радио', 'eu', 'work', 'попасть на северный фронт', 'что его вышлют', 'знает всех моряков в порту', 'ироничен'],
+  DEU_2: ['Карл Рихтер', 'm', 39, 'инженер из ГДР, ищет заказ на радиостанцию', 'eu', 'work', 'подписать контракт раньше Хагена', 'что Бонн заставит его выслать', 'живёт в одной гостинице с западным соперником', 'напорист'],
+  LBN_2: ['Салма Азар', 'f', 44, 'хозяйка тканевой лавки на проспекте Вильяма Понти', 'na', 'work', 'открыть лавку снова', 'погромов', 'в подвале у неё прячутся две семьи', 'смела и расчётлива'],
+  MAR_2: ['шейх Мулай Тахар', 'm', 63, 'посланец тиджанийского дома в Фесе', 'na', 'trad', 'мир между мусульманами Сенегала', 'крови во время молитвы', 'его слушают и в Каолаке, и в Тивауане', 'тих и властен'],
+  GNB_2: ['Нелсон Тавареш', 'm', 33, 'докер с островов Зелёного Мыса, собирает деньги для партизан', 'wa', 'work', 'начать борьбу против Португалии', 'португальской полиции', 'принимает людей с юга в портовом бараке', 'молчалив'],
   UNO: ['Эрик Линдстрём', 'm', 44, 'представитель ООН', 'eu', 'suit', 'допуск к пленным и беженцам', 'второго Конго', 'просит сенегальский батальон для Конго и понимает, что его не дадут', 'устал'],
   VAT: ['монсеньор Поль Ренар', 'm', 56, 'представитель Святого престола', 'eu', 'suit', 'защитить миссии и школы', 'закрытия католических школ', 'через приходы знает о беженцах больше, чем префекты', 'мягок и осторожен']
 };
@@ -62,7 +88,7 @@ function envoyJoin(iso) {
 }
 /* ведущий назвал посла по имени — значит, он вошёл в игру */
 function envoyScan(r) { let t; try { t = JSON.stringify(r); } catch (e) { return; } Object.keys(ENVOYS).forEach(iso => { if (t.includes(ENVOYS[iso][0]) || t.includes('"' + envId(iso) + '"')) envoyJoin(iso); }); }
-Object.keys(ENVOYS).forEach(iso => { PERSON_ISO[envId(iso)] = iso; PORTRAIT_HEROES.push(envId(iso)); });
+Object.keys(ENVOYS).forEach(iso => { PERSON_ISO[envId(iso)] = iso.slice(0, 3); PORTRAIT_HEROES.push(envId(iso)); });
 const envoyCtx = () => Object.keys(ENVOYS).filter(iso => !S.world_truth.npcs[envId(iso)]).map(iso => envId(iso) + ': ' + ENVOYS[iso][0] + ', ' + ENVOYS[iso][3]);
 
 /* ---------- раздел «Заграница» ---------- */
@@ -72,25 +98,26 @@ function envoyTile(iso) {
   const id = envId(iso), e = ENVOYS[iso], b = el('button', 'pt'); b.type = 'button'; b.append(framed(id, e[0]));
   const t = el('span', 'ptx'); t.append(el('b', '', e[0]), el('small', '', e[3])); b.append(t); b.onclick = () => { envoyJoin(iso); talkTo(id); }; const u = S.world_truth.npcs[id] ? chatUnread(id) : 0; if (u) b.append(el('span', 'ub', String(u))); return b;
 }
-const facesOf = iso => (LAND_FACE[iso] || []).filter(aliveNpc);
 function viewAbroad(v) {
   if (abroadIso) return viewLand(v, abroadIso);
-  const N = S.world_truth.npcs, own = new Set([].concat(...Object.values(LAND_FACE)));
-  LANDS.forEach(([t, L]) => { const g = tier(v, 'lands', t); Object.keys(L).forEach(iso => {
-    const r = landRuler(iso), b = el('button', 'land'); b.type = 'button'; b.append(r ? rulerFace(r, iso, 'sm') : flagEl(iso) || el('i', 'flg none'));
-    const x = el('span', 'ldt'), h = el('b', '', landName(iso)), fl = flagEl(iso); if (fl && r && REAL_PHOTO[r.id]) h.prepend(fl); x.append(h); if (r) x.append(el('small', '', r.name)); b.append(x);
-    const n = chatUnread('c:' + iso) + facesOf(iso).concat(N[envId(iso)] ? [envId(iso)] : []).reduce((a, i) => a + chatUnread(i), 0); if (n) b.append(el('span', 'ub', String(n)));
-    b.onclick = () => { abroadIso = iso; renderStaff(); $('#sview').scrollTop = 0; }; g.append(b);
-  }); });
-  const rest = Object.keys(N).filter(id => aliveNpc(id) && grpOf(id) === 'foreign' && !own.has(id) && !/^en_/.test(id) ); if (rest.length) { const d = tier(v, 'row', 'Другие люди'); rest.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); }
+  const N = S.world_truth.npcs, all = Object.keys(N).filter(id => aliveNpc(id) && grpOf(id) === 'foreign' && !/^en_/.test(id) && id !== 'conakry'), shown = new Set();
+  LANDS.forEach(([t, L]) => branchTree(tier(v, 'brt free', t), Object.keys(L).map(iso => {
+    const r = landRuler(iso), b = el('button', 'pt'), fl = flagEl(iso); b.type = 'button'; b.append(r ? rulerFace(r, iso, '') : fl || el('i', 'flg none'));
+    const x = el('span', 'ptx'), h = el('em', '', landName(iso)); if (fl && r && REAL_PHOTO[r.id]) h.prepend(fl); x.append(h); if (r) x.append(el('b', '', r.name)); b.append(x);
+    const n = chatUnread('c:' + iso); if (n) b.append(el('span', 'ub', String(n))); b.onclick = () => { abroadIso = iso; renderStaff(); $('#sview').scrollTop = 0; };
+    const ids = landPeople(iso, all); ids.forEach(id => shown.add(id)); return [b, ids.concat(envoysOf(iso).map(envoyTile))];
+  })));
+  const rest = all.filter(id => !shown.has(id)); if (rest.length) { const d = tier(v, 'row', 'Другие люди'); rest.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); }
 }
+const landPeople = (iso, all) => (all || Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'foreign' && !/^en_/.test(id))).filter(id => id !== 'conakry' && ((LAND_FACE[iso] || []).includes(id) || PERSON_ISO[id] === iso));
+const envoysOf = iso => Object.keys(ENVOYS).filter(k => { const n = S.world_truth.npcs[envId(k)]; return k.slice(0, 3) === iso && (!n || aliveNpc(envId(k))); });
 function viewLand(v, iso) {
   const back = el('button', 'lback', 'Все страны'); back.type = 'button'; back.onclick = () => { abroadIso = ''; renderStaff(); }; v.append(back);
   const f = (typeof foreignOf === 'function' && foreignOf(iso)) || {}, r = landRuler(iso), top = el('div', 'ltop'); v.append(top);
   if (r) top.append(rulerFace(r, iso, 'xl')); const t = el('div', 'ltx'), h = el('h3', '', landName(iso)), fl = flagEl(iso); if (fl) h.prepend(fl); t.append(h); if (r) t.append(el('b', '', r.name), el('small', '', r.title));
   if (f.attitude) t.append(relLine('К вам: ' + f.attitude, '')); if (f.note) t.append(el('p', 'ctext', f.note)); top.append(t);
   const act = el('div', 'cact'); [['Написать правительству', 'telegram', () => openCountryChat(iso)], ['Приказ послам', 'dip', () => writeOrder('МИД, ' + landName(iso) + ': ')]].concat(/UNO|VAT/.test(iso) ? [] : [['Показать на карте', 'place', () => { openChat(false); focusCountry(iso); }]]).forEach(([a, ic, fn]) => { const b = el('button', 'cbtn'); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', a)); b.onclick = fn; act.append(b); }); act.classList.add('n' + act.children.length); v.append(act);
-  const ids = facesOf(iso); if (ids.length || ENVOYS[iso]) { const d = tier(v, 'row', 'Представители'); if (ENVOYS[iso]) d.append(envoyTile(iso)); ids.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); }
+  const ids = landPeople(iso), en = envoysOf(iso); if (ids.length + en.length) { const d = tier(v, 'row', 'Представители и соотечественники'); ids.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); en.forEach(k => d.append(envoyTile(k))); }
   const C = typeof STATES_1961 !== 'undefined' && STATES_1961[iso]; if (C) { const s = el('section', 'cs'); v.append(el('h6', 'pgh', 'Что известно'), s); const a = C.army || {}, E = C.est || {};
-    [['Армия', a.men != null ? '≈ ' + a.men.toLocaleString('ru-RU') + ' человек' : E.men != null ? '≈ ' + E.men.toLocaleString('ru-RU') + ' человек, оценка' : ''], ['Союзы', C.alliances], ['Чужие войска', C.foreign_forces]].forEach(([k, x]) => { if (x) s.append(relLine(k + ': ' + x, '')); }); }
+    [['Армия', a.men != null ? '≈ ' + a.men.toLocaleString('ru-RU') + ' человек' + (a.men_at ? ' (' + a.men_at + ')' : '') : E.men != null ? '≈ ' + E.men.toLocaleString('ru-RU') + ' человек, оценка' : ''], ['Союзы', C.alliances], ['Чужие войска', C.foreign_forces]].forEach(([k, x]) => { if (x) s.append(relLine(k + ': ' + x, '')); }); }
 }

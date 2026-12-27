@@ -179,7 +179,7 @@ function newGame() {
     },
     bamako: {
       knows_lunite: 'none',
-      name: 'Посланник Мали', role: 'внешний игрок', faction: 'внешний игрок', location: 'Дакар/Бамако',
+      name: 'Тьемоко Диарра', role: 'посланник Мали', faction: 'внешний игрок', location: 'Дакар/Бамако',
       goals: ['вернуть Дакар к линии Касабланкской группы или наказать его за распад Федерации', 'держать границу и железную дорогу Дакар–Нигер закрытыми, пока Дакар не уступит'],
       fears: ['нестабильного соседа на выходе к морю'],
       threads: ['сочувствует Сарру', 'готов закрыть глаза на гонцов Диа, если это выгодно'],
@@ -188,7 +188,7 @@ function newGame() {
     },
     conakry: {
       knows_lunite: 'none',
-      name: 'Гвинея (Конакри)', role: 'внешний игрок', faction: 'внешний игрок', location: 'Конакри',
+      name: 'Гвинея (Конакри)', role: 'правительство Гвинеи', faction: 'внешний игрок', location: 'Конакри',
       goals: ['влиять на юго-восток через границу', 'не дать Франции вернуться через южный фланг'],
       fears: ['сильного Сенегала на границе'],
       threads: ['пропускает контрабанду и гонцов Дьенга по горным тропам'],
@@ -341,7 +341,7 @@ function newGame() {
   ];
 
   return {
-    v: STATE_VERSION, story: 4, clock: t0, turn: 0,
+    v: STATE_VERSION, story: 5, clock: t0, turn: 0,
     ui: { step: 'event', prevKnown: null, mapChanges: null, mapMode: 'political' },
     mapQueue: [],
     world_truth, player_known, hidden_log,

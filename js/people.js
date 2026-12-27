@@ -69,10 +69,24 @@ function viewPower(v) {
   initPosts(S.world_truth);
   const py = el('div', 'pyr'); v.append(py); const used = new Set(), act = (S.world_truth.state || {}).acting || [];
   tier(py, 't0').append(pTile('sarr', { cls: 'big', sub: rulerTitle() }));
-  [1, 2].forEach(r => { const d = tier(py, 't' + r, '', r === 1 ? 'Ближний круг' : 'Министерства'); POSTS.filter(p => p.row === r).forEach(p => { const id = postHolder(p.id); if (id) used.add(id); d.append(id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p)); }); });
-  const own = Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'own' && !used.has(id));
-  const street = id => npcOf(id).faction === 'улица', mil = own.filter(id => /командир|командующ/i.test(npcOf(id).role || '')), kin = own.filter(id => npcOf(id).faction === 'семья'), rest = own.filter(id => !mil.includes(id) && !kin.includes(id));
-  [['Войска', mil], ['Чиновники и специалисты', rest.filter(id => !street(id))], ['Город и деревня', rest.filter(street)], ['Семья', kin]].forEach(([t, L]) => { if (L.length) { const d = tier(v, 'row', t); L.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); } });
+  POSTS.forEach(p => { const id = postHolder(p.id); if (id) used.add(id); });
+  [1].forEach(r => { const d = tier(py, 't1', '', 'Ближний круг'); POSTS.filter(p => p.row === r).forEach(p => { const id = postHolder(p.id); if (id) used.add(id); d.append(id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p)); }); });
+  const own = Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'own' && !used.has(id)), B = {};
+  own.forEach(id => { const k = unitOf(id); (B[k] = B[k] || []).push(id); });
+  branchTree(tier(py, 't2 brt', '', 'Министерства'), POSTS.filter(p => p.row === 2).map(p => { const id = postHolder(p.id); return [id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p), B[p.id] || []]; }));
+  const F = FOLK.filter(([k]) => (B[k] || []).length); if (F.length) branchTree(tier(v, 'brt free', 'Город и деревня'), F.map(([k, t, ic]) => [headTile(t, ic), B[k]]));
+}
+/* чей это человек: сначала по списку, для новых лиц — по должности */
+const UNIT = { konate: 'def', ndao: 'def', diouf: 'def', niang: 'def', drame: 'def', carvalho: 'def', dabo: 'def', kebe: 'fin', sambou: 'int', seck_d: 'int', cissokho: 'int', barry: 'for', badiane: 'trn', wane: 'trn', ndoye: 'trn', ndiaye: 'agr', fall: 'edu', gomis: 'edu', coly: 'edu', gning: 'edu', mbow: 'edu', cisse: 'jus', diagne: 'jus', diakhate: 'jus', mendy: 'inf', gueye: 'inf', samb: 'inf',
+  thiam: 'work', coulibaly: 'work', mboup: 'work', kone: 'work', faty: 'trade', sokhna: 'trade', khoury: 'trade', sy_n: 'trade', loum: 'town', ndiongue: 'town', diedhiou: 'town', sidibe: 'town', dieye: 'town', thiaw: 'town', faye_m: 'faith', diatta: 'faith', kane_t: 'faith', mbaye: 'land', mane: 'land', badji: 'land', bocoum: 'land', thine: 'land', awa: 'kin' };
+const FOLK = [['work', 'Профсоюзы', 'group'], ['trade', 'Рынок и дороги', 'treasury'], ['town', 'Город', 'town'], ['faith', 'Вера', 'arch'], ['land', 'Деревни', 'harvest'], ['kin', 'Семья', 'people']];
+const UNIT_RX = [['kin', /сестра|брат |жена|мать|отец Сарра|дочь|сын /i], ['faith', /марабут|шейх|имам|священник|Коран|епископ|халиф/i], ['work', /профсоюз|рабоч|ветеран|шахт|горн/i], ['jus', /судья|адвокат|прокурор|тюрьм|юрист/i], ['def', /командир|командующ|майор|капитан|полковник|генерал|лейтенант|сержант|жандарм|солдат|армии/i], ['int', /губернатор|префект|мэр|полици|комиссар/i], ['for', /дипломат|посол|консул|МИД/i], ['fin', /казнач|банк|финанс|налог|бухгалтер/i], ['trn', /порт|железн|телефон|телеграф|связист|инженер|станци/i], ['edu', /врач|сестра|акушер|школ|учител|профессор|фельдшер/i], ['inf', /радио|газет|редактор|журналист|фотограф|диктор/i], ['agr', /агроном|кооператив/i], ['trade', /торгов|купец|шоф[её]р|хозя|рын/i], ['land', /вожд|деревн|крестьян|рыба|старейшин|скотовод|общин/i]];
+function unitOf(id) { const n = npcOf(id) || {}; return UNIT[id] || (n.faction === 'семья' ? 'kin' : (UNIT_RX.find(x => x[1].test(n.role || '')) || (n.faction === 'армия' ? ['def'] : ['town']))[0]); }
+const headTile = (t, ic) => { const b = el('div', 'pt hd'), f = el('span', 'frame'), m = el('span', 'mat'); m.innerHTML = Ic(ic); f.append(m); const x = el('span', 'ptx'); x.append(el('b', '', t)); b.append(f, x); return b; };
+/* дерево: слева глава ветви, справа её люди; ветви раскладываются в самый короткий столбец */
+function branchTree(d, L) {
+  const n = Math.max(1, Math.min(3, Math.floor(((d.closest('#sview') || document.querySelector('#sview')).clientWidth - 30) / 300))), C = Array.from({ length: n }, () => ({ e: el('div', 'brc'), h: 0 })); d.style.setProperty('--brn', n); C.forEach(c => d.append(c.e));
+  L.forEach(([head, ids]) => { const c = C.reduce((a, b) => b.h < a.h ? b : a), x = el('div', 'brb'); x.append(head); if (ids.length) { const k = el('div', 'brk'); ids.forEach(id => k.append(typeof id === 'string' ? pTile(id, { sub: roleShort(id) }) : id)); x.append(k); } c.e.append(x); c.h += Math.max(120, ids.length * 66) + 18; });
 }
 /* Сарр свергнут: пирамиды власти у него нет, есть те, кто с ним */
 function viewLoyal(v) { const d = tier(v, 'row'); Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'own').forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); }
@@ -96,7 +110,9 @@ function viewNet(v) {
 function viewEnemy(v) {
   const py = el('div', 'pyr foe'); v.append(py); const L = Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'enemy'), h = L.filter(id => id === (S.world_truth.enemy || {}).leader);
   if (h.length) tier(py, 't0').append(pTile(h[0], { cls: 'big', sub: roleShort(h[0]) }));
-  const a = tier(py, 't1'); L.filter(id => !h.includes(id)).forEach(id => a.append(pTile(id, { sub: roleShort(id) })));
+  const low = L.filter(id => !h.includes(id)), top = low.filter(id => !npcOf(id).second), FU = { sall: 'gaye', salle: 'gaye', kande: 'gaye', danfa: 'dieng', talla: 'dieng', keita: 'dieng' }, R = {};
+  low.filter(id => !top.includes(id)).forEach(id => { const u = FU[id] || (/командир|майор|капитан|лейтенант|сержант/i.test(npcOf(id).role) ? 'gaye' : /вожд|старейшин|подрыв/i.test(npcOf(id).role) ? 'dieng' : ''); const k = top.includes(u) ? u : ''; (R[k] = R[k] || []).push(id); });
+  branchTree(tier(py, 't2 brt'), top.map(id => [pTile(id, { sub: roleShort(id) }), R[id] || []]).concat(R[''] ? [[headTile('При штабе Диа', 'mil'), R['']]] : []));
   const E = S.player_known.enemy || {}, K = el('div', 'know'); (E.assessments || []).forEach(x => { const d = el('div', 'kn'); d.append(el('b', '', x.k), richText('p', x.v), relMeter(x.rel)); K.append(d); }); if (K.children.length) { v.append(el('h6', 'pgh', 'Что о них известно'), K); }
 }
 function viewMeet(v) {
