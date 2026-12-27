@@ -101,6 +101,7 @@ function viewNet(v) {
   const d = tier(v, 'brs', 'Филиалы'), byName = nm => Object.keys(S.world_truth.npcs).find(id => npcOf(id).name === nm), ISO = { 'Сенегал': 'SEN', 'Мали': 'MLI', 'Гвинея': 'GIN', 'Кот-д’Ивуар': 'CIV', 'Гана и Того': 'GHA', 'Нигерия и Камерун': 'NGA', 'Верхняя Вольта и Нигер': 'BFA', 'Мавритания': 'MRT', 'Конго-Леопольдвиль': 'COD', 'Сьерра-Леоне и Либерия': 'SLE' };
   (H.branches || []).forEach(b => {
     const nm = String(b.head || '').replace(/\s*\(.*$/, ''), id = b.country === 'Сенегал' ? null : byName(nm), x = el(id && aliveNpc(id) ? 'button' : 'div', 'br'); if (id) used2.add(id);
+    if (id && aliveNpc(id)) { x.classList.add('fc'); x.append(framed(id, nm)); }
     x.append(flagEl(ISO[b.country] || (/^Восточная/.test(b.country) ? 'KEN' : /Алжир/.test(b.country) ? 'DZA' : /Марокко/.test(b.country) ? 'MAR' : /Франц/.test(b.country) ? 'FRA' : '')) || el('i', 'flg none')); const t = el('span'); t.append(el('b', '', b.country), el('small', '', b.country === 'Сенегал' ? 'Мариам Н’Дяй, Фатума Сей' : nm)); x.append(t, el('em', 's' + ({ 'очень сильный': 4, 'сильный': 3, 'средний': 2 }[String(b.strength).split(',')[0]] || 1)));
     if (id && aliveNpc(id)) { x.type = 'button'; x.onclick = () => talkTo(id); } d.append(x);
   });

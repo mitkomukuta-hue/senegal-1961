@@ -240,6 +240,7 @@ body.chat-open #chat{transform:none!important;visibility:visible;transition:tran
 .brs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .br{position:relative;display:flex;align-items:center;gap:12px;padding:9px 12px 12px;border:0;background:var(--card);color:var(--cream);text-align:left}button.br{cursor:pointer}button.br:hover{background:rgba(241,228,199,.14)}.br b{display:block;font:500 15px/1.2 var(--lab)}.br small{font:13px/1.3 var(--read);color:var(--dim)}
 /* сила филиала — длина полосы снизу */
+.br .frame{--fw:46px;--fh:57px}.br.fc{padding:8px 12px 11px 8px}.br.fc>.flg{position:absolute;left:36px;top:46px;z-index:2;width:24px;height:16px;box-shadow:0 0 0 2px var(--field)}.br.fc>span:not(.frame):not(.flg){padding-left:4px}
 .br em{position:absolute;left:0;bottom:0;height:3px;background:var(--ochre)}.br .s1{width:25%}.br .s2{width:50%}.br .s3{width:75%}.br .s4{width:100%}
 .know{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}.kn{padding:11px 14px 12px;background:var(--card)}.kn b{font:500 15.5px var(--lab)}.kn p{margin:2px 0 7px;font:14.5px/1.45 var(--read)}
 .pmeet{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
@@ -258,7 +259,7 @@ body.chat-open #chat{transform:none!important;visibility:visible;transition:tran
 .av.cutav{color:transparent}.av>img{position:absolute;left:50%;bottom:0;width:auto;height:104%;max-width:none;transform:translateX(-50%);border-radius:0;object-fit:contain}
 .av .ic{position:relative;width:27px;height:27px}.ic-av::before{display:none}
 /* флаги */
-.flg{display:block;flex:none;width:42px;height:28px;background:url(../img/ui/flags.webp) 0 0/1200% auto no-repeat;box-shadow:0 0 0 1px rgba(8,10,18,.55)}
+.flg{display:block;flex:none;width:42px;height:28px;background:url(../img/ui/flags.webp?v=2) 0 0/1200% auto no-repeat;box-shadow:0 0 0 1px rgba(8,10,18,.55)}
 .av.flagav{background:none;border:0}.av.flagav::before{display:none}.av.flagav b{position:relative}
 .av.hasflag>.flg{position:absolute;right:0;bottom:0;width:21px;height:14px;z-index:2}
 .plate b .flg{display:inline-block;width:36px;height:24px;margin-right:11px;vertical-align:-3px}.fwt .av.flagav .flg{width:36px;height:24px}
@@ -487,6 +488,7 @@ i.side{font:500 14px/1.3 var(--lab);font-style:normal;color:var(--gc)}
 .brk>.pt::before{content:'';position:absolute;left:-11px;top:50%;width:11px;height:2px;background:var(--brl,rgba(219,169,79,.5))}.brk>.pt::after{content:'';position:absolute;left:-11px;top:-3px;bottom:-3px;width:2px;background:var(--brl,rgba(219,169,79,.5))}.brk>.pt:first-child{min-height:62px}.brk>.pt:first-child::before{top:31px}.brk>.pt:first-child::after{top:31px}.brk>.pt:only-child::after{display:none}.brk>.pt:last-child::after{bottom:calc(50% - 2px)}
 .brk::before{content:'';position:absolute;left:-32px;top:38px;width:22px;height:2px;background:var(--brl,rgba(219,169,79,.5))}.pyr.foe .brt{--brl:rgba(207,106,73,.6)}
 .brb>.pt em .flg{position:absolute;left:57px;top:62px;z-index:2;width:27px;height:18px;box-shadow:0 0 0 2px var(--field)}
+.tier.flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:26px}.fl{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 6px 11px;border:0;background:var(--card);color:var(--cream);cursor:pointer}.fl:hover{background:rgba(241,228,199,.13)}.fl .flg{width:72px;height:48px;transition:transform .2s var(--ease)}.fl:hover .flg{transform:scale(1.06)}.fl>span:not(.flg):not(.ub){font:500 14px/1.2 var(--lab);text-align:center}.fl .ub{position:absolute;right:6px;top:6px}
 .pt.hd{cursor:default}.pt.hd .mat{align-items:center;background:rgba(219,169,79,.12)}.pt.hd .ic{width:30px;height:30px;color:var(--ochre)}
 @media (max-width:1700px){.metric .bar i{width:5px}.metric{padding-right:9px;padding-left:8px}.t2 .pt{width:80px;--fw:54px;--fh:66px}.pyr .t2{--ends:40px}.pyr.net .t2{--ends:61px}.t2{gap:5px!important}.t2 .pt b{font-size:13.5px}.t2 .pt em{font-size:12px}}
 @media (max-width:1500px){.ctry{padding-right:14px}.ctry b{font-size:18px}#clock{gap:10px;padding:0 12px 0 14px}:root{--railw:104px}#mapmode button{font-size:12.5px;gap:7px;padding-left:9px}.desk{--dgap:16px}#sview{padding-left:16px;padding-right:16px}.ptabs{margin:0 -16px 18px}.ptabs button{font-size:14.5px;gap:7px}}
