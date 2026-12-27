@@ -703,11 +703,12 @@ function renderDesk(v) {
   b.append(el('h6', 'dkh', 'Вам докладывают'));
   if (!fresh.length) b.append(el('p', 'oempty', 'За этот ход никто не докладывал.'));
   fresh.sort((x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y)).forEach(m => b.append(dispRow(m)));
-  /* прежние ходы свёрнуты: дата и заголовок, внутри — итог и донесения */
+  /* прежние ходы: у трёх последних остаются картинка и начало итога, у более старых — дата и заголовок; внутри — итог и донесения */
   const old = []; list.slice(0, Math.max(0, ti)).forEach(m => { if (m.kind === 'sum') old.push({ m, d: [] }); else if (old.length) old[old.length - 1].d.push(m); });
   if (!old.length) return;
-  const o = el('section', 'olddays'); o.append(el('h6', 'dkh', 'Раньше')); v.append(o);
-  old.reverse().forEach(x => { const D = el('details'), s = el('summary'); s.append(el('time', '', fmtDate(x.m.time).replace(/ \d{4}$/, '')), el('b', '', x.m.headline || 'Без перемен')); if (x.d.length) s.append(el('i', '', x.d.length + ' ' + plural(x.d.length, 'донесение', 'донесения', 'донесений'))); D.append(s);
+  const o = el('section', 'olddays'); o.append(el('h6', 'dkh', 'Раньше')); g.append(o);
+  old.reverse().forEach((x, k) => { const D = el('details', k < 3 ? 'near' : ''), s = el('summary'); if (k < 3) s.append(picEl(x.m.pic || pictureFor({ title: x.m.headline, text: x.m.text, topic: x.m.topic })));
+    s.append(el('time', '', fmtDate(x.m.time).replace(/ \d{4}$/, '')), el('b', '', x.m.headline || 'Без перемен')); if (x.d.length) s.append(el('i', '', x.d.length + ' ' + plural(x.d.length, 'донесение', 'донесения', 'донесений'))); D.append(s);
     D.ontoggle = () => { if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); x.d.forEach(m => w.append(dispRow(m))); D.append(w); }; o.append(D); });
 }
 function renderMain(v) {
