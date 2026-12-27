@@ -166,7 +166,10 @@ function openSettings() {
     
     const kr = el('div', 'setrow'), kb = el('button', 'btn', 'Показать'); kb.type = 'button'; kb.onclick = e => { e.stopPropagation(); closeWin(); $('#mapkey').hidden = false; }; kr.append(el('span', '', 'Знаки на карте'), kb); mf.append(kr);
     const cr = sec('Фотографии');
-    cr.append(el('p', 'dim', 'Цветные снимки Сенегала, Мали и Ганы 1962 года: ' + PHOTO_BY + '. Взяты с Викисклада (Wikimedia Commons, серия «NSAG – van Dis 5»); мы выправили цвет и обрезали края, обработанные снимки распространяются по той же лицензии. Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
+    cr.append(el('p', 'dim', 'Архивные фотографии взяты с Викисклада (Wikimedia Commons). Мы выровняли тон и обрезали края; обработанные снимки распространяются по лицензии оригинала.'));
+    const cl = el('details', 'credits'); cl.append(el('summary', '', 'Авторы и лицензии: ' + Object.keys(PHOTOS).length + ' ' + plural(Object.keys(PHOTOS).length, 'снимок', 'снимка', 'снимков')));
+    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cr.append(cl);
+    cr.append(el('p', 'dim', 'Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
     const d = sec('Режим разработчика');
     const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = devOn();
     cb.onchange = () => { setDev(cb.checked); closeWin(); openSettings(); };
@@ -756,7 +759,7 @@ let worldKind = '', worldN = 40;
 function renderWorld(v) {
   const unread = S.news_unread || 0, all = (S.news || []).map((n, i) => ({ n, fresh: i >= (S.news || []).length - unread })).reverse().sort((a, b) => Date.parse(b.n.t) - Date.parse(a.n.t) || 0);
   const list = all.filter(x => !worldKind || x.n.kind === worldKind);
-  const P = el('section', 'paper'); v.append(P);
+  const P = el('section', 'paper'); v.append(P); pageShown = [];
   const hd = el('header', 'pmast'); hd.append(el('span', '', 'Дакар'), el('b', '', PAPER_NAME), el('span', '', fmtDate(S.clock))); P.append(hd);
   const f = el('nav', 'prub');
   [['', 'Все новости'], ['war', 'Войны'], ['coup', 'Перевороты'], ['diplomacy', 'Дипломатия'], ['crisis', 'Кризисы'], ['milestone', 'Независимость']].forEach(([k, l]) => {
@@ -780,12 +783,15 @@ function splitNews(t) {
   if (cut < 0) return [t.replace(/\.$/, ''), ''];
   const r = t.slice(cut + 1).trim(); return [t.slice(0, cut), r.charAt(0).toUpperCase() + r.slice(1)];
 }
+/* на одной полосе снимки не повторяются */
+let pageShown = [];
+function newsPic(n) { const p = pictureFor({ text: n.text, kind: n.kind, iso: n.iso || 'XXX', day: n.t, avoid: pageShown }); pageShown.push(p); return p; }
 function newsItem(x, size) {
   const n = x.n, r = el('article', 'pn ' + size), h = el('div', 'pk'), [a, b] = splitNews(n.text);
   const cn = n.iso && typeof MapView !== 'undefined' && MapView.countryGeom && MapView.countryGeom(n.iso);
   if (cn) { const q = el('button', 'cn', countryLabel(n.iso, cn.name)); q.type = 'button'; q.title = 'Показать на карте'; q.onclick = () => focusCountry(n.iso); h.append(q); }
   h.append(el('span', '', String(n.t).slice(0, 4) === String(S.clock).slice(0, 4) ? fmtDate(n.t).replace(/ \d{4}$/, '') : fmtDate(n.t))); if (x.fresh) h.append(el('em', '', 'новое'));
-  if (size !== 'brief') r.append(picEl(pictureFor({ text: n.text, kind: n.kind, iso: n.iso || 'XXX' })));
+  if (size !== 'brief') r.append(picEl(newsPic(n)));
   r.append(h, richText('h5', a)); if (b) r.append(richText('p', b));
   return r;
 }
@@ -1047,7 +1053,9 @@ async function advance() {
     S.orders_log = (S.orders_log || []).concat(S.pending.map((o, i) => { const x = ost[i] || {}; const st = str(x.status || 'отдан; итог не доложен', 40); return { text: o.text, t: newClock, status: st, note: str(x.note, 160), cls: CLS(st) }; })).slice(-60);
     S.pending = [];
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
-    pushMsg({ kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' });
+    const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };
+    /* картинка запоминается за итогом и не повторяет картинки восьми прошлых */
+    sm.pic = pictureFor({ title: sm.headline, text: sm.text, topic: sm.topic, day: newClock, avoid: S.chat.filter(m => m.kind === 'sum' && m.pic).slice(-8).map(m => m.pic) }); pushMsg(sm);
     /* повторы: одно и то же донесение может прийти дважды — от ведущего и в поступке человека, или ведущий перепишет
        прошлое донесение. Почти совпадающий текст (по словам) с донесениями этого хода и последними 40 не добавляется. */
     const wset = t => new Set(String(t || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(w => w.length > 2));

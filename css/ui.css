@@ -486,3 +486,4 @@ i.side{font:500 14px/1.3 var(--lab);font-style:normal;color:var(--gc)}
 .pick .av{width:46px;height:54px}.pick b{display:block;font:500 15px/1.2 var(--lab)}.pick small{display:block;font:12.5px/1.3 var(--read);color:var(--dim)}
 .pick.on{outline:2px solid var(--main);outline-offset:-1px;background:rgba(219,169,79,.22)}
 .gname{display:block;width:100%!important;max-width:none!important;box-sizing:border-box;margin-bottom:14px}.gfoot{display:flex;align-items:center;gap:14px;margin-top:16px}.gfoot p{margin:0}
+.credits summary{cursor:pointer;font:500 15px var(--lab)}.credits p b{font-weight:600}
