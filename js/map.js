@@ -200,18 +200,19 @@ const MapView = (() => {
     const big = `M${o1[0]} ${o1[1]}H${o2[0]}V${o2[1]}H${o1[0]}Z`;
     geo.fog.forEach((f, i) => sv('path', { d: big + ringsD(f.rings), 'fill-rule': 'evenodd', class: 'fogstep', opacity: (0.11 + i * 0.012).toFixed(3) }, gFog));
     const gAfr = layer('L-afr');
-    const gBrd = sv('g', { class: 'L-borders' }), brdD = [];
+    const gBrd = sv('g', { class: 'L-borders' }), brdD = [], gFarB = sv('g', { class: 'L-farb' });
     const NAME_FIX = { COD: 'ДР Конго', COG: 'Республика Конго', EGY: 'Египет' };
     geo.africa.forEach(c => { if (NAME_FIX[c.iso]) c.name = NAME_FIX[c.iso]; c.name = stripColonial(c.name); });
     geo.africa.forEach(c => {
       const d = ringsD(c.rings);
       const p = sv('path', { d, class: 'cty ' + (c.afr ? 't' + (c.tone || 0) + ' afr' + ((c.iso.charCodeAt(0) + c.iso.charCodeAt(2)) % 2 ? ' v1' : '') : 'far') + (c.iso === 'SEN' ? ' sen' : '') + (c.iso === 'GMB' ? ' gmb' : ''), 'data-iso': c.iso }, gAfr);
       if (c.afr) { sv('path', { d, class: 'brd-case afr' }, gBrd); sv('path', { d, class: 'brd afr' }, gBrd); }
+      else sv('path', { d, class: 'brd far' }, gFarB);   /* контур отдельно и поверх заливок: иначе половину линии закрывает соседняя страна */
       /* территория страны: только подсказка; карточка страны открывается кликом по её названию */
       /* страны вне театра: подсветка при наведении, выбор кликом (жёлтый контур и досье) — у них нет подписи-названия */
       if (c.iso !== 'SEN') { bindTip(p, () => countryTip(c.iso, c.name, !c.afr)); }
     });
-    gWorld.appendChild(gBrd); bordersG = gBrd;
+    gWorld.appendChild(gFarB); gWorld.appendChild(gBrd); bordersG = gBrd;
     sv('path', { d: ringsD(geo.outline), class: 'afr-outline' }, gWorld);
 
     const gNp = layer('L-nprov lod-wa');
@@ -640,7 +641,8 @@ const MapView = (() => {
     const a = { fill: weak ? 'none' : col, stroke: weak ? col : '#101315', 'stroke-width': weak ? 1.3 : 1.2, 'stroke-dasharray': dash };
     switch (m.kind) {
       /* столица и город Сенегала — тем же знаком, что города соседних стран (кольцо с точкой, квадрат) */
-      case 'capital': sv('circle', { r: 5, class: 'csym ring' }, g); sv('circle', { r: 2.2, class: 'csym' }, g); break;
+      /* столица Сенегала — ваша столица: золотая звезда */
+      case 'capital': sv('path', { d: 'M0.00 -7.50L1.82 -2.51L7.13 -2.32L2.95 0.96L4.41 6.07L0.00 3.10L-4.41 6.07L-2.95 0.96L-7.13 -2.32L-1.82 -2.51Z', class: 'capstar' }, g); break;
       case 'city': sv('rect', { x: -2.6, y: -2.6, width: 5.2, height: 5.2, class: 'csym bigsym' }, g); break;
       case 'garrison': sv('path', Object.assign({ d: 'M0 -7L6.4 4.6H-6.4Z' }, a), g); break;
       case 'hq': sv('path', Object.assign({ d: 'M0 -7.5L7.5 0L0 7.5L-7.5 0Z' }, a), g); sv('circle', { r: 2, fill: weak ? col : '#101315' }, g); break;

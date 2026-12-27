@@ -619,7 +619,9 @@ const FrontModel = (() => {
     const segs = [];
     const P = (i, j) => [x0 + i * dx, y0 + j * dx];
     /* opts.cut(a, b): точка, где ребро сетки пересекает реку — граница сторон проходит по воде, а не посередине клетки */
-    const lerp = (a, b, va, vb) => { if (opts.cut && (va < level) !== (vb < level)) { const x = opts.cut(a, b); if (x) return x; } const t = (level - va) / ((vb - va) || 1e-9); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    /* у края театра (клетки за маской) к реке не прижимаем: иначе между рекой и госграницей остаётся полоска чужого цвета */
+    const insAt = p => { if (!F.inside) return true; const i = Math.round((p[0] - x0) / dx), j = Math.round((p[1] - y0) / dx); if (i < 1 || j < 1 || i >= nx - 1 || j >= ny - 1) return false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (F.inside[(j + b) * nx + i + a] !== 1) return false; return true; };
+    const lerp = (a, b, va, vb) => { if (opts.cut && (va < level) !== (vb < level) && insAt(a) && insAt(b)) { const x = opts.cut(a, b); if (x) return x; } const t = (level - va) / ((vb - va) || 1e-9); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
     for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
       const a = val(i, j), b = val(i + 1, j), c = val(i + 1, j + 1), d = val(i, j + 1);
       const idx = (a < level ? 1 : 0) | (b < level ? 2 : 0) | (c < level ? 4 : 0) | (d < level ? 8 : 0);

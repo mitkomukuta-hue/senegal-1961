@@ -1205,3 +1205,9 @@ html,body{overflow:clip}
 .bs-ai{margin:6px 0}.bs-ai summary{cursor:pointer}.bs-ai pre{white-space:pre-wrap;font-size:11.5px;max-height:420px;overflow:auto;background:rgba(0,0,0,.25);padding:8px}
 #aibadge.wait{color:#e0b45a}
 #map .ctx.city{pointer-events:none}
+
+#map .capstar{fill:#e8c35a;stroke:#101315;stroke-width:1.2px;paint-order:stroke}
+
+/* страны вне театра: заливка без своей обводки, контур — отдельным слоем */
+#map .cty.cty.far.far,#map.style-color .cty.cty.far.far{stroke:none}
+#map .brd.far{stroke:#30373c;stroke-width:.9px;pointer-events:none}

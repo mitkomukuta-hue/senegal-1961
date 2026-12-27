@@ -91,14 +91,21 @@ function applyCommon(r, stampISO) {
       if (!safeKey(id)) continue;
       const u = r.npc_updates[id];
       if (!u || typeof u !== 'object') continue;
-      W.npcs[id] = W.npcs[id] || { name: id };
-      deepMerge(W.npcs[id], clone(u));
+      /* ведущий иногда пишет id с ошибкой (fatouma_sei вместо fatouma) — ищем, о ком речь, а не заводим пустого человека */
+      const rid = npcResolve(W.npcs, id, u);
+      if (!rid) { S.hidden_log.push({ t: stampISO || S.clock, what: 'Правка карточки «' + id + '» пропущена: такого человека нет, а имени и должности ведущий не дал.' }); continue; }
+      W.npcs[rid] = W.npcs[rid] || {};
+      deepMerge(W.npcs[rid], clone(u));
     }
   }
   if (r.new_npcs && typeof r.new_npcs === 'object') {
     for (const id of Object.keys(r.new_npcs)) {
       if (!safeKey(id) || W.npcs[id]) continue;
-      if (r.new_npcs[id] && typeof r.new_npcs[id] === 'object') W.npcs[id] = clone(r.new_npcs[id]);
+      const u = r.new_npcs[id]; if (!u || typeof u !== 'object') continue;
+      const same = npcResolve(W.npcs, id, Object.assign({}, u, { role: null }));
+      if (same && same !== id) { deepMerge(W.npcs[same], clone(u)); continue; }
+      if (typeof u.name !== 'string' || !u.name.trim() || u.name === id) { S.hidden_log.push({ t: stampISO || S.clock, what: 'Новое лицо «' + id + '» без имени не добавлено.' }); continue; }
+      W.npcs[id] = clone(u);
     }
   }
   if (Array.isArray(r.hidden_log_add)) {
@@ -122,6 +129,26 @@ function applyCommon(r, stampISO) {
 }
 
 /* извлечение JSON из ответа модели */
+/* к какому человеку относится id: точное совпадение, тот же человек под похожим id или по имени; новый — только с именем и должностью */
+function npcResolve(N, id, u) {
+  if (N[id] && !(N[id].name === id && !N[id].role)) return id;
+  const nm = u && typeof u.name === 'string' ? u.name.trim().toLowerCase() : '';
+  const real = Object.keys(N).filter(k => k !== id && N[k] && N[k].name && N[k].name !== k);
+  let hit = nm && real.find(k => N[k].name.trim().toLowerCase() === nm);
+  if (!hit) hit = real.find(k => id.indexOf(k + '_') === 0 || (id.length > k.length + 1 && id.slice(-k.length - 1) === '_' + k));
+  if (hit) return hit;
+  if (N[id]) return id;
+  return nm && typeof u.role === 'string' && u.role.trim() ? id : null;
+}
+/* старые сохранения: пустые «люди» вида {name: id}, заведённые по ошибочному id, сливаются с настоящими */
+function npcCleanup(N) {
+  Object.keys(N || {}).forEach(id => {
+    const n = N[id]; if (!n || n.name !== id || n.role) return;
+    const rid = npcResolve(Object.assign({}, N, { [id]: undefined }), id, {});
+    if (rid && rid !== id && N[rid]) { const c = clone(n); delete c.name; deepMerge(N[rid], c); }
+    delete N[id];
+  });
+}
 function extractJSON(t) {
   t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '');
   const a = t.indexOf('{'), b = t.lastIndexOf('}');

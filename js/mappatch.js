@@ -274,7 +274,7 @@ function mpCommitFront(pol, id, old, t, ch, summary) {
     if (!inside) { S.hidden_log.push({ t: S.clock, what: 'Инвариант сценария: блокадный рубеж «stl» перенесён за Сен-Луи без штурма — отклонено.' }); return; }
   }
   if (n.removed) notes.push('санация: убрано петель ' + n.removed);
-  n.line.upd = S.turn;
+  n.line.upd = S.turn; n.line.by_grid = false;   /* линию меняли — после хода она строится заново по карте контроля */
   pol.fronts[id] = n.line;
   Object.keys(pol.fronts).filter(k => k.indexOf(id + '_pocket') === 0).forEach(k => delete pol.fronts[k]);
   n.pockets.forEach(pk => {
@@ -289,6 +289,7 @@ function mpCommitFront(pol, id, old, t, ch, summary) {
     ch.push({ key: 'political:front:' + id, layer: 'political', type: 'front', id, label: n.line.name || 'Линия соприкосновения', summary: [summary || (old ? 'рубеж сдвинут или уточнён' : 'новая линия')].concat(notes).join(' · '), lon: m && m[0], lat: m && m[1] });
   }
 }
+function mpGmOp(o) { o.max_km = mpMaxShiftKm(); S.gm_ops = (S.gm_ops || []).concat([o]).slice(-24); }
 function mpApplyFronts(pol, p, known, ch) {
   pol.fronts = pol.fronts || {};
   const list = [];
@@ -312,12 +313,15 @@ function mpApplyFronts(pol, p, known, ch) {
     if (typeof s.note === 'string') t.note = s.note.slice(0, 200);
     if (Array.isArray(s.sectors)) t.sectors = s.sectors.map(mpSector).filter(Boolean).slice(0, 12);
     if (!t.points) return;
+    if (!known && s.points && !t.closed && !(old && JSON.stringify(old.points) === JSON.stringify(t.points))) mpGmOp({ kind: 'line', points: t.points.map(q => [q[0], q[1]]) });
     mpCommitFront(pol, id, old, t, ch, null);
   });
   /* локальные операции: вклинение, отход, прорыв */
   (Array.isArray(p.front_ops) ? p.front_ops.slice(0, 6) : []).forEach(op => {
     if (!op || !mpFrontReady()) return;
-    const f = pol.fronts[op.line]; if (!f || !Array.isArray(op.to) || !mpOkLL(op.to[0], op.to[1])) return;
+    if (!Array.isArray(op.to) || !mpOkLL(op.to[0], op.to[1])) return;
+    /* имена линий после ходов меняются (их строит карта): если такой нет — берём ближайшую к месту удара */
+    const f = pol.fronts[op.line] || Object.values(pol.fronts).filter(x => x && !x.closed && x.points && x.points.length > 1).map(x => [x, FrontModel.projectT(x, op.at || op.to).d_km]).sort((x, y) => x[1] - y[1]).map(x => x[0])[0]; if (!f) return;
     if (op.line === 'stl' && !mpAssault() && FrontModel.dKm(op.to, [SCENARIO_PACK.north_node.lon, SCENARIO_PACK.north_node.lat]) < 6) { S.hidden_log.push({ t: S.clock, what: 'Инвариант сценария: вклинение в Сен-Луи без штурма отклонено.' }); return; }
     const at = Array.isArray(op.at) && mpOkLL(op.at[0], op.at[1]) ? op.at : null;
     /* глубина за ход ограничена */
@@ -326,6 +330,7 @@ function mpApplyFronts(pol, p, known, ch) {
     const cur = (() => { const P = FrontModel.lineKm(f, 1.5), q = FrontModel.toKm(from); let b = P[0], bd = 1e9; P.forEach(x => { const d = Math.hypot(x[0] - q[0], x[1] - q[1]); if (d < bd) { bd = d; b = x; } }); return FrontModel.toLL(b); })();
     const dd = FrontModel.dKm(cur, to); if (dd > maxKm) { const k = maxKm / dd; to = [cur[0] + (to[0] - cur[0]) * k, cur[1] + (to[1] - cur[1]) * k]; }
     const r = FrontModel.pushSalient(f, { at, to, width_km: isNum(op.width_km) ? clamp(op.width_km, 3, 80) : null, profile: op.profile === 'broad' ? 'broad' : 'tongue', date: S.clock, bridgehead_ok: !!op.bridgehead_ok, terrain_ok: !!op.terrain_ok });
+    if (!known) { const D = Math.max(0.1, FrontModel.dKm(cur, to)), k = isNum(r.depth_km) && r.depth_km > 0 ? Math.min(1, r.depth_km / D) : 1; mpGmOp({ kind: 'push', at: cur, to: [cur[0] + (to[0] - cur[0]) * k, cur[1] + (to[1] - cur[1]) * k], width_km: op.width_km, profile: op.profile }); }
     const t = clone(f); t.points = r.ptsKm.map(FrontModel.packPt);
     if (op.breach) { const sec = FrontModel.sectorAt(t, pr.t); if (sec) { sec.breach = true; sec.fire = Math.max(sec.fire || 0, 0.7); sec.stability = Math.min(sec.stability == null ? 0.5 : sec.stability, 0.25); } }
     const rv = r.cost.crossings.map(c => 'р. ' + c.river + ' (' + (c.via ? c.via.name : 'вброд') + ', штраф ' + c.penalty + ')').join(', ');
@@ -371,7 +376,10 @@ function mpApplyPolitical(pol, p, known, ch) {
   }
   mpApplyFronts(pol, p, known, ch);
   mpApplyColl(pol.zones, p.occupied_zones || p.zones, 'zone', 'political', ch, 12);
+  const was = {}; Object.values(pol.markers).forEach(m => { if (m) was[m.id] = m.status; });
   mpApplyColl(pol.markers, p.markers, 'marker', 'political', ch, 30);
+  /* город сменил хозяина — карта контроля должна это показать (war.js) */
+  if (!known) Object.values(pol.markers).forEach(m => { if (m && was[m.id] !== undefined && m.status !== was[m.id] && (m.status === 'gov' || m.status === 'enemy') && isNum(m.lon) && ['capital', 'city', 'garrison', 'hq', 'post', 'outpost'].includes(m.kind)) mpGmOp({ kind: 'town', at: [m.lon, m.lat], side: m.status === 'gov' ? 1 : -1, name: m.name || m.id }); });
   mpApplyColl(pol.vectors, p.routes_or_vectors || p.vectors, 'vector', 'political', ch, 12);
   mpApplyColl(pol.corridors, p.corridors, 'corridor', 'political', ch, 12);
   pol.initiatives = pol.initiatives || {}; pol.nprov = pol.nprov || {};
@@ -630,6 +638,7 @@ function recordMapChanges(items) {
 /* миграция сохранений: карта прежних версий заменяется стартовой */
 function migrateState(st) {
   if (!st || !st.world_truth || !st.player_known) return null;
+  try { if (typeof npcCleanup === 'function') { npcCleanup(st.world_truth.npcs); npcCleanup(st.player_known.npcs); } } catch (e) { }
   if (st.v === STATE_VERSION) return st;
   /* с версии 10 изменён канон старта (глава L'Unité жив, нет выдуманного съезда): старые партии начинаются заново */
   if (st.v < 11) return null;   /* v11: карта контроля по клеткам и живой мир — старые партии несовместимы */

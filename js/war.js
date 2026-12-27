@@ -154,8 +154,9 @@ const WarSim = (() => {
     {
       const nearNode = new Set(); nodes.forEach(n => { const i0 = n.k % nx, j0 = (n.k - i0) / nx; for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) if (i >= 0 && j >= 0 && i < nx && j < ny) nearNode.add(j * nx + i + (n.m.status === 'gov' ? 0 : 0.5)); });
       if (lock) lock.forEach(k => nearNode.add(k + 0.5));
-      const AX = [[1, 0], [0, 1], [1, 1], [1, -1]], MAXW = 3;
-      for (let pass = 0; pass < 2; pass++) {
+      const AX = [[1, 0], [0, 1], [1, 1], [1, -1]], MAXW = 4;
+      for (let pass = 0, was = 1; pass < 10 && was; pass++) {
+        was = 0;
         const src = g.slice();
         for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
           const k = j * nx + i; if (!ins[k]) continue; const v = src[k];
@@ -164,7 +165,7 @@ const WarSim = (() => {
             /* ширина по оси: сколько своих клеток подряд в обе стороны и что за ними — граница или противник */
             const run = (sx, sy) => { let n = 0, ii = i, jj = j; for (;;) { ii += sx; jj += sy; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return [n, 'out']; const q = jj * nx + ii; if (!ins[q]) return [n, 'out']; if (src[q] !== v) return [n, 'opp']; if (++n > MAXW) return [n, 'own']; } };
             const r1 = run(ax, ay), r2 = run(-ax, -ay);
-            if (r1[0] + r2[0] + 1 <= MAXW && ((r1[1] === 'out' && r2[1] === 'opp') || (r1[1] === 'opp' && r2[1] === 'out'))) { g[k] = -v; break; }
+            if (r1[0] + r2[0] + 1 <= MAXW && ((r1[1] === 'out' && r2[1] === 'opp') || (r1[1] === 'opp' && r2[1] === 'out'))) { g[k] = -v; was++; break; }
           }
         }
       }
@@ -340,20 +341,74 @@ const WarSim = (() => {
   }
   function share(g) { let e = 0, t = 0; for (let k = 0; k < ST.N; k++) if (ST.ins[k]) { t++; if (g[k] < 0) e++; } return t ? e / t : 0; }
 
-  /* правки ведущего (новые линии и вклинения за этот ход) переносятся на сетку в полосе вокруг изменённой линии */
-  function absorb(g, layer) {
-    Object.values(layer.fronts || {}).forEach(f => {
-      if (!f || f.upd !== S.turn || f.by_grid || !f.points || f.points.length < 2) return;
-      const poly = f.closed ? f.points.map(p => [p[0], p[1]]) : FrontModel.enemyPolygon(f);
-      const want = f.closed ? (f.inside === 'enemy' ? -1 : 1) : -1, P = f.points.map(FrontModel.toKm);
-      for (let k = 0; k < ST.N; k++) {
-        if (!ST.ins[k]) continue;
-        const ll = [lonOf(k % ST.nx), latOf(Math.floor(k / ST.nx))];
-        if (!f.closed) { const q = FrontModel.toKm(ll); let near = false; for (let t = 0; t < P.length && !near; t++) near = Math.hypot(P[t][0] - q[0], P[t][1] - q[1]) < 40; if (!near) continue; }
-        const inP = FrontModel.ringHas(poly, ll);
-        if (f.closed) { if (inP) g[k] = want; } else g[k] = inP ? -1 : 1;
+  /* правки ведущего за этот ход переносятся на сетку: удар — языком от своей земли, взятый город — с дорогой к нему,
+     перерисованный участок линии — только рядом с ним. Очередь S.gm_ops собирает mappatch.js. */
+  const shiftKm = o => (o && o.max_km) || 25;
+  const noise = (k, s) => { const v = Math.sin(k * 12.9898 + s) * 43758.5453; return v - Math.floor(v); };
+  /* ближайшая к точке клетка стороны; дальше maxKm — null */
+  function nearestOwn(g, side, k0, maxKm) {
+    let best = -1, bd = maxKm; const i0 = k0 % ST.nx, j0 = Math.floor(k0 / ST.nx);
+    for (let k = 0; k < ST.N; k++) { if (!ST.ins[k] || g[k] !== side) continue; const d = Math.hypot((k % ST.nx - i0) * ST.kx, (Math.floor(k / ST.nx) - j0) * ST.ky); if (d <= bd) { bd = d; best = k; } }
+    return best < 0 ? null : { k: best, d: bd };
+  }
+  /* язык от клетки a до клетки b: шире у основания, уже на острие, с неровным краем */
+  function tongue(g, side, a, b, w0, w1, lock) {
+    const ax = a % ST.nx * ST.kx, ay = Math.floor(a / ST.nx) * ST.ky, bx = b % ST.nx * ST.kx, by = Math.floor(b / ST.nx) * ST.ky, L2 = (bx - ax) ** 2 + (by - ay) ** 2, salt = a % 977;
+    let n = 0;
+    for (let k = 0; k < ST.N; k++) {
+      if (!ST.ins[k] || g[k] === side || (lock && lock.has(k))) continue;
+      const x = k % ST.nx * ST.kx, y = Math.floor(k / ST.nx) * ST.ky, u = L2 ? clampv(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2, 0, 1) : 1;
+      const d = Math.hypot(x - ax - (bx - ax) * u, y - ay - (by - ay) * u);
+      if (d <= (w0 + (w1 - w0) * u) * (0.8 + 0.4 * noise(k, salt))) { g[k] = side; n++; }
+    }
+    return n;
+  }
+  function gmTell(what) { S.hidden_log.push({ t: S.clock, what }); }
+  function gmPush(g, o) {
+    const kt = cellOf(o.to[0], o.to[1]); if (kt < 0 || !ST.ins[kt]) return;
+    const side = -g[kt], from = nearestOwn(g, side, cellOf(o.at[0], o.at[1]) >= 0 ? cellOf(o.at[0], o.at[1]) : kt, 60);
+    if (!from) { gmTell('Удар к точке ' + o.to.map(v => v.toFixed(2)).join(', ') + ' не нанесён на карту: рядом нет своих частей.'); return; }
+    const i0 = from.k % ST.nx, j0 = Math.floor(from.k / ST.nx), i1 = kt % ST.nx, j1 = Math.floor(kt / ST.nx), D = Math.hypot((i1 - i0) * ST.kx, (j1 - j0) * ST.ky), q = Math.min(1, shiftKm(o) / Math.max(0.1, D));
+    const kb = Math.round(j0 + (j1 - j0) * q) * ST.nx + Math.round(i0 + (i1 - i0) * q), w = Math.max(4, (o.width_km || 14) / 2);
+    tongue(g, side, from.k, kb, w, w * (o.profile === 'broad' ? 0.85 : 0.45), lockedFor(side));
+  }
+  function gmTown(g, o) {
+    const k = cellOf(o.at[0], o.at[1]), side = o.side; if (k < 0 || !ST.ins[k] || g[k] === side) return;
+    const lock = lockedFor(side); if (lock && lock.has(k)) return;
+    const from = nearestOwn(g, side, k, shiftKm(o) + 5);
+    if (!from) { gmTell(o.name + ': смена хозяина не прошла — ближайшие части ' + (side > 0 ? 'правительства' : 'противника') + ' дальше, чем можно пройти за этот ход. Город остаётся у ' + (side > 0 ? 'противника' : 'правительства') + '.'); return; }
+    tongue(g, side, from.k, k, 5, 7, lock);
+  }
+  /* перерисованный участок: рядом с ним (в пределах шага) земля делится по этой линии; стороны сверяются с тем, кто где стоит сейчас */
+  function gmLine(g, o) {
+    const P = o.points.map(FrontModel.toKm), R = shiftKm(o), hit = [];
+    for (let k = 0; k < ST.N; k++) {
+      if (!ST.ins[k]) continue; const q = FrontModel.toKm([lonOf(k % ST.nx), latOf(Math.floor(k / ST.nx))]); let bd = R, sd = 0;
+      for (let t = 0; t + 1 < P.length; t++) {
+        const vx = P[t + 1][0] - P[t][0], vy = P[t + 1][1] - P[t][1], L2 = vx * vx + vy * vy; if (!L2) continue;
+        const wx = q[0] - P[t][0], wy = q[1] - P[t][1], u0 = (wx * vx + wy * vy) / L2; if ((t === 0 && u0 < 0) || (t === P.length - 2 && u0 > 1)) continue;
+        const u = clampv(u0, 0, 1), d = Math.hypot(wx - vx * u, wy - vy * u); if (d < bd) { bd = d; sd = vx * wy - vy * wx > 0 ? 1 : -1; }
       }
+      if (sd) hit.push([k, sd]);
+    }
+    let vote = 0; hit.forEach(h => { vote += h[1] * g[h[0]]; }); if (!hit.length || !vote) return;
+    const m = vote > 0 ? 1 : -1, lock = lockedFor(1);
+    hit.forEach(h => { const v = h[1] * m; if (!(v > 0 && lock && lock.has(h[0]))) g[h[0]] = v; });
+  }
+  function absorb(g, layer) {
+    const g0 = g.slice(), ops = layer === S.world_truth.map.political ? (S.gm_ops || []) : [], free = new Set();
+    ops.filter(o => o.kind === 'line').forEach(o => gmLine(g, o));
+    ops.filter(o => o.kind === 'push').forEach(o => gmPush(g, o));
+    ops.filter(o => o.kind === 'town').forEach(o => gmTown(g, o));
+    if (ops.length) delete S.gm_ops;
+    /* котлы и восстания, прямо объявленные ведущим замкнутым контуром */
+    Object.values(layer.fronts || {}).forEach(f => {
+      if (!f || !f.closed || f.upd !== S.turn || f.by_grid || !f.points || f.points.length < 3) return;
+      const ring = f.points.map(p => [p[0], p[1]]), want = f.inside === 'enemy' ? -1 : 1, lock = lockedFor(want);
+      for (let k = 0; k < ST.N; k++) if (ST.ins[k] && !(lock && lock.has(k)) && FrontModel.ringHas(ring, [lonOf(k % ST.nx), latOf(Math.floor(k / ST.nx))])) { g[k] = want; if (String(f.id).indexOf('z_') !== 0) free.add(k); }
     });
+    /* территория не появляется в чужом тылу сама: новый клочок, не связанный со своей землёй, отменяется */
+    components(g).forEach(c => { if (c.cells.some(k => g0[k] === c.side || free.has(k))) return; c.cells.forEach(k => { g[k] = g0[k]; }); });
   }
   function commit(g, layer) {
     clean(g, layer);
