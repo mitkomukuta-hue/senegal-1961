@@ -96,11 +96,15 @@ const envoyCtx = () => Object.keys(ENVOYS).filter(iso => !S.world_truth.npcs[env
 
 /* ---------- раздел «Заграница» ---------- */
 let abroadIso = '';
+const landsOpen = { 'Соседи': true, 'Африка': true };
 const rulerFace = (r, iso, cls) => framed(r.id, r.name, cls);
 function viewAbroad(v) {
   if (abroadIso) return viewLand(v, abroadIso);
   const all = foreignFolk(), shown = new Set();
-  LANDS.forEach(([t, L]) => { const g = tier(v, 'flags', t); Object.keys(L).forEach(iso => {
+  LANDS.forEach(([t, L]) => {
+    const on = !!landsOpen[t], h = el('button', 'pgh tg', t); h.type = 'button'; h.append(el('small', '', String(Object.keys(L).length)), el('i')); h.setAttribute('aria-expanded', on); const fo = el('div', 'fold' + (on ? ' on' : '')), inn = el('div'); fo.append(inn); v.append(h, fo);
+    h.onclick = () => { landsOpen[t] = !landsOpen[t]; h.setAttribute('aria-expanded', landsOpen[t]); fo.classList.toggle('on', landsOpen[t]); };
+    const g = tier(inn, 'flags'); Object.keys(L).forEach(iso => {
     const b = el('button', 'fl'); b.type = 'button'; b.append(flagEl(iso) || el('i', 'flg none'), el('span', '', landName(iso)));
     const ids = landPeople(iso, all); ids.forEach(id => shown.add(id)); const n = chatUnread('c:' + iso) + ids.reduce((a, id) => a + chatUnread(id), 0); if (n) b.append(el('span', 'ub', String(n)));
     b.onclick = () => { abroadIso = iso; renderStaff(); $('#sview').scrollTop = 0; }; g.append(b);
