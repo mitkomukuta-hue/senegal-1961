@@ -1307,9 +1307,7 @@ const MapView = (() => {
     const insp = document.getElementById('insp'), wr = wrapRect();
     if (insp && !insp.hidden) { const ir = insp.getBoundingClientRect(); placed.push({ x: ir.left - wr.left - 4, y: ir.top - wr.top - 4, w: ir.width + 8, h: ir.height + 8 }); }
     /* панели поверх карты (переключатели слоёв, кнопка хода) — подписи под них не ставятся */
-    ['#mapctl', '#maptools', '#timectl'].forEach(sel => { const e = document.querySelector(sel); if (e && e.offsetParent !== null && !(e.closest && e.closest('#chat'))) { const cr = e.getBoundingClientRect(); if (cr.width) placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); } });
-    const ctl = document.getElementById('zoomctl');
-    if (ctl) { const cr = ctl.getBoundingClientRect(); placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); }
+    ['#stabs', '#mapmode', '#timectl'].forEach(sel => { const e = document.querySelector(sel); if (e) { const cr = e.getBoundingClientRect(); if (cr.width) placed.push({ x: cr.left - wr.left - 4, y: cr.top - wr.top - 4, w: cr.width + 8, h: cr.height + 8 }); } });
     const hits = (r, noMk) => {
       if (r.x < 4 || r.y < 4 || r.x + r.w > W - 4 || r.y + r.h > H - 4) return true;
       for (const q of placed) if (!(noMk && q.mk) && over(r, q)) return true;

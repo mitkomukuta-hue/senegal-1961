@@ -19,7 +19,6 @@ const RULER_METRICS = {
     army: ['Верны вам', 'Какая часть армии готова пойти за вами.']
   }
 };
-const RULER_ORDERS = [['Верным офицерам', 'Верным офицерам: '], ['Людям сети', 'Людям сети: '], ['Сторонникам', 'Сторонникам в городах: '], ['За границу', 'Посланнику за границу: '], ['Переезд', 'Моя охрана: ']];
 const RULER_COURSES = [
   { id: 'ex_safe', title: 'Безопасность', status: 'не решено', note: 'Вас могут искать. Нужно место, где вас не выдадут.', order: 'Найти мне надёжное укрытие и проверить тех, кто знает, где я.' },
   { id: 'ex_army', title: 'Верные офицеры', status: 'неизвестно', note: 'Часть армии может остаться за вами. Кто именно, надо выяснить.', order: 'Тайно узнать, какие командиры готовы меня поддержать.' },
@@ -88,8 +87,6 @@ function rulerUI() {
   if (rulerUI.key === key) return;
   rulerUI.key = key;
   METRICS.forEach(m => { if (!m.l0) { m.l0 = m.l; m.tip0 = m.tip; } const x = RULER_METRICS[key][m.k]; m.l = x ? x[0] : m.l0; m.tip = x ? x[1] : m.tip0; });
-  if (!rulerUI.orders) rulerUI.orders = ORDER_KINDS.slice();
-  ORDER_KINDS.splice(0, ORDER_KINDS.length, ...(key === 'ousted' ? RULER_ORDERS : rulerUI.orders));
   const nm = document.querySelector('#ctryBtn .ctry b'); if (nm) nm.textContent = key === 'ousted' ? 'Сарр свергнут' : 'Республика Сенегал';
   buildTop();
 }

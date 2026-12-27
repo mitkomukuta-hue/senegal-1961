@@ -108,6 +108,7 @@ function applyCommon(r, stampISO) {
       W.npcs[id] = clone(u);
     }
   }
+  if (r.appointments) applyAppointments(r.appointments, stampISO || S.clock);
   if (Array.isArray(r.hidden_log_add)) {
     r.hidden_log_add.forEach(x => {
       const what = typeof x === 'string' ? x : (x && x.what);

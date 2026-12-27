@@ -137,6 +137,7 @@ function flagKey(iso) {
   return FLAG_KEYS.includes(k) ? k : null;
 }
 function flagEl(iso) {
+  if (!iso) return null;
   const k = flagKey(iso); if (!k) return null;
   const i = FLAG_KEYS.indexOf(k), e = el('span', 'flg'); e.style.backgroundPosition = (i % 12) / 11 * 100 + '% ' + Math.floor(i / 12) / (FLAG_ROWS - 1) * 100 + '%'; return e;
 }

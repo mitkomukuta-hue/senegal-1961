@@ -637,11 +637,12 @@ function recordMapChanges(items) {
 
 /* дополнения сюжета внутри одной версии: в идущую партию добавляется то, чего в ней ещё нет */
 function storyUpdate(st) {
-  if ((st.story || 1) >= 2) return st;
+  if ((st.story || 1) >= 3) return st;
   const F = newGame(), W = st.world_truth, A = st.hidden_world && st.hidden_world.lunite, FA = F.hidden_world && F.hidden_world.lunite;
-  if (W.npcs && !W.npcs.awa) W.npcs.awa = F.world_truth.npcs.awa;
+  if (W.npcs) ['awa'].concat(Object.keys(secondCast())).forEach(id => { if (!W.npcs[id]) W.npcs[id] = F.world_truth.npcs[id]; });
+  initPosts(W);
   W['история'] = Object.assign({}, W['история'], F.world_truth['история']);
-  if (A && FA) {
+  if ((st.story || 1) < 2 && A && FA) {
     A.exposure = FA.exposure;
     const c = A.assassination && A.assassination.chosen;
     if (c && !c.done) { const at = c.at; A.assassination = FA.assassination; A.assassination.chosen.at = at; }

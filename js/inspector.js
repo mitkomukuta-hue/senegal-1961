@@ -41,7 +41,7 @@ function renderModeSwitch() {
   const mc = curChanges(), mode = mapMode();
   if (mc) { mc.seen = mc.seen || {}; mc.seen[mode] = true; }
   document.querySelectorAll('#mapmode button').forEach(b => {
-    const m = b.dataset.m; b.setAttribute('aria-pressed', m === mode ? 'true' : 'false');
+    const m = b.dataset.m, rail = $('#map').classList.contains('rail-on'); b.setAttribute('aria-pressed', (m === 'rail' ? rail : m === mode && !rail) ? 'true' : 'false'); if (m === 'rail') return;
     const n = mc ? mc.items.filter(i => (m === 'unite' ? i.layer === 'unite' : i.layer === 'political')).length : 0;
     const badge = b.querySelector('i'); badge.textContent = n ? n : ''; badge.hidden = !n || m === mode || (mc && mc.seen && mc.seen[m]);
   });
@@ -784,16 +784,12 @@ function initMap() {
     /* местность: те же данные читают карта (рельеф) и «Штаб» (модификаторы, сводка маршрута) */
     fetch('data/terrain.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(t => { if (t && typeof TERRAIN !== 'undefined') { TERRAIN.set(t); MapView.refreshRelief(); } }).catch(() => { });
   }).catch(e => { $('#maploading').textContent = 'Карта не загрузилась: ' + str(e && e.message, 80); });
-  $('#zin').onclick = () => MapView.zoom(1.5);
-  $('#zout').onclick = () => MapView.zoom(1 / 1.5);
   document.querySelectorAll('#scope button').forEach(b => b.onclick = () => MapView.view(b.dataset.v));
-  document.querySelectorAll('#mapmode button').forEach(b => b.onclick = () => setMapMode(b.dataset.m));
+  document.querySelectorAll('#mapmode button').forEach(b => b.onclick = () => { const rail = b.dataset.m === 'rail'; $('#map').classList.toggle('rail-on', rail); setMapMode(rail ? 'political' : b.dataset.m); });
   /* стиль карты: тёмный (по умолчанию) или цветные страны; выбор хранится в браузере и возвращается одной кнопкой */
   /* единственный режим карты — цветной светлый */
   $('#map').classList.add('style-color');
-  $('#railBtn').onclick = e => { e.stopPropagation(); const on = !$('#map').classList.contains('rail-on'); $('#map').classList.toggle('rail-on', on); $('#railBtn').setAttribute('aria-pressed', on); };
-  $('#keyBtn').onclick = e => { e.stopPropagation(); $('#mapkey').hidden = !$('#mapkey').hidden; };
-  document.addEventListener('click', e => { if (!e.target.closest('#mapkey') && !e.target.closest('#keyBtn')) $('#mapkey').hidden = true; });
+  document.addEventListener('click', e => { if (!e.target.closest('#mapkey')) $('#mapkey').hidden = true; });
 }
 /* совместимость со старым кодом окон */
 function hideCard() { }
