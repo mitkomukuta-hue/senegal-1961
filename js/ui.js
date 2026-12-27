@@ -182,7 +182,7 @@ function openSettings() {
     d.append(el('h4', 'devh', 'События'));
     const evt = el('div', 'devgrid');
     const eb = (label, fn, title) => { const b = el('button', 'btn', label); b.type = 'button'; if (title) b.title = title; b.onclick = fn; evt.append(b); };
-    eb('Конец войны', () => { closeWin(); queueEvent({ t: S.clock, title: 'Война окончена', text: 'Последние отряды сторонников Фаля сложили оружие или ушли за границу. Сплошного фронта больше нет. Страна ждёт, что вы скажете дальше.', options: [{ label: 'Объявить амнистию сдавшимся' }, { label: 'Судить зачинщиков' }, { label: 'Пока ничего не объявлять' }] }); showNextEvent(); }, 'Проба окна: как оно выглядит после окончания войны');
+    eb('Конец войны', () => { closeWin(); queueEvent({ t: S.clock, title: 'Война окончена', text: 'Последние отряды сторонников Диа сложили оружие или ушли за границу. Сплошного фронта больше нет. Страна ждёт, что вы скажете дальше.', options: [{ label: 'Объявить амнистию сдавшимся' }, { label: 'Судить зачинщиков' }, { label: 'Пока ничего не объявлять' }] }); showNextEvent(); }, 'Проба окна: как оно выглядит после окончания войны');
     eb('Событие от ведущего', async () => {
       closeWin(); if (!AI) { aiFail('Gemini не подключён: событие от ведущего не придумать.', true); return; }
       setBusy(true, 'Gemini придумывает событие…');
@@ -296,7 +296,7 @@ function openCountry() { closeWin(); openTab('sit'); }
 function openEnemy() {
   const E = S.player_known.enemy, M = S.player_known.map;
   openWin(box => {
-    box.append(dossierHead(E.leader.name, E.leader.title + ' · ' + E.leader.age + ' · данные на ' + E.updated, { cut: cutoutFor('amadou_fal'), col: 'lat', pic: 'savanna' }));
+    box.append(dossierHead(E.leader.name, E.leader.title + ' · ' + E.leader.age + ' · данные на ' + E.updated, { cut: cutoutFor('mamadou_dia'), col: 'lat', pic: 'savanna' }));
     const b = el('div', 'wb');
     const info = el('div', 'lead');
     E.leader.lines.forEach(l => { const p = el('p', '', l.t); if (l.rel) p.append(el('em', '', ' — ' + l.rel)); info.append(p); });
@@ -312,8 +312,8 @@ function openEnemy() {
     s2.append(inote); b.append(s2);
 
     const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:16px';
-    const a = el('button', 'btn', 'Запросить разведку по сектору'); a.onclick = () => prefill('Камара, что нового по юго-востоку и по окружению Фаля? Отделите проверенное от слухов.');
-    const c = el('button', 'btn', 'Предложить переговоры'); c.onclick = () => prefill('Конате, передайте парламентёру: я готов выслушать Фаля; условия — только после проверки письма; огня первыми не открывать.');
+    const a = el('button', 'btn', 'Запросить разведку по сектору'); a.onclick = () => prefill('Камара, что нового по юго-востоку и по окружению Диа? Отделите проверенное от слухов.');
+    const c = el('button', 'btn', 'Предложить переговоры'); c.onclick = () => prefill('Конате, передайте парламентёру: я готов выслушать Диа; условия — только после проверки письма; огня первыми не открывать.');
     row.append(a, c); b.append(row); box.append(b);
   });
 }
@@ -507,7 +507,7 @@ function frontShare() {
   try { const L = S.player_known.map.political; if (!L || !L.ctl || typeof WarSim === 'undefined') return null; const g = WarSim.gridOf(L); return g ? WarSim.share(g) : null; } catch (e) { return null; }
 }
 /* ===== штаб: одна лента «что происходит» + поле ввода; справа — положение, очередь приказов, люди, кнопка хода ===== */
-function enemyName() { return 'Сторонники Фаля'; }
+function enemyName() { return 'Сторонники Диа'; }
 function plural(n, a, b, c) { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; }
 function askText(a) { const t = String(a.text).replace(/^Жд[уё]т вашего решения:\s*/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); }
 function lastAsk() {
@@ -587,7 +587,7 @@ function focusCountry(iso) {
 
 /* ===== «Связь»: мессенджер. Чаты: донесения, весь штаб, люди, противник, иностранцы, страны ===== */
 const STATES = [['MRT', 'через посольство в Нуакшоте'], ['GMB', 'британская администрация в Батерсте'], ['GNB', 'португальский губернатор в Бисау'], ['MAR', 'через посольство в Рабате'], ['GHA', 'через посольство в Аккре'], ['CIV', 'через посольство в Абиджане']];
-const grpOf = id => { const n = (S.world_truth.npcs || {})[id] || {}; return /внешний/.test(n.faction || '') ? 'foreign' : /прежний режим/.test(n.faction || '') ? 'enemy' : /L.Unit|сети|^молодые/i.test(n.faction || '') ? 'net' : 'own'; };
+const grpOf = id => { const n = (S.world_truth.npcs || {})[id] || {}; return /внешний/.test(n.faction || '') ? 'foreign' : /сторонники Диа/.test(n.faction || '') ? 'enemy' : /L.Unit|сети|^молодые/i.test(n.faction || '') ? 'net' : 'own'; };
 const shortName = p => !p.id ? 'Весь штаб' : /^Посланник\s+/.test(p.name) ? p.name.replace(/^Посланник\s+/, '') : /\(/.test(p.name) ? p.name.replace(/\s*\(.*$/, '') : surname(p.name);
 function chatList() {
   const out = [{ id: 'disp', name: 'Донесения', sub: 'итог хода и сводки', grp: 'top', ic: 'telegram' }, { id: '', name: 'Весь штаб', sub: 'армия, чиновники и сеть', grp: 'top', ic: 'people' }];
@@ -753,7 +753,7 @@ function renderSit(v) {
   const K = S.player_known, sec = (t, cls) => { const d = el('section', 'sitsec ' + (cls || '')); d.append(el('h6', '', t)); v.append(d); return d; };
   const H = $('#convhead'); H.textContent = ''; H.className = 'c-palm sithead'; H.append(picEl('143'));
   const cu = cutoutFor('sarr'); if (cu) { const w = el('div', 'cast'), im = el('img'); im.alt = ''; im.src = cu; im.onerror = () => w.remove(); w.append(im); H.append(w); }
-  const pt = el('div', 'plate cht'); pt.append(el('b', '', 'Измаил Сарр'), el('small', '', 'глава Временного комитета, преемник вождя L\'Unité')); H.append(pt);
+  const pt = el('div', 'plate cht'); pt.append(el('b', '', 'Измаил Сарр'), el('small', '', 'глава Временного комитета, 38 лет, из Сен-Луи')); H.append(pt);
   /* показатели: сколько, как изменилось за ход, что это значит */
   const notes = K.metric_notes || K.known_metric_notes || {}, mg = el('section', 'mrows'); v.append(mg);
   METRICS.forEach(m => {
@@ -909,8 +909,8 @@ function renderChips() {
   if (S.turn > 0 || staffView !== 'main' || curChat().id === 'disp') return;
   [['Доклад начальника штаба', 'diallo', 'Доложите состояние армии и что нужно в ближайшие трое суток.'],
    ['Принять парламентёра', 'konate', 'Парламентёра принять, письмо доставить мне под охраной; уступок на месте не делать.'],
-   ['Что известно о юго-востоке', 'kamara', 'Всё, что вы знаете о юго-востоке и о том, кто вокруг Фаля. Отделите проверенное от слухов.'],
-   ['Встреча со Старшими', 'mariam', 'Передайте Секу Ба: я приму Старших до полудня; до этого ничего не публиковать.']
+   ['Что известно о юго-востоке', 'kamara', 'Всё, что вы знаете о юго-востоке и о том, кто вокруг Диа. Отделите проверенное от слухов.'],
+   ['Встреча с Ндуром', 'mariam', 'Передайте Ндуру: сегодня я приеду в Медину. Чего он хочет от меня?']
   ].filter(x => (S.ui.talkTo || '') === '' || x[1] === S.ui.talkTo).forEach(([l, who, t]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => prefill(t, (S.world_truth.npcs || {})[who] ? who : ''); c.append(b); });
 }
 function openChat(on) {
@@ -1293,7 +1293,7 @@ function renderWarBar() {
 function openWarInfo(id) {
   const w = ourWars().find(x => x.id === id); if (!w) return;
   openWin(box => {
-    box.append(w.kind === 'civil' ? dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { cut: cutoutFor('amadou_fal'), col: 'lat', pic: 'front' }) : dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { col: 'lat', pic: countryPic(w.iso) }));
+    box.append(w.kind === 'civil' ? dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { cut: cutoutFor('mamadou_dia'), col: 'lat', pic: 'front' }) : dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { col: 'lat', pic: countryPic(w.iso) }));
     const b = el('div', 'wb');
     const sec = (t) => { const d = el('div', 'wsec'); d.append(el('h3', '', t)); b.append(d); return d; };
     const s1 = sec('Противник');
@@ -1305,7 +1305,7 @@ function openWarInfo(id) {
       const bar = el('div', 'sbar'); const fill = el('i'); fill.style.width = Math.min(100, w.share * 100) + '%'; bar.append(fill); s1.append(bar);
     }
     const s2 = sec('Последние донесения с фронта');
-    const ds = S.chat.filter(m => m.kind === 'disp' && /фронт|армии|бригад|отряд|наступ|отход|котёл|окруж|бой|Фал/i.test(m.text + ' ' + m.from)).slice(-5).reverse();
+    const ds = S.chat.filter(m => m.kind === 'disp' && /фронт|армии|бригад|отряд|наступ|отход|котёл|окруж|бой|(?<![а-яё])Диа(?![а-яё])/i.test(m.text + ' ' + m.from)).slice(-5).reverse();
     if (!ds.length) s2.append(el('p', 'dim', 'Пока нет.'));
     ds.forEach(m => s2.append(dispRow(m)));
     const r = el('div', 'brow');
@@ -1352,6 +1352,8 @@ function boot(data) {
   let st = data && data.state;
   if (!st) { try { const raw = localStorage.getItem(SAVE_KEY); if (raw) st = JSON.parse(raw); } catch (e) { } }
   S = migrateState(st) || newGame();
+  /* партия прежнего сюжета не продолжается, но её копия остаётся в браузере */
+  if (st && st.v && st.v < STATE_VERSION) { try { localStorage.setItem(SAVE_KEY + '_old_v' + st.v, JSON.stringify(st)); } catch (e) { } }
   /* убранная метка «Подор: дружины и гарнизон…» — удаляется и из старых сохранений */
   [S.world_truth && S.world_truth.map, S.player_known && S.player_known.map].forEach(m => { if (m && m.friction) delete m.friction.podor; });
   WorldSim.restore();

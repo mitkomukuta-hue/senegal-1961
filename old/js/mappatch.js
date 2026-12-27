@@ -641,7 +641,7 @@ function migrateState(st) {
   try { if (typeof npcCleanup === 'function') { npcCleanup(st.world_truth.npcs); npcCleanup(st.player_known.npcs); } } catch (e) { }
   if (st.v === STATE_VERSION) return st;
   /* с версии 10 изменён канон старта (глава L'Unité жив, нет выдуманного съезда): старые партии начинаются заново */
-  if (st.v < 11) return null;   /* v11: карта контроля по клеткам и живой мир — старые партии несовместимы */
+  if (st.v < 12) return null;   /* v11: карта контроля по клеткам и живой мир; v12: новый сюжет (Сенгор, Диа, Секу Ба во главе сети) — старые партии несовместимы */
   if (st.v >= 1 && st.v < STATE_VERSION) {
     const M = initialMaps();
     st.world_truth.map = M.truth;

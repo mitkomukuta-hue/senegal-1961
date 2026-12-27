@@ -29,10 +29,10 @@ function initialMaps() {
     { id: 'kidira', name: 'Кидира', lon: -12.219, lat: 14.459, kind: 'outpost', status: 'gov', note: 'Граница с Мали, ж/д мост через Фалеме. Мост закрыт с августа 1960 года.' },
     { id: 'bakel', name: 'Бакель', lon: -12.459, lat: 14.902, kind: 'city', status: 'gov', note: 'На реке Сенегал.' },
     { id: 'matam', name: 'Матам', lon: -13.255, lat: 15.656, kind: 'city', status: 'gov', note: 'Долина реки Сенегал.' },
-    { id: 'podor', name: 'Подор', lon: -14.965, lat: 16.652, kind: 'city', status: 'enemy', note: 'Город на реке Сенегал у противника: прежний гарнизон перешёл к сторонникам Фаля или рассеян.' },
+    { id: 'podor', name: 'Подор', lon: -14.965, lat: 16.652, kind: 'city', status: 'enemy', note: 'Город на реке Сенегал у противника: прежний гарнизон перешёл к сторонникам Диа или рассеян.' },
     { id: 'mako', name: 'Переправа у Мако', lon: -12.356, lat: 12.845, kind: 'crossing', status: 'enemy', note: 'Брод и паром через Гамбию на дороге Тамбакунда — Кедугу; в тылу противника, в нескольких десятках километров за линией у Ниоколо. Через неё идёт снабжение Кедугу.' },
-    { id: 'niokolo', name: 'Ниоколо', lon: -13.150, lat: 13.210, kind: 'post', status: 'enemy', note: 'Лесной пост на дороге Тамбакунда — Мако; занят сторонниками Фаля, наши два взвода отошли к Тамбакунде.' },
-    { id: 'kedougou', name: 'Кедугу', lon: -12.175, lat: 12.557, kind: 'hq', status: 'enemy', note: 'Ставка Фаля; склады прежнего режима.' },
+    { id: 'niokolo', name: 'Ниоколо', lon: -13.150, lat: 13.210, kind: 'post', status: 'enemy', note: 'Лесной пост на дороге Тамбакунда — Мако; занят сторонниками Диа, наши два взвода отошли к Тамбакунде.' },
+    { id: 'kedougou', name: 'Кедугу', lon: -12.175, lat: 12.557, kind: 'hq', status: 'enemy', note: 'Ставка Диа; его склады.' },
     { id: 'saraya', name: 'Сарайя', lon: -11.781, lat: 12.840, kind: 'post', status: 'enemy', note: 'Золотоносный район у границы с Мали; слабый гарнизон.' },
     { id: 'salemata', name: 'Салемата', lon: -12.822, lat: 12.633, kind: 'post', status: 'enemy', note: 'Лесной район; здесь действует Дьенг.' },
     /* север */
@@ -53,7 +53,7 @@ function initialMaps() {
     podor: { conf: 0.7, note: 'Город у противника; связи с прежним гарнизоном нет третьи сутки.' },
     tamba: { note: 'Гарнизон ≈700 человек, связь нестабильна (радио Конате).' },
     mako: { conf: 0.6, note: 'Паром у противника, далеко за линией; по нему идёт снабжение Кедугу.', report: 'оценка Камары' },
-    kedougou: { conf: 0.6, note: 'Предположительно ставка Фаля.', report: 'оценка Камары' },
+    kedougou: { conf: 0.6, note: 'Предположительно ставка Диа.', report: 'оценка Камары' },
     saraya: { status: 'unknown', conf: 0.3, note: 'Положение неясно; донесений нет.' },
     salemata: { status: 'unknown', conf: 0.35, note: 'По слухам, у противника.', report: 'слух от торговцев' },
     saint_louis: { conf: 0.7, blockade: 'partial', comms: 'cut', forces_enemy: 'по оценке — 500–700 человек', forces_own: 'блокадные посты ≈350 человек', note: 'Город полностью у противника. Штурм не начат. Блокада неполная: со стороны океана и лагуны посты не стоят. Связь с северной пустыней разорвана.', report: 'донесения постов блокады' },
@@ -89,7 +89,7 @@ function initialMaps() {
   /* блокадный рубеж: от побережья южнее города, вокруг дельты до реки у Росс-Бетио; противник — слева по ходу линии */
   const STL = [[-16.53, 15.81], [-16.44, 15.96], [-16.32, 15.99], [-16.20, 16.05], [-16.14, 16.15], [-16.16, 16.24], [-16.19, 16.33], [-16.19, 16.47]];
   const zonesT = {
-    ferlo: { id: 'ferlo', name: 'Север · сторонники Фаля', status: 'active_desert_resistance', note: 'Левый берег от Дагана до Каскаса держат подвижные отряды противника; отдыхать уходят на мавританский берег. Наш гарнизон Подора и дружины отрезаны внутри и ведут бои. Связи с Дакаром у них нет.', shape: 'polygon', polygon: FERLO, hatch: 'cross', comms: 'cut', clashes: 5, forces_own: '≈180 бойцов, патронов на 4–5 дней боя', forces_enemy: 'подвижные отряды ≈250', upd: 0 }
+    ferlo: { id: 'ferlo', name: 'Север · сторонники Диа', status: 'active_desert_resistance', note: 'Левый берег от Дагана до Каскаса держат подвижные отряды противника; отдыхать уходят на мавританский берег. Наш гарнизон Подора и дружины отрезаны внутри и ведут бои. Связи с Дакаром у них нет.', shape: 'polygon', polygon: FERLO, hatch: 'cross', comms: 'cut', clashes: 5, forces_own: '≈180 бойцов, патронов на 4–5 дней боя', forces_enemy: 'подвижные отряды ≈250', upd: 0 }
   };
   const zonesK = {
     /* участок к Фалеме — не зона, а участок фронта HIDDEN: заливка там приглушена маской, подписи нет */
@@ -98,8 +98,8 @@ function initialMaps() {
 
   const R = (status, text, conf, power, supply, mood, summary) => ({ status, status_text: text, conf, power, supply, mood, summary, upd: 0 });
   const regions = {
-    capvert: R('controlled', 'под контролем', 0.9, { prefect: 'нет — бежал; город ведут армия и секретариат', garrison: 'основные силы армии, патрули Диалло; рядом французская база Уакам', notables: 'лебу Дакара, торговые дома, профсоюзы порта', unite: 'Старшие (Медина), молодёжное крыло Сей, портовая дружина' }, 'рис и топливо — на неделю; порт работает с перебоями', 'приподнятое; слухи о «второй ночи»', 'Столица под охраной армии и дружин L\'Unité. Министерства в хаосе.'),
-    thies: R('controlled', 'под контролем', 0.8, { prefect: 'прежний префект, выжидает', garrison: 'рота охраны ж/д мастерских', notables: 'железнодорожный профсоюз', unite: 'ячейки железнодорожников, тянутся к Ба' }, 'стабильно', 'спокойное, деловое', 'Железнодорожный узел. Префект приказы исполняет, но без рвения.'),
+    capvert: R('controlled', 'под контролем', 0.9, { prefect: 'нет — бежал; город ведут армия и секретариат', garrison: 'основные силы армии, патрули Диалло; рядом французская база Уакам', notables: 'лебу Дакара, торговые дома, профсоюзы порта', unite: 'люди Ндура (Медина), молодёжное крыло Сей, портовая дружина' }, 'рис и топливо — на неделю; порт работает с перебоями', 'приподнятое; слухи о «второй ночи»', 'Столица под охраной армии и дружин L\'Unité. Министерства в хаосе.'),
+    thies: R('controlled', 'под контролем', 0.8, { prefect: 'прежний префект, выжидает', garrison: 'рота охраны ж/д мастерских', notables: 'железнодорожный профсоюз', unite: 'ячейки железнодорожников, тянутся к Ндуру' }, 'стабильно', 'спокойное, деловое', 'Железнодорожный узел. Префект приказы исполняет, но без рвения.'),
     diourbel: R('controlled', 'под контролем', 0.7, { prefect: 'прежний, лоялен формально', garrison: 'пост блокады Рао (на севере, у Луги)', notables: 'марабуты арахисового пояса', unite: 'ячейка Луги — начало обходной тропы' }, 'посев начался', 'выжидательное', 'Арахисовый пояс. Марабуты нейтральны.'),
     fleuve: R('partly', 'Сен-Луи и Подор у противника', 0.6, { prefect: 'в Сен-Луи и Подоре — власть противника', garrison: 'посты блокады Рао и Росс-Бетио', notables: 'вожди долины, тукулёрская знать', unite: 'связь с Сен-Луи оборвана; связные очага у Подора' }, 'устье реки у противника; у Ндиума суда не ходят', 'тревожное', 'Северный узел Сен-Луи полностью у противника, штурм не начат. У Подора — очаг сопротивления, отрезанный от города и от юго-востока.'),
     sinesaloum: R('controlled', 'под контролем', 0.7, { prefect: 'Каолак: прежний, связан с торговыми домами', garrison: 'взвод', notables: 'торговые дома Каолака, марабуты', unite: 'региональный секретарь — прагматик' }, 'кредит торговых домов под вопросом', 'настороженное', 'Каолак — арахисовый порт; торговые дома ждут гарантий.'),
@@ -110,7 +110,7 @@ function initialMaps() {
   /* провинции соседей: состояние у границы (меняется в ходе) */
   const NP = (status, pressure, note, conf) => ({ status, pressure, note, conf, upd: 0 });
   const nprovK = {
-    mli_kayes: NP('hostile', 0.6, 'Граница закрыта; на станции у Кидиры малийские посты. Беженцы прежнего режима могут уйти сюда.', 0.6),
+    mli_kayes: NP('hostile', 0.6, 'Граница закрыта; на станции у Кидиры малийские посты. Беженцы из лагеря Диа могут уйти сюда.', 0.6),
     mli_bamako: NP('tense', 0.4, 'Правительство Кейты; после распада Федерации к Дакару холодно.', 0.6),
     mrt_trarza: NP('calm', 0.15, 'Спокойно; торговля через реку у Росо.', 0.7),
     mrt_brakna: NP('tense', 0.4, 'Напротив Подора. По слухам, отряды из Ферло уходят на правый берег.', 0.4),
@@ -135,7 +135,7 @@ function initialMaps() {
     gha_invite: I('gha_invite', 'GHA', [-0.187, 5.604], 'diplomatic', 'Гана: приглашение к консультациям', 'Аккра зондирует, примкнёт ли Дакар к линии союзного правительства Африки.', 0.6)
   };
   const initiativesT = JSON.parse(JSON.stringify(initiativesK));
-  initiativesT.fr_fal = I('fr_fal', 'FRA', [2.35, 37.6], 'covert', 'Франция: контакт с Фалем', 'Через торговца Леруа поддерживает связь с Фалем.', 1, 'active');
+  initiativesT.fr_fal = I('fr_fal', 'FRA', [2.35, 37.6], 'covert', 'Франция: контакт с Диа', 'Через торговца Леруа поддерживает связь с Диа.', 1, 'active');
 
   const political_truth = {
     fronts: {
@@ -155,8 +155,8 @@ function initialMaps() {
     zones: zonesT, markers: truthMarkers,
     vectors: {
       dieng_conv: { id: 'dieng_conv', kind: 'move', label: 'кортеж Дьенга', path: [[-12.18, 12.56], [-12.45, 12.52], [-12.82, 12.63]], upd: 0 },
-      envoy_bamako: { id: 'envoy_bamako', kind: 'move', label: 'гонцы Фаля в Бамако', path: [[-12.18, 12.56], [-10.5, 12.6], [-8.0, 12.64]], upd: 0 },
-      envoy_conakry: { id: 'envoy_conakry', kind: 'move', label: 'гонцы Фаля в Конакри', path: [[-12.18, 12.56], [-12.9, 11.2], [-13.71, 9.51]], upd: 0 }
+      envoy_bamako: { id: 'envoy_bamako', kind: 'move', label: 'гонцы Диа в Бамако', path: [[-12.18, 12.56], [-10.5, 12.6], [-8.0, 12.64]], upd: 0 },
+      envoy_conakry: { id: 'envoy_conakry', kind: 'move', label: 'гонцы Диа в Конакри', path: [[-12.18, 12.56], [-12.9, 11.2], [-13.71, 9.51]], upd: 0 }
     },
     corridors: truthCorr, initiatives: initiativesT, nprov: nprovT
   };
@@ -188,8 +188,8 @@ function initialMaps() {
   /* ---------- сеть L'Unité: Сенегал, Западная Африка, Франция ---------- */
   const C = (id, name, kind, lon, lat, region, o) => Object.assign({ id, name, kind, lon, lat, region, status: 'active', link: 'ok', risk: 0.2, conf: 0.8, upd: 0 }, o);
   const cells = {
-    dk_elders: C('dk_elders', 'Дом Старших (Медина)', 'elder', -17.445, 14.685, 'capvert', { faction: 'ортодоксы (Секу Ба)', risk: 0.3, politics: 'Ба готовит «слово Старших» к полудню; сеть выше государства.', note: 'Старшие собираются в доме Ба на окраине Медины.' }),
-    dk_secr: C('dk_secr', 'Секретариат Сарра', 'safehouse', -17.437, 14.672, 'capvert', { faction: 'Мариам Н’Дяй', risk: 0.15, conf: 0.9, politics: 'Единственный мост Сарра к Старшим и шифрам ячеек.', note: 'Шифры связи с ячейками, курьеры всю ночь.' }),
+    dk_elders: C('dk_elders', 'Дом Ндура (Медина)', 'elder', -17.445, 14.685, 'capvert', { faction: 'старики (Сулейман Ндур)', risk: 0.3, politics: 'Сулейман Ндур, старик из Большого совета, готовит просьбы сети к новой власти.', note: 'Люди сети собираются в доме Ндура на окраине Медины.' }),
+    dk_secr: C('dk_secr', 'Секретариат Сарра', 'safehouse', -17.437, 14.672, 'capvert', { faction: 'Мариам Н’Дяй', risk: 0.15, conf: 0.9, politics: 'Мост Сарра к главе сети и шифрам ячеек.', note: 'Шифры связи с ячейками, курьеры всю ночь.' }),
     dk_youth: C('dk_youth', 'Молодёжное крыло (кварталы)', 'cell', -17.458, 14.712, 'capvert', { faction: 'молодые (Фатума Сей)', risk: 0.4, conf: 0.85, politics: 'Дружины на перекрёстках; листовки без согласования.', note: 'Около 3 тыс. активистов.' }),
     dk_port: C('dk_port', 'Портовая ячейка', 'cell', -17.424, 14.677, 'capvert', { faction: 'неясно', risk: 0.35, conf: 0.5, politics: 'Рядом армейские посты охраны порта.', note: 'Численность и подчинённость неясны.' }),
     thies_rail: C('thies_rail', 'Железнодорожники Тиеса', 'cell', -16.926, 14.797, 'thies', { faction: 'тянутся к ортодоксам', risk: 0.25, conf: 0.7, politics: 'Держат мастерские и движение на восток.', note: 'Крупнейшая ячейка вне Дакара.' }),
@@ -224,9 +224,9 @@ function initialMaps() {
       r_bamako: { id: 'r_bamako', name: 'Связь с Бамако', path: [[-13.67, 13.775], [-12.22, 14.46], [-10.0, 13.6], [-8.0, 12.645]], status: 'cut', risk: 0.6, conf: 0.6, note: 'Граница закрыта с августа 1960.', upd: 0 }
     },
     influence: {
-      inf_elders_dk: { id: 'inf_elders_dk', name: 'Старшие: Медина и порт', holder: 'elders', polygon: [[-17.452, 14.672], [-17.418, 14.668], [-17.414, 14.690], [-17.440, 14.700], [-17.455, 14.690]], intensity: 0.8, conf: 0.7, upd: 0 },
+      inf_elders_dk: { id: 'inf_elders_dk', name: 'Люди Ндура: Медина и порт', holder: 'elders', polygon: [[-17.452, 14.672], [-17.418, 14.668], [-17.414, 14.690], [-17.440, 14.700], [-17.455, 14.690]], intensity: 0.8, conf: 0.7, upd: 0 },
       inf_youth_dk: { id: 'inf_youth_dk', name: 'Молодые: кварталы Дакара', holder: 'youth', polygon: [[-17.48, 14.70], [-17.44, 14.702], [-17.42, 14.73], [-17.45, 14.76], [-17.49, 14.74]], intensity: 0.7, conf: 0.8, upd: 0 },
-      inf_thies: { id: 'inf_thies', name: 'Старшие: железнодорожный Тиес', holder: 'elders', region: 'thies', intensity: 0.5, conf: 0.6, upd: 0 },
+      inf_thies: { id: 'inf_thies', name: 'Люди Ндура: железнодорожный Тиес', holder: 'elders', region: 'thies', intensity: 0.5, conf: 0.6, upd: 0 },
       inf_saloum: { id: 'inf_saloum', name: 'Прагматики Сине-Салума', holder: 'pragmatists', region: 'sinesaloum', intensity: 0.4, conf: 0.5, upd: 0 },
       inf_fleuve: { id: 'inf_fleuve', name: 'Прагматики долины', holder: 'pragmatists', region: 'fleuve', intensity: 0.3, conf: 0.45, upd: 0 },
       inf_casa: { id: 'inf_casa', name: 'Казаманс: влияние спорно', holder: 'contested', region: 'casamance', intensity: 0.2, conf: 0.35, upd: 0 }
@@ -238,15 +238,15 @@ function initialMaps() {
     }
   };
   const unite_truth = JSON.parse(JSON.stringify(unite_known));
-  Object.assign(unite_truth.cells.dk_secr, { risk: 0.7, politics: 'Мариам передаёт Ба копии бумаг секретариата.', note: 'Утечка: копии сводок уходят в Медину.' });
-  Object.assign(unite_truth.cells.dk_port, { faction: 'ортодоксы (Секу Ба)', conf: 1, note: 'Около 40 дружинников Ба. Подчиняются только Старшим.' });
-  Object.assign(unite_truth.cells.kl_sec, { status: 'active', note: 'Ведёт разговоры с Ба в обход Сарра.' });
-  Object.assign(unite_truth.cells.louga_cell, { note: 'Ведёт разговоры с Ба в обход Сарра; проводники надёжны.' });
+  Object.assign(unite_truth.cells.dk_secr, { risk: 0.7, politics: 'Мариам передаёт Ндуру копии бумаг секретариата.', note: 'Утечка: копии сводок уходят в Медину.' });
+  Object.assign(unite_truth.cells.dk_port, { faction: 'старики (Сулейман Ндур)', conf: 1, note: 'Около 40 дружинников Ндура. Подчиняются только ему.' });
+  Object.assign(unite_truth.cells.kl_sec, { status: 'active', note: 'Ведёт разговоры с Ндуром в обход Сарра.' });
+  Object.assign(unite_truth.cells.louga_cell, { note: 'Ведёт разговоры с Ндуром в обход Сарра; проводники надёжны.' });
   Object.assign(unite_truth.cells.tb_cell, { status: 'compromised', note: 'Один из связных продаёт сведения людям Дьенга.' });
   Object.assign(unite_truth.cells.paris_c, { risk: 0.6, note: 'Французская полиция знает двух связных в Марселе.' });
-  unite_truth.cells.leak_secr = C('leak_secr', 'Утечка: секретариат → Медина', 'leak', -17.44, 14.678, 'capvert', { risk: 0.8, conf: 1, note: 'Копии утренней сводки у Ба.' });
+  unite_truth.cells.leak_secr = C('leak_secr', 'Утечка: секретариат → Медина', 'leak', -17.44, 14.678, 'capvert', { risk: 0.8, conf: 1, note: 'Копии утренней сводки у Ндура.' });
   unite_truth.cells.leak_tb = C('leak_tb', 'Утечка: Тамбакунда → Дьенг', 'leak', -13.62, 13.70, 'oriental', { risk: 0.9, conf: 1, note: 'Сведения о гарнизоне уходят на юг.' });
-  unite_truth.routes.r_ba_bypass = { id: 'r_ba_bypass', name: 'Связь Ба с регионами в обход Сарра', path: [[-17.445, 14.685], [-16.08, 14.16], [-16.2, 15.2], [-16.22, 15.62]], status: 'ok', risk: 0.3, upd: 0 };
+  unite_truth.routes.r_ba_bypass = { id: 'r_ba_bypass', name: 'Связь Ндура с регионами в обход Сарра', path: [[-17.445, 14.685], [-16.08, 14.16], [-16.2, 15.2], [-16.22, 15.62]], status: 'ok', risk: 0.3, upd: 0 };
   Object.assign(unite_truth.routes.r_window_river, { status: 'watched', risk: 0.8, note: 'Лодочников отслеживают люди противника.' });
   unite_truth.routes.r_bypass_louga.status = 'ok';
   unite_truth.routes.r_dk_tb.status = 'watched';

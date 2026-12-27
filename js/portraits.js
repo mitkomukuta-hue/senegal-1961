@@ -7,7 +7,7 @@
    Реальным историческим лицам и странам лица из запаса не выдаются.
    ============================================================ */
 const PORTRAIT_DIR = 'img/portraits/';
-const PORTRAIT_HEROES = ['sarr', 'diallo', 'mariam', 'sekou_ba', 'fatouma', 'kamara', 'konate', 'toure', 'amadou_fal', 'dieng', 'gaye', 'leroy', 'bamako'];
+const PORTRAIT_HEROES = ['sarr', 'diallo', 'mariam', 'sekou_ba', 'fatouma', 'kamara', 'konate', 'toure', 'dieng', 'gaye', 'leroy', 'bamako'];
 /* org: wa — Западная и Чёрная Африка, na — Северная Африка и Сахара, eu — Европа и Америка */
 const PORTRAIT_POOL = [
   {"id": "p001", "sex": "m", "age": 24, "org": "wa", "dress": "army"},

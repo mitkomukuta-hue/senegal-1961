@@ -38,11 +38,11 @@ const MapView = (() => {
     vec: { threat: 'направление угрозы', supply: 'путь снабжения', move: 'передвижение', retreat: 'отход' },
     corKind: { road: 'дорога', rail: 'железная дорога', ferry: 'дорога с паромом', river: 'речной путь' },
     corStatus: { open: 'открыт', threatened: 'под угрозой', cut: 'перерезан', unknown: 'неясно' },
-    cellKind: { cell: 'ячейка', elder: 'Старшие', safehouse: 'явка', leak: 'точка утечки', break: 'обрыв связи' },
+    cellKind: { cell: 'ячейка', elder: 'дом старших людей сети', safehouse: 'явка', leak: 'точка утечки', break: 'обрыв связи' },
     cellStatus: { active: 'действует', dormant: 'затаилась', compromised: 'раскрыта', lost: 'потеряна', unknown: 'нет связи' },
     link: { ok: 'связь устойчива', slow: 'связь медленная', cut: 'связь прервана' },
     route: { ok: 'работает', slow: 'с задержками', watched: 'под наблюдением', cut: 'прерван' },
-    holder: { elders: 'Старшие (ортодоксы)', youth: 'молодёжное крыло', pragmatists: 'прагматики', contested: 'спорно' },
+    holder: { elders: 'старики (люди Ндура)', youth: 'молодёжное крыло', pragmatists: 'прагматики', contested: 'спорно' },
     reg: { controlled: 'под контролем', partly: 'частично под контролем', contested: 'спорно', lost: 'потеряна', unknown: 'неясно' },
     np: { calm: 'спокойно', tense: 'напряжённо', hostile: 'враждебно', unknown: 'нет сведений' },
     ini: { diplomatic: 'дипломатическая', economic: 'экономическая', military: 'военная', covert: 'тайная' },
@@ -322,7 +322,7 @@ const MapView = (() => {
   function terrLine(tr) { if (!tr) return ''; const b = tr.biome_name || '', r = tr.relief_name || ''; return b && r ? b[0].toUpperCase() + b.slice(1) + ', ' + r : (b || r); }
   function ownerAt(ll, iso) {
     const fk = ll ? factionAt(ll) : null;
-    if (fk === 'sen|enemy') return 'Сторонники Фаля';
+    if (fk === 'sen|enemy') return 'Сторонники Диа';
     if (fk) { const [rid, kind] = fk.split('|'); const R = (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).find(x => x.id === rid); const f = R && (R.fronts || []).find(x => x.kind === kind); if (f && f.name) return f.name; }
     return iso ? countryNameNow(iso, countryName(iso)) : '';
   }
@@ -564,7 +564,7 @@ const MapView = (() => {
   function renderControl(g) {
     if (typeof FrontModel === 'undefined' || !FrontModel.cfg()) return;
     ctlK = FrontModel.buildField(P());
-    /* юго-восток (сторонники Фаля): территория чуть шире изолинии 0 — изолиния 0,06; остальные участки без изменений */
+    /* юго-восток (сторонники Диа): территория чуть шире изолинии 0 — изолиния 0,06; остальные участки без изменений */
     const cut = FrontModel.netRiverCut(), r0 = FrontModel.contours(ctlK, 0, { iter: 1, cut }), r1 = FrontModel.contours(ctlK, 0.06, { iter: 1, cut });
     const cLat = r => r.reduce((s, p) => s + p[1], 0) / r.length;
     /* мелкие «островки» изолинии (наша земля внутри чужой или наоборот) — шум поля, не обстановка: убираем,
