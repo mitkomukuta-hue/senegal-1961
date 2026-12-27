@@ -68,9 +68,7 @@ function buildTop() {
     d.append(ic, el('span', 'ml', m.l), el('span', 'mv'), el('span', 'md'), bar);
     box.append(d);
   });
-  /* флаг страны — вход в «Положение дел» */
   $('#flagBtn').innerHTML = flagSVG();
-  $('#setBtn').innerHTML = Ic('settings');
   document.querySelectorAll('[data-ic]').forEach(b => { if (!$('.ic', b)) b.insertAdjacentHTML('afterbegin', Ic(b.dataset.ic)); });
 }
 function renderTop() {
@@ -85,7 +83,6 @@ function renderTop() {
     const n = Math.round(clamp(v / m.max * 10, 0, 10)), lo = m.k === 'treasury' ? v < 15 : v < 35, hi = m.k === 'treasury' ? v >= 40 : v >= 65;
     d.querySelectorAll('.bar i').forEach((b, i) => b.classList.toggle('on', i < n));
     d.classList.toggle('lo', lo); d.classList.toggle('hi', hi);
-    d.dataset.tip = m.l + '|' + m.tip + '|' + (note ? 'Известно так: ' + note + '.' : 'По докладам.') + (diff ? ' За ход: ' + (diff > 0 ? '+' : '−') + Math.abs(diff) + '.' : '');
   });
   const D = new Date(S.clock), c = $('#cdate'); c.textContent = '';
   c.append(el('b', '', String(D.getUTCDate())), el('span', '', fmtDate(S.clock).replace(/^\d+\s*/, '')), el('small', '', ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'][D.getUTCDay()]));
@@ -133,9 +130,11 @@ function openSettings() {
     const ng = el('button', 'btn danger', 'Новая игра'); ng.type = 'button'; let armed = false;
     ng.onclick = () => {
       if (!armed) { armed = true; ng.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { armed = false; ng.textContent = 'Новая игра'; }, 3500); return; }
-      S = newGame(); WorldSim.restore(); staffView = 'main'; staffMode = 'talk'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
+      S = newGame(); WorldSim.restore(); staffView = 'main'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
     };
     row.append(ng); g.append(row);
+    /* прежнее меню лежит рядом на сайте и открывает ту же партию */
+    if (/github\.io$|^localhost$/.test(location.hostname)) { const ov = el('div', 'setrow'); ov.append(el('span', '', 'Партия продолжится с того же места.')); const o = el('button', 'btn', 'Прежнее меню'); o.type = 'button'; o.onclick = () => { save(); location.href = 'old/'; }; ov.append(o); g.append(ov); }
     /* ИИ-ведущий: подключение здесь, а не в штабе */
     const ai = sec('ИИ-ведущий');
     const ar = el('div', 'setrow'); ar.append(el('span', '', typeof aiBadgeText === 'function' ? aiBadgeText().replace(/ · (настройки|подключить ИИ)$/, '') : 'ведущий: локальный режим'));
@@ -162,8 +161,7 @@ function openSettings() {
     try { lm.value = localStorage.getItem('senegal1961_lblmode') || 'map'; } catch (e) { lm.value = 'map'; }
     lm.onchange = () => { try { localStorage.setItem('senegal1961_lblmode', lm.value); } catch (e) { } renderMap(false); };
     const ll = el('label', 'setrow'); ll.append(el('span', '', 'Названия стран и значки'), lm); mf.append(ll);
-    mf.append(el('p', 'dim', 'Меняется сразу: закройте окно и посмотрите карту.'));
-
+    
     const cr = sec('Фотографии');
     cr.append(el('p', 'dim', 'Цветные снимки Сенегала, Мали и Ганы 1962 года: ' + PHOTO_BY + '. Взяты с Викисклада (Wikimedia Commons, серия «NSAG – van Dis 5»); мы выправили цвет и обрезали края, обработанные снимки распространяются по той же лицензии. Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
     const d = sec('Режим разработчика');
@@ -217,11 +215,8 @@ function setTruthMap(on) {
 function alertLine(t) { pushMsg({ kind: 'sys', text: t }); }
 /* ---------- лента новостей: то, что известно всему миру ---------- */
 const NEWS_KIND = { war: 'война', coup: 'переворот', crisis: 'кризис', milestone: 'веха', diplomacy: 'дипломатия' };
-function renderNewsBadge() {
-  const b = $('#newsN'); if (!b) return;
-  const n = (S && S.news_unread) || 0; b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n);
-}
-function openNews() { openChat(true); setStaffTab('world'); }
+function renderNewsBadge() { if (S) renderStaffTabs(); }
+function openNews() { openTab('world'); }
 /* «За кулисами» (режим разработчика): читаемый вид того, что ведущий и люди делают за спиной игрока */
 let bsTab = 'log';
 function openBackstage() {
@@ -296,35 +291,7 @@ function dossierHead(title, sub, o) {
   h.append(t, x); return h;
 }
 const courseIcon = c => ({ panafrica: 'world', army: 'mil', admin: 'stability', treasury: 'treasury', lunite: 'unite', southeast: 'front' }[c.id]) || ({ front: 'front', army: 'mil', money: 'treasury', summit: 'dip', network: 'unite', police: 'police' }[pictureTopic(c.title + ' ' + (c.note || ''))]) || 'order';
-function openCountry() {
-  const K = S.player_known;
-  if (!$('#overlay').hidden && $('#overlay').classList.contains('side') && $('#overlay').classList.contains('in')) return closeWin();
-  openWin(box => {
-    box.append(dossierHead('Измаил Сарр', 'Руководитель Временного комитета', { cut: cutoutFor('sarr'), col: 'palm', pic: '143' }));
-    const b = el('div', 'wb');
-    const info = el('div', 'lead');
-    info.append(el('p', '', 'Это вы. Правая рука покойного вождя подпольной сети L\'Unité. Сторонник африканского единства. Практик, который сам ещё нащупывает линию.'),
-      el('p', '', 'Вес в сети высок, но не решающ: сеть — не личная собственность и не слушается одного слова.'));
-    b.append(info);
-
-    const s1 = el('div', 'sec'); s1.append(el('h5', '', 'Положение дел'));
-    K.situation.forEach(x => s1.append(relLine(x.t, x.rel))); b.append(s1);
-
-    const s2 = el('div', 'sec'); s2.append(el('h5', '', 'Курсы и направления'));
-    K.courses.forEach(c => {
-      const d = el('div', 'course'), t = el('div', 'ct');
-      t.append(el('b', '', c.title), el('span', 'stt', c.status));
-      const go = el('button', 'btn', 'Отдать приказ'); go.onclick = () => prefill(c.order || c.title);
-      d.append(el('span', 'cic'), t, el('p', '', c.note || ''), go); $('.cic', d).innerHTML = Ic(courseIcon(c)); s2.append(d);
-    });
-    const hint = el('p', '', 'Курсы не срабатывают сами по себе: пока нет приказа, аппарат лишь ждёт.');
-    hint.className = 'note';
-    s2.append(hint); b.append(s2);
-
-    const f = el('div', 'wfoot'); f.append(el('span', '', 'Ход № ' + S.turn));
-    b.append(f); box.append(b);
-  }, { side: true });
-}
+function openCountry() { closeWin(); openTab('sit'); }
 
 function openEnemy() {
   const E = S.player_known.enemy, M = S.player_known.map;
@@ -335,7 +302,7 @@ function openEnemy() {
     E.leader.lines.forEach(l => { const p = el('p', '', l.t); if (l.rel) p.append(el('em', '', ' — ' + l.rel)); info.append(p); });
     b.append(info);
 
-    const s1 = el('div', 'sec'); s1.append(el('h5', '', 'Оценки (с искажениями и пробелами)'));
+    const s1 = el('div', 'sec'); s1.append(el('h5', '', 'Оценки'));
     E.assessments.forEach(a => { const d = el('div', 'ln'); const k = el('span', 'k', a.k), v = el('span', '', a.v); d.append(k, v, el('span', 'rel', a.rel)); s1.append(d); });
     b.append(s1);
 
@@ -381,8 +348,6 @@ function renderDebug() {
    очередь и исполнение прошлых) и «Ведущий» (вне игры). Названия мест в тексте ведут на карту. */
 const TAB_KINDS = { inbox: ['sum', 'disp', 'sys', 'ask'], talk: ['me', 'npc'], gm: ['meooc', 'gm'] };
 const tabOf = m => m.tab || Object.keys(TAB_KINDS).find(t => TAB_KINDS[t].includes(m.kind)) || 'inbox';
-let inboxFrom = '';
-const pins = () => (S.ui.pins = S.ui.pins || []);
 /* места, известные карте: точки Сенегала и города Африки; ищем по основе слова, чтобы ловить падежи */
 let placeRx = null, placeMap = null;
 function places() {
@@ -450,7 +415,7 @@ function askBtn(m) {
     ev.stopPropagation(); closeFwd();
     const menu = el('div', 'fwdmenu'); menu.id = 'fwdmenu'; menu.append(el('div', 'fwh', 'Переслать'));
     const fill = () => { const inp = $('#chatin'); inp.value = fwdQuote(m); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
-    const open = id => { S.ui.talkTo = id; staffView = 'main'; staffMode = 'talk'; renderStaff(); save(); fill(); };
+    const open = id => { talkTo(id); fill(); };
     /* сетка лиц: все, кому можно переслать, — компактно, по группам */
     const tile = (grid, label, title, av, fn) => { const x = el('button', 'fwt'); x.type = 'button'; x.title = title || label; x.append(av, el('span', '', label)); x.onclick = e2 => { e2.stopPropagation(); closeFwd(); fn(); }; grid.append(x); };
     const sec = name => { if (name) menu.append(el('div', 'fws', name)); const g = el('div', 'fwg'); menu.append(g); return g; };
@@ -472,25 +437,17 @@ function askBtn(m) {
   };
   return b;
 }
-function pinBtn(m) {
-  const on = pins().includes(m.seq);
-  const b = el('button', 'pin' + (on ? ' on' : ''), null); b.innerHTML = Ic('star'); b.type = 'button';
-  b.title = on ? 'Убрать из папки' : 'Положить в папку'; b.setAttribute('aria-pressed', on);
-  b.onclick = ev => { ev.stopPropagation(); const P = pins(), k = P.indexOf(m.seq); if (k >= 0) P.splice(k, 1); else P.push(m.seq); if (P.length > 60) P.shift(); save(); renderStaff(true); };
-  return b;
-}
 function msgEl(m, opt) {
   opt = opt || {};
   const d = el('div', 'msg ' + (m.kind === 'disp' ? 'disp' : m.kind));
   if (m.kind === 'sum') {
     const h = el('div', 'mh'); h.append(el('span', '', 'Итог хода · ' + fmtDT(m.time)));
-    if (m.seq) h.append(pinBtn(m));
     h.append(askBtn(m));
     const pc = picEl(m.pic || pictureFor({ title: m.headline, text: m.text, topic: m.topic }));
     d.append(pc, h); if (m.headline) d.append(el('b', 'shl', m.headline)); d.append(richText('p', m.text));
   } else if (m.kind === 'disp') {
     const h = el('div', 'mh'); h.append(el('span', '', (m.channel ? m.channel + ' · ' : '') + m.from + ' · ' + (opt.date ? fmtDT(m.time) : fmtTime(m.time))));
-    const r = el('span', 'mr'); if (m.rel) r.append(el('span', 'rel', m.rel)); if (m.seq) r.append(pinBtn(m)); r.append(askBtn(m)); h.append(r);
+    const r = el('span', 'mr'); if (m.rel) r.append(el('span', 'rel', m.rel)); r.append(askBtn(m)); h.append(r);
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'npc') {
     const from = npcIdByName(m.who);
@@ -551,43 +508,38 @@ function frontShare() {
 }
 /* ===== штаб: одна лента «что происходит» + поле ввода; справа — положение, очередь приказов, люди, кнопка хода ===== */
 function enemyName() { return 'Сторонники Фаля'; }
-let staffMode = 'talk';
 function plural(n, a, b, c) { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; }
 function askText(a) { const t = String(a.text).replace(/^Жд[уё]т вашего решения:\s*/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); }
 function lastAsk() {
-  for (let i = S.chat.length - 1; i >= 0; i--) { const m = S.chat[i]; if (m.kind === 'ask') return m.time === S.clock ? m : null; if (m.kind === 'sum') return null; }
+  for (let i = S.chat.length - 1; i >= 0; i--) { const m = S.chat[i]; if (m.kind === 'ask') return m.time === S.clock && !m.done ? m : null; if (m.kind === 'sum') return null; }
   return null;
 }
-renderBoard.n = 0;
+/* слева под страной — только то, что требует внимания: нет связи с ведущим, войны, вопрос без ответа */
 function renderBoard() {
-  const b = $('#sboard'); b.textContent = '';
-  const box = (cls, title) => { const c = el('section', 'scard ' + (cls || '')); c.append(el('h5', '', title)); b.append(c); return c; };
-  if (aiErr) {
-    const c = box('err', 'Ход не сделан');
-    c.append(el('p', 'sub', aiErr.text));
-    const r = el('div', 'brow');
-    if (aiErr.retry) { const a = el('button', 'act main', 'Повторить ход'); a.type = 'button'; a.onclick = () => advance(); r.append(a); }
-    const s2 = el('button', 'act', 'Настройки ИИ'); s2.type = 'button'; s2.onclick = () => openAISettings(); r.append(s2);
-    c.append(r);
-  }
-  /* очередь приказов: листы на подписи */
-  const q = box('queue', 'Приказы' + (S.pending.length ? ' · ' + S.pending.length : ''));
-  if (!S.pending.length) q.append(el('p', 'sub', 'Пока ни одного. Напишите приказ внизу: он уйдёт в дело по кнопке «Далее».'));
-  S.pending.forEach((o, i) => {
-    const r = el('div', 'qrow'); r.append(el('span', 'qn', String(i + 1)), el('span', 'qt', o.text), el('span', 'sign', 'И. Сарр'));
-    const x = el('button', 'qx', '×'); x.type = 'button'; x.title = 'Отменить приказ'; x.onclick = () => { S.pending.splice(i, 1); save(); renderStaff(true); }; r.append(x); q.append(r);
-  });
-  if (S.pending.length > renderBoard.n) q.lastChild.classList.add('fresh'); renderBoard.n = S.pending.length;
-  /* ждёт решения — всегда на виду */
-  const ask = lastAsk();
-  if (ask) { const c = box('ask', 'Ждёт решения'); c.append(richText('p', askText(ask))); }
-  /* мир коротко */
-  const nn = S.news_unread || 0, L = (S.news || []).slice().sort((a, b) => Date.parse(a.t) - Date.parse(b.t) || 0).slice(-1)[0];
-  if (L) {
-    const g = el('button', 'npfold'); g.type = 'button'; g.title = 'Развернуть газету'; g.onclick = () => setStaffTab('world');
-    g.append(el('b', '', PAPER_NAME), el('span', '', splitNews(L.text)[0]), el('small', '', nn ? 'Свежих новостей: ' + nn : 'Развернуть')); b.append(g);
-  }
+  const c = $('#askchip'), desk = document.body.classList.contains('chat-open') && curTab() === 'desk';
+  c.hidden = !lastAsk() || desk;
+  const n = S.pending.length, o = $('#stabs [data-t=orders] b'); if (o) o.textContent = n || '';
+  renderTime();
 }
+/* ход не сделан: причина и что с этим делать */
+function errCard() {
+  const c = el('section', 'scard err'); c.append(el('h5', '', 'Ход не сделан'), el('p', 'sub', aiErr.text));
+  const r = el('div', 'brow');
+  if (aiErr.retry) { const a = el('button', 'act main', 'Повторить'); a.type = 'button'; a.onclick = () => advance(); r.append(a); }
+  const s2 = el('button', 'act', 'Настройки ведущего'); s2.type = 'button'; s2.onclick = () => openAISettings(); r.append(s2);
+  c.append(r); return c;
+}
+/* вопрос, который ждёт решения: ответить можно прямо здесь */
+function askCard(ask) {
+  const c = el('section', 'askcard'); c.append(el('h5', '', 'Ждёт вашего решения'), richText('p', askText(ask)));
+  const i = el('textarea'); i.rows = 2; i.id = 'askin'; i.placeholder = 'Ваше решение…'; i.value = askCard.draft && askCard.seq === ask.seq ? askCard.draft : '';
+  i.oninput = () => { askCard.seq = ask.seq; askCard.draft = i.value; };
+  const r = el('div', 'brow'), a = el('button', 'act main', 'Отдать приказ'), b = el('button', 'act', 'Обсудить со штабом'); a.type = b.type = 'button';
+  a.onclick = () => { const t = i.value.trim(); if (!t) return i.focus(); addOrder(t); ask.done = true; askCard.draft = ''; save(); renderStaff(true); };
+  b.onclick = () => prefill(i.value.trim() || 'По вопросу «' + askText(ask).replace(/[?.]$/, '') + '»: что посоветуете?', '');
+  r.append(a, b); c.append(i, r); return c;
+}
+function addOrder(t) { if (S.pending.length >= 12) return false; S.pending.push({ text: str(t, 240) }); return true; }
 
 /* строки донесений и новостей */
 /* чей это человек — рядом с именем в донесениях и ответах; о неизвестных ничего не пишем */
@@ -598,10 +550,11 @@ function dispRow(m, timeOnly) {
   const nid = npcIdByName(m.from), av = avatar({ id: nid || m.from || '', name: m.from || 'Штаб' });
   const h = el('div', 'dh'), ci = el('span', 'chn'); ci.innerHTML = Ic(channelIcon(m.channel)); ci.append(document.createTextNode(m.channel || 'донесение'));
   h.append(ci, el('time', '', timeOnly || String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time)));
-  if (m.seq) h.append(pinBtn(m));
   h.append(askBtn(m));
   const body = el('div', 'db'), fr = el('b', 'dfrom', m.from || 'Штаб'), tg = sideTag(nid); if (tg) { fr.append(tg); r.classList.add('s-' + grpOf(nid)); } body.append(h, fr, richText('p', m.text));
-  if (m.rel) body.append(relStamp(m.rel));
+  const ft = el('div', 'dfoot'); if (m.rel) ft.append(relStamp(m.rel));
+  if (nid && rosterList().some(x => x.id === nid)) { const a = el('button', 'dreply', 'Ответить'); a.type = 'button'; a.onclick = () => talkTo(nid); ft.append(a); }
+  if (ft.children.length) body.append(ft);
   if (nid) { av.classList.add('click'); av.title = 'Профиль'; av.onclick = e => { e.stopPropagation(); miniProfile(nid, av); }; }
   r.append(av, body);
   return r;
@@ -618,7 +571,7 @@ function miniProfile(id, anchor) {
   if (kn) pop.append(el('p', 'dim', (kn.seen_as === 'RUMOR' ? 'Говорят: ' : 'Известно: ') + kn.what));
   const can = rosterList().some(x => x.id === id);
   const go = el('button', 'btn', can ? 'Написать' : 'Связи нет'); go.type = 'button'; go.disabled = !can;
-  go.onclick = () => { pop.remove(); S.ui.talkTo = id; staffView = 'main'; staffMode = 'talk'; save(); renderStaff(); $('#chatin').focus(); };
+  go.onclick = () => { pop.remove(); talkTo(id); };
   pop.append(go); document.body.append(pop);
   const r = anchor.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(innerWidth - W - 8, r.left)) + 'px';
@@ -646,7 +599,7 @@ function chatList() {
 /* переписка с любой страной: она появляется в списке «Страны» */
 function openCountryChat(iso) {
   if (!STATES.some(x => x[0] === iso)) { S.ui.xstates = (S.ui.xstates || []).filter(i => i !== iso).concat([iso]).slice(-12); }
-  S.ui.talkTo = 'c:' + iso; staffView = 'main'; staffMode = 'talk'; if (typeof closeInspector === 'function') closeInspector(); openChat(true); renderStaff(); save(); $('#chatin').focus();
+  if (typeof closeInspector === 'function') closeInspector(); talkTo('c:' + iso);
 }
 function chatAv(c) {
   if (c.p) return avatar(c.p);
@@ -662,25 +615,25 @@ function chatMsgs(id) {
 }
 function chatUnread(id) { const seen = ((S.ui.seen || {}).chats || {})[id] || 0; return chatMsgs(id).filter(m => m.kind !== 'me' && (m.seq || 0) > seen).length; }
 function markChatSeen(id) { S.ui.seen = S.ui.seen || {}; S.ui.seen.chats = S.ui.seen.chats || {}; S.ui.seen.chats[id] = S.msgSeq || 0; }
-function renderList() {
-  const L = $('#slist'); L.textContent = '';
-  const cur = curChat().id;
-  const GR = [['top', ''], ['group', 'Группы'], ['own', 'Ваши люди'], ['net', "L'Unité · сеть"], ['enemy', 'Противник'], ['foreign', 'Иностранцы'], ['state', 'Страны']];
+/* люди: портреты по сторонам; отсюда открывается разговор */
+function renderPeople(v) {
+  const all = chatList(), GR = [['own', 'Ваши люди'], ['net', "Сеть L'Unité"], ['enemy', 'Противник'], ['foreign', 'Иностранцы']];
+  const badge = (b, id) => { const n = chatUnread(id); if (n) b.append(el('span', 'ub', n > 99 ? '99+' : String(n))); };
+  const tile = (c, cls) => { const b = el('button', cls); b.type = 'button'; b.dataset.id = c.id; b.onclick = () => talkTo(c.id); return b; };
+  /* совещания: общий разговор и группы */
+  const top = el('div', 'pmeet');
+  all.filter(c => c.id === '' || c.grp === 'group').forEach(c => { const b = tile(c, 'pm'); const t = el('span'); t.append(el('b', '', c.name), el('small', '', c.sub)); b.innerHTML = Ic(c.ic); b.append(t); badge(b, c.id); top.append(b); });
+  const ng = el('button', 'pm new'); ng.type = 'button'; ng.innerHTML = Ic('group'); const nt = el('span'); nt.append(el('b', '', 'Созвать совещание'), el('small', '', 'выбрать участников')); ng.append(nt); ng.onclick = openNewGroup; top.append(ng); v.append(top);
   GR.forEach(([g, title]) => {
-    const items = chatList().filter(c => c.grp === g); if (!items.length) return;
-    if (title) L.append(el('div', 'lgh g-' + g, title));
-    items.forEach(c => {
-      if (c.id === 'disp') return;
-      const b = el('button', 'li' + (c.id === cur ? ' on' : '')); b.type = 'button';
-      const av = chatAv(c);
-      const tx = el('span', 'lt'); tx.append(el('b', '', c.p ? (g === 'own' || g === 'net' ? c.name : c.short) : c.name), el('small', '', c.sub));
-      b.append(av, tx);
-      const n = c.id === cur ? 0 : chatUnread(c.id); if (n) b.append(el('span', 'ub', String(n > 99 ? '99+' : n)));
-      b.onclick = () => { S.ui.talkTo = c.id; save(); renderStaff(); $('#chatin').focus(); };
-      L.append(b);
-    });
+    const items = all.filter(c => c.grp === g); if (!items.length) return;
+    v.append(el('h6', 'pgh g-' + g, title)); const gr = el('div', 'pgal'); v.append(gr);
+    items.forEach(c => { const b = tile(c, 'pcard c-' + SIDE_COL[g]); b.append(avatar(c.p), el('b', '', c.name), el('small', '', c.sub)); badge(b, c.id); gr.append(b); });
   });
+  v.append(el('h6', 'pgh', 'Правительства других стран')); const cg = el('div', 'pstates'); v.append(cg);
+  all.filter(c => c.grp === 'state').forEach(c => { const b = tile(c, 'pst'); b.append(flagEl(c.id.slice(2)) || el('i', 'flg none'), el('b', '', c.name)); badge(b, c.id); cg.append(b); });
 }
+/* открыть разговор с человеком, группой или страной */
+function talkTo(id) { closeWin(); S.ui.talkTo = id; staffView = 'main'; openChat(true); renderStaff(); save(); $('#chatin').focus(); }
 /* групповые чаты: совещание с несколькими людьми сразу; создаёт игрок или ведущий (конференция по ходу событий) */
 function groupOf(id) { return (S.ui.groups || []).find(G => G.id === id) || null; }
 function makeGroup(name, members) {
@@ -712,20 +665,18 @@ function applyGroupChat(r) {
 }
 function openNewGroup() {
   openWin(box => {
-    box.append(winHead('Новая группа', 'совещание с несколькими людьми'));
+    box.append(winHead('Созвать совещание'));
     const wb = el('div', 'wb'); box.append(wb);
-    const nm = el('input', 'setsel'); nm.placeholder = 'Название, например «Военный совет»'; nm.style.width = '100%'; wb.append(nm);
-    const picked = new Set();
-    const GRN = { own: 'Ваши люди', net: "L'Unité · сеть", enemy: 'Противник', foreign: 'Иностранцы' };
-    Object.keys(GRN).forEach(g => {
-      const ps = rosterList().filter(p => p.id && grpOf(p.id) === g); if (!ps.length) return;
-      wb.append(el('h6', 'bs-day', GRN[g]));
-      ps.forEach(p => { const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.onchange = () => { cb.checked ? picked.add(p.id) : picked.delete(p.id); }; lab.append(cb, el('span', '', p.name + (p.role ? ' — ' + p.role : ''))); wb.append(lab); });
+    const nm = el('input', 'setsel gname'); nm.placeholder = 'Название, например «Военный совет»'; wb.append(nm);
+    const picked = new Set(), g = el('div', 'picks'); wb.append(g);
+    const go = el('button', 'act main', 'Созвать'); go.type = 'button';
+    const cnt = el('p', 'dim', ''), upd = () => { go.disabled = picked.size < 2; cnt.textContent = picked.size ? 'Участников: ' + picked.size : ''; };
+    rosterList().filter(p => p.id).forEach(p => {
+      const b = el('button', 'pick'); b.type = 'button'; const t = el('span'); t.append(el('b', '', p.name), el('small', '', p.role || '')); b.append(avatar(p), t);
+      b.onclick = () => { if (picked.has(p.id)) picked.delete(p.id); else if (picked.size < 8) picked.add(p.id); b.classList.toggle('on', picked.has(p.id)); b.setAttribute('aria-pressed', picked.has(p.id)); upd(); }; g.append(b);
     });
-    const go = el('button', 'btn', 'Создать'); go.type = 'button';
-    const err = el('p', 'dim', '');
-    go.onclick = () => { const G = makeGroup(nm.value.trim(), [...picked]); if (!G) { err.textContent = 'Выберите хотя бы двух человек.'; return; } S.ui.talkTo = G.id; staffView = 'main'; staffMode = 'talk'; closeWin(); save(); renderStaff(); $('#chatin').focus(); };
-    wb.append(go, err);
+    go.onclick = () => { const G = makeGroup(nm.value.trim(), [...picked]); if (G) talkTo(G.id); };
+    const f = el('div', 'gfoot'); f.append(go, cnt); wb.append(f); upd();
   });
 }
 function factLine(ic, k, v) { const d = el('div', 'fact'); const i = el('span', 'fi'); i.innerHTML = Ic(ic); const t = el('div'); t.append(el('small', '', k), richText('p', v)); d.append(i, t); return d; }
@@ -757,30 +708,29 @@ function sceneHead(H, c) {
 /* донесения: сверху последний итог на бумаге, под ним то, что пришло за этот ход, ниже — прежнее */
 function sumSheet(m) {
   const d = el('section', 'hero'), tx = el('div', 'htx'), h = el('div', 'mh'); h.append(el('span', '', 'Итог хода · ' + fmtDT(m.time)));
-  if (m.seq) h.append(pinBtn(m)); h.append(askBtn(m));
+ h.append(askBtn(m));
   tx.append(h, el('b', 'shl', m.headline || 'Без перемен'), richText('p', m.text));
   d.append(picEl(m.pic || pictureFor({ title: m.headline, text: m.text, topic: m.topic })), tx); return d;
 }
 function renderDesk(v) {
-  if (S.turn === 0) v.append(howTo());
+  if (aiErr) v.append(errCard());
   const all = chatMsgs('disp').slice(-80), tm = m => { const x = Date.parse(m.time); return isFinite(x) ? x : 0; };
   const list = all.slice().sort((a, b) => tm(b) - tm(a) || (b.kind === 'sum') - (a.kind === 'sum') || (b.seq || 0) - (a.seq || 0));
-  const top = list.find(m => m.kind === 'sum'); if (top) v.append(sumSheet(top));
+  const top = list.find(m => m.kind === 'sum'), ask = lastAsk();
+  if (top) v.append(sumSheet(top)); if (ask) v.append(askCard(ask));
+  /* что пришло извне и что сдвинулось: списки открываются на карте */
+  const mc = curChanges(), ini = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired'), nw = ini.filter(i => i.status === 'new').length;
+  const L = el('div', 'dlinks'), lk = (ic, t, n, fn) => { const b = el('button', 'dlink'); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', t), el('b', '', String(n))); b.onclick = fn; L.append(b); };
+  if (ini.length) lk('dip', nw ? 'Новые предложения извне' : 'Предложения извне', nw || ini.length, () => openInspector('inbox'));
+  if (mc && mc.items.length) lk('front', 'Изменения на карте за ход', mc.items.length, () => openInspector('diff'));
+  if (L.children.length) v.append(L);
   let day = '';
   list.forEach(m => {
     if (m === top) return;
-    const d = String(m.time || '').slice(0, 10); if (d && d !== day) { v.append(el('div', 'dsep', (day ? '' : 'Донесения · ') + fmtDate(m.time))); day = d; }
+    const d = String(m.time || '').slice(0, 10); if (d && d !== day) { v.append(el('div', 'dsep', fmtDate(m.time))); day = d; }
     if (m.kind === 'sum') { const o = el('div', 'oldsum'); o.append(el('small', '', 'Итог хода'), el('b', '', m.headline || 'Без перемен'), richText('p', m.text)); v.append(o); }
     else v.append(dispRow(m, true));
   });
-}
-/* памятка первого хода: что здесь делают, четырьмя знаками */
-function howTo() {
-  const d = el('div', 'howto'); d.append(el('h6', '', 'Ночь на 12 июня 1961 года. Вы во главе страны'));
-  const g = el('ol'); d.append(g);
-  [['telegram', 'Читайте', 'Донесения приходят сюда. Печать говорит, можно ли верить.'], ['talk', 'Говорите', 'Выберите человека слева и напишите ему обычными словами.'], ['order', 'Приказывайте', 'Приказ пишут внизу. Он ложится справа и ждёт.'], ['cal', 'Жмите «Далее»', 'Время идёт только тогда. Приказы исполнят — или нет.']]
-    .forEach(([ic, a, b]) => { const x = el('li'); x.innerHTML = Ic(ic); x.append(el('b', '', a), el('span', '', b)); g.append(x); });
-  return d;
 }
 function renderMain(v) {
   const c = curChat(), H = $('#convhead'); H.textContent = '';
@@ -790,31 +740,33 @@ function renderMain(v) {
   const conv = el('div', 'conv');
   if (!th.length) {
     const k = el('div', 'msg npc first');
-    if (c.p) { if (c.p.role) k.append(factLine('people', 'Кто это', c.p.role)); if (c.p.loc) k.append(factLine('front', 'Где сейчас', c.p.loc)); k.append(factLine('talk', 'Вы ещё не говорили', 'Напишите внизу обычными словами: вопрос, просьба, поручение.')); }
-    else if (/^c:/.test(c.id)) k.append(factLine('dip', 'Связь', c.sub), factLine('talk', 'Писем ещё не было', 'Напишите правительству. Ответит их представитель.'));
-    else k.append(factLine('talk', c.G ? 'Совещание открыто' : 'Скажите всем сразу', c.G ? 'Участники услышат вас и ответят.' : 'Ответит тот, кто знает.'));
+    if (c.p) { if (c.p.role) k.append(factLine('people', 'Кто это', c.p.role)); if (c.p.loc) k.append(factLine('front', 'Где сейчас', c.p.loc)); }
+    else if (/^c:/.test(c.id)) k.append(factLine('dip', 'Связь', c.sub));
+    else k.append(factLine('people', 'Участники', c.sub));
     conv.append(k);
   }
   th.slice(-60).forEach(m => conv.append(msgEl(m, { thread: true })));
   v.append(conv);
 }
-/* ===== «Обстановка»: всё положение на одном экране ===== */
+/* ===== «Страна»: кто вы, показатели, войны, положение, курсы ===== */
 function renderSit(v) {
-  const K = S.player_known, sec = (col, t, ic, cls) => { const d = el('section', 'sitsec ' + (cls || '')), h = el('h6'); h.innerHTML = Ic(ic); h.append(document.createTextNode(t)); d.append(h); col.append(d); return d; };
-  const H = $('#convhead'); H.textContent = ''; H.className = 'c-palm';
-  const pt = el('div', 'plate cht'); pt.append(el('b', '', 'Республика Сенегал'), el('small', '', 'что известно на ' + fmtDT(S.clock))); H.append(picEl('143'), pt);
-  /* четыре показателя крупно */
-  const notes = K.metric_notes || K.known_metric_notes || {}, mg = el('div', 'mgrid'); v.append(mg);
-  METRICS.forEach(m => { const x = Math.round((K.metrics || {})[m.k] || 0), prev = S.ui.prevKnown && S.ui.prevKnown[m.k], df = prev == null ? 0 : x - Math.round(prev); const c = el('div', 'mcard m-' + m.k), i = el('span', 'mi'); i.innerHTML = Ic(m.k); const n = el('b', '', x + m.u.replace(' млн', '')); if (m.u === ' млн') n.append(el('i', '', 'млн')); if (df) n.append(el('i', df > 0 ? 'up' : 'dn', (df > 0 ? '+' : '−') + Math.abs(df))); c.append(i, el('span', '', m.l), n, el('small', '', notes[m.k] || 'по докладам')); mg.append(c); });
-  const top = el('div', 'sitgrid'); v.append(top);
-  const col1 = el('div'), col2 = el('div'); top.append(col1, col2);
-  const s2 = sec(col1, 'Положение дел', 'sit'); (K.situation || []).forEach(x => s2.append(relLine(x.t, x.rel)));
-  const w = sec(col2, 'Войны', 'war'), ws = ourWars(); if (!ws.length) w.append(el('p', 'dim', 'Сенегал ни с кем не воюет.'));
-  ws.forEach(x => { const b = el('button', 'sitwar'); b.type = 'button'; b.append(picEl(x.kind === 'civil' ? 'front' : countryPic(x.iso)), el('b', '', x.title), el('span', '', x.enemy + (x.share != null ? ' держат ' + Math.round(x.share * 1000) / 10 + '% страны' : ''))); b.onclick = () => openWarInfo(x.id); w.append(b); });
-  const o = sec(col2, 'Прошлые приказы', 'order'), ol = (S.orders_log || []).slice(-6).reverse(); if (!ol.length) o.append(el('p', 'dim', 'Пока нет.'));
-  ol.forEach(x => { const r = el('div', 'olog ' + (x.cls || '')); r.append(el('span', '', x.text), el('em', 'stamp ' + (x.cls || 'mid'), x.status)); if (x.note) r.append(el('small', '', x.note)); o.append(r); });
-  const c = sec(v, 'Курсы: что можно двинуть', 'arrow', 'courses'), cg = el('div', 'cgrid'); c.append(cg);
-  (K.courses || []).forEach(x => { const d = el('div', 'ccard'), i = el('span', 'cic'); i.innerHTML = Ic(courseIcon(x)); const go = el('button', 'act', 'Написать приказ'); go.type = 'button'; go.onclick = () => { S.ui.talkTo = ''; staffView = 'main'; staffMode = 'order'; renderStaff(); const q = $('#chatin'); q.value = x.order || x.title; q.focus(); }; d.append(i, el('b', '', x.title), el('em', '', x.status), el('p', '', x.note || ''), go); cg.append(d); });
+  const K = S.player_known, sec = (t, cls) => { const d = el('section', 'sitsec ' + (cls || '')); d.append(el('h6', '', t)); v.append(d); return d; };
+  const H = $('#convhead'); H.textContent = ''; H.className = 'c-palm sithead'; H.append(picEl('143'));
+  const cu = cutoutFor('sarr'); if (cu) { const w = el('div', 'cast'), im = el('img'); im.alt = ''; im.src = cu; im.onerror = () => w.remove(); w.append(im); H.append(w); }
+  const pt = el('div', 'plate cht'); pt.append(el('b', '', 'Измаил Сарр'), el('small', '', 'глава Временного комитета, преемник вождя L\'Unité')); H.append(pt);
+  /* показатели: сколько, как изменилось за ход, что это значит */
+  const notes = K.metric_notes || K.known_metric_notes || {}, mg = el('section', 'mrows'); v.append(mg);
+  METRICS.forEach(m => {
+    const x = Math.round((K.metrics || {})[m.k] || 0), prev = S.ui.prevKnown && S.ui.prevKnown[m.k], df = prev == null ? 0 : x - Math.round(prev);
+    const c = el('div', 'mrow'), i = el('span', 'mi'), n = el('b', '', x + m.u), t = el('span', 'mt'); i.innerHTML = Ic(m.k);
+    if (df) n.append(el('i', df > 0 ? 'up' : 'dn', (df > 0 ? '+' : '−') + Math.abs(df)));
+    t.append(el('b', '', m.l), el('small', '', m.tip + (notes[m.k] ? ' ' + notes[m.k].charAt(0).toUpperCase() + notes[m.k].slice(1).replace(/\.?$/, '.') : ''))); c.append(i, n, t); mg.append(c);
+  });
+  const ws = ourWars();
+  if (ws.length) { const w = sec('Войны', 'wars'); ws.forEach(x => { const b = el('button', 'sitwar'); b.type = 'button'; b.append(picEl(x.kind === 'civil' ? 'front' : countryPic(x.iso)), el('b', '', x.title), el('span', '', x.enemy + (x.share != null ? ' держат ' + Math.round(x.share * 1000) / 10 + '% страны' : ''))); b.onclick = () => openWarInfo(x.id); w.append(b); }); }
+  const s2 = sec('Положение дел'); (K.situation || []).forEach(x => s2.append(relLine(x.t, x.rel)));
+  const c = sec('Курсы', 'courses');
+  (K.courses || []).forEach(x => { const d = el('div', 'ccard'), i = el('span', 'cic'), t = el('div'); i.innerHTML = Ic(courseIcon(x)); const go = el('button', 'act', 'Приказать'); go.type = 'button'; go.onclick = () => writeOrder(x.order || x.title); t.append(el('b', '', x.title), el('em', '', x.status), el('p', '', x.note || '')); d.append(i, t, go); c.append(d); });
 }
 
 
@@ -858,89 +810,39 @@ function newsItem(x, size) {
 }
 const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
-/* ---- донесения ---- */
-function renderInbox(v) {
-  const all = S.chat.filter(m => tabOf(m) === 'inbox' && m.kind !== 'ask');
-  const froms = {}; all.forEach(m => { if (m.kind === 'disp' && m.from) froms[m.from] = (froms[m.from] || 0) + 1; });
-  const f = el('div', 'ifilt');
-  const opt = (k, label) => { const b = el('button', k === inboxFrom ? 'on' : '', label); b.type = 'button'; b.onclick = () => { inboxFrom = k; renderStaff(true); }; f.append(b); };
-  opt('', 'Все'); opt('★', '★ Папка');
-  Object.keys(froms).sort((a, b) => froms[b] - froms[a]).slice(0, 6).forEach(k => opt(k, k));
-  v.append(f);
-  const list = all.filter(m => !inboxFrom || (inboxFrom === '★' ? pins().includes(m.seq) : m.from === inboxFrom));
-  let lastDay = '';
-  list.slice(-160).forEach(m => {
-    const day = String(m.time || '').slice(0, 10);
-    if (day && day !== lastDay) { v.append(el('div', 'dsep', fmtDate(m.time))); lastDay = day; }
-    v.append(msgEl(m));
-  });
-  if (!list.length) v.append(el('p', 'dim', inboxFrom === '★' ? 'Папка пуста. Звёздочка у донесения кладёт его сюда.' : 'Донесений нет.'));
-}
-
-/* ---- люди ---- */
-function renderPeople(v) {
-  const id = S.ui.talkTo, R = rosterList();
-  if (id == null || S.ui.peopleGrid) {
-    v.append(el('p', 'dim', 'Выберите, с кем говорить. Каждый разговор идёт отдельно; приказы, которые штаб примет, попадут в «Приказы».'));
-    const g = el('div', 'pgrid');
-    R.forEach(p => {
-      const th = threadOf(p.id), last = th[th.length - 1];
-      const c = el('button', 'pcard'); c.type = 'button';
-      const t = el('div', 'pt'); t.append(el('b', '', p.name), el('span', '', p.role));
-      if (p.loc) t.append(el('em', '', p.loc));
-      const nn = p.id && (S.world_truth.npcs || {})[p.id], kn = nn && (nn.log || []).filter(x => x.seen_as && x.seen_as !== 'HIDDEN').slice(-1)[0];
-      if (kn) t.append(el('span', 'pknown', (kn.seen_as === 'RUMOR' ? 'говорят: ' : 'известно: ') + kn.what));
-      t.append(el('small', '', last ? 'последний разговор: ' + fmtDT(last.time) : 'ещё не говорили'));
-      c.append(avatar(p), t);
-      c.onclick = () => { S.ui.talkTo = p.id; S.ui.peopleGrid = false; save(); renderStaff(); $('#chatin').focus(); };
-      g.append(c);
-    });
-    v.append(g); return;
-  }
-  const p = R.find(x => x.id === id) || R[0];
-  const h = el('div', 'phead');
-  const back = el('button', 'back', '‹ Все'); back.type = 'button'; back.onclick = () => { S.ui.peopleGrid = true; renderStaff(); };
-  const t = el('div', 'pt'); t.append(el('b', '', p.name), el('span', '', p.role + (p.loc ? ' · ' + p.loc : '')));
-  h.append(back, avatar(p), t); v.append(h);
-  const th = threadOf(p.id);
-  if (!th.length) v.append(el('p', 'dim', p.id ? 'Вы ещё не говорили. Спросите, прикажите или выслушайте.' : 'Обращение ко всему штабу: ответит тот, кто знает.'));
-  th.slice(-80).forEach(m => v.append(msgEl(m, { thread: true })));
-}
-
 /* ---- приказы ---- */
-const ORDER_KINDS = [['Армии', 'Армии: '], ['Казне', 'Казначейству: '], ['Порядок', 'Полиции и администрации: '], ['Дипломатия', 'МИД: '], ['Разведке', 'Разведке: ']];
+const ORDER_KINDS = [['Армии', 'Армии: '], ['Казначейству', 'Казначейству: '], ['Полиции', 'Полиции и администрации: '], ['МИД', 'МИД: '], ['Разведке', 'Разведке: ']];
 function renderOrders(v) {
-  v.append(el('h6', '', 'К исполнению при «Далее»'));
-  if (!S.pending.length) v.append(el('p', 'dim', 'Очередь пуста. Выберите, кому приказ, и запишите его ниже — или отдайте на совещании.'));
+  const q = el('section', 'oq'); v.append(q);
+  if (!S.pending.length) q.append(el('p', 'oempty', 'Новых приказов нет.'));
   S.pending.forEach((o, i) => {
-    const c = el('div', 'ord'); c.append(el('span', 'on', String(i + 1)), el('span', '', o.text));
-    const r = el('div', 'oact');
-    if (i > 0) { const up = el('button', '', '↑'); up.type = 'button'; up.title = 'Выше'; up.onclick = () => { const x = S.pending.splice(i, 1)[0]; S.pending.splice(i - 1, 0, x); renderStaff(true); save(); }; r.append(up); }
-    const x = el('button', '', 'отменить'); x.type = 'button'; x.onclick = () => { S.pending.splice(i, 1); renderStaff(true); save(); };
-    r.append(x); c.append(r); v.append(c);
+    const r = el('div', 'qrow'); r.append(el('span', 'qn', String(i + 1)), el('span', 'qt', o.text), el('span', 'sign', 'И. Сарр'));
+    const x = el('button', 'qx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Отменить приказ'); x.onclick = () => { S.pending.splice(i, 1); save(); renderStaff(true); }; r.append(x); q.append(r);
   });
-  const log = (S.orders_log || []).slice(-40).reverse();
-  if (log.length) {
-    const cnt = { ok: 0, mid: 0, bad: 0 }; log.forEach(o => { if (cnt[o.cls] != null) cnt[o.cls]++; });
-    const h = el('h6', '', 'Отданные ранее'); h.append(el('span', 'ocnt', 'выполнено ' + cnt.ok + ' · частично ' + cnt.mid + ' · не выполнено ' + cnt.bad)); v.append(h);
-    log.forEach(o => { const c = el('div', 'ord past'); c.append(el('span', '', o.text), el('em', 'ost ost-' + (o.cls || 'x'), o.status + (o.note ? ' · ' + o.note : '') + ' · ' + fmtDate(o.t))); v.append(c); });
-  }
+  if (S.pending.length > (renderOrders.n || 0) && q.lastChild) q.lastChild.classList.add('fresh'); renderOrders.n = S.pending.length;
+  const log = (S.orders_log || []).slice(-40).reverse(); if (!log.length) return;
+  let day = '';
+  log.forEach(o => {
+    const d = String(o.t).slice(0, 10); if (d !== day) { v.append(el('div', 'dsep', 'Исполнение на ' + fmtDate(o.t))); day = d; }
+    const c = el('div', 'olog ' + (o.cls || '')); c.append(el('p', '', o.text), el('em', 'stamp ' + (o.cls || 'mid'), o.status)); if (o.note) c.append(el('small', '', o.note)); v.append(c);
+  });
 }
 
 /* ---- ведущий ---- */
 function renderGM(v) {
   const list = S.chat.filter(m => tabOf(m) === 'gm');
   if (!list.length) {
-    const d = el('div', 'gmhead'); d.append(picEl('savanna')); const t = el('div', 'plate'); t.append(el('b', '', 'Разговор с ведущим'), el('small', '', 'вне игры: персонажи не слышат, время не идёт')); d.append(t); v.append(d);
     const g = el('div', 'gmasks');
-    [['key', 'Спросить о правилах', 'Как здесь работает…', 'Что можно, что нельзя и почему вышло именно так.'], ['talk', 'Попросить совета', 'Посоветуй, с чего начать.', 'Ведущий подскажет, но тайн мира не выдаст.'], ['rumor', 'Пожаловаться', 'Мне кажется, здесь ошибка: ', 'Если люди или мир ведут себя странно.']]
-      .forEach(([ic, a, q, b]) => { const x = el('button', 'gmask'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('b', '', a), el('span', '', b)); x.onclick = () => { const n = $('#chatin'); n.value = q; n.focus(); n.setSelectionRange(q.length, q.length); }; g.append(x); });
+    [['key', 'Спросить о правилах', 'Как здесь работает…'], ['talk', 'Попросить совета', 'Посоветуй, с чего начать.'], ['rumor', 'Сообщить об ошибке', 'Мне кажется, здесь ошибка: ']]
+      .forEach(([ic, a, q]) => { const x = el('button', 'gmask'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('b', '', a)); x.onclick = () => { const n = $('#chatin'); n.value = q; n.focus(); n.setSelectionRange(q.length, q.length); }; g.append(x); });
     v.append(g);
   }
   list.forEach(m => v.append(msgEl(m)));
 }
 
+/* staffView: main — разговор (или донесения, если открыт поток 'disp'), people — все люди, orders, sit, world, gm */
 let staffView = 'main';
+const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Страна', world: 'Газета', gm: 'Ведущий игры' };
 function unreadOf(t) {
   const seen = (S.ui.seen || {})[t] || 0;
   if (t === 'world') return S.news_unread || 0;
@@ -950,107 +852,104 @@ function unreadOf(t) {
   return S.chat.filter(m => tabOf(m) === t && m.kind !== 'me' && m.kind !== 'meooc' && (m.seq || 0) > seen).length;
 }
 function renderStaffTabs() {
+  const open = document.body.classList.contains('chat-open');
   document.querySelectorAll('#stabs button').forEach(b => {
-    const t = b.dataset.t, on = t === curTab(); b.classList.toggle('on', on);
-    const n = on ? 0 : unreadOf(t);
+    const t = b.dataset.t, on = open && t === curTab(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    const n = t === 'orders' ? S.pending.length : on ? 0 : unreadOf(t);
     $('b', b).textContent = n ? String(n > 99 ? '99+' : n) : '';
   });
-  document.querySelectorAll('#cmode button').forEach(b => { const on = b.dataset.m === staffMode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
 }
-function renderTowho() {
-  const w = $('#towho'); w.textContent = '';
-  return;
-  w.append(el('span', 'tl', 'кому:'));
-  const p = rosterList().find(x => x.id === (S.ui.talkTo || '')) || rosterList()[0];
-  const b = el('button', 'tw on'); b.type = 'button'; b.append(avatar(p), el('span', '', p.name)); b.title = 'Сменить собеседника — справа, в «Людях»';
-  b.onclick = () => { const r = rosterList(), k = r.findIndex(x => x.id === (S.ui.talkTo || '')); S.ui.talkTo = r[(k + 1) % r.length].id; renderStaff(); };
-  w.append(b);
-}
-const PLACEHOLDER = { talk: () => 'Написать: ' + curChat().name + '…', order: () => 'Приказ: что, кому и к какому сроку…', gm: () => 'Вопрос, совет или жалоба ведущему. Персонажи не слышат, время не идёт.' };
+const PLACEHOLDER = { talk: () => 'Сказать: ' + curChat().name + '…', order: () => 'Кому, что сделать и к какому сроку…', gm: () => 'Вопрос ведущему вне игры…' };
 function renderStaff(keepScroll) {
-  const v = $('#sview'), top = v.scrollTop; v.textContent = ''; v.className = 'sv-' + staffView;
-  const tab = curTab(); document.getElementById('chat').dataset.view = tab; if (tab === 'main') S.ui.lastTalk = curChat().id;
-  if (tab === 'main') renderList();
-  $('#convhead').hidden = tab !== 'main' && tab !== 'sit';
-  ({ main: renderMain, sit: renderSit, inbox: renderInbox, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
+  const v = $('#sview'), top = v.scrollTop, tab = curTab(); v.textContent = ''; v.className = 'sv-' + (tab === 'desk' ? 'desk' : staffView);
+  const conv = staffView === 'main' && tab !== 'desk'; if (conv) S.ui.lastTalk = curChat().id;
+  $('#chat').dataset.view = conv ? 'talk' : tab === 'main' ? 'people' : tab;
+  $('#convhead').hidden = !conv && staffView !== 'sit';
+  $('#cback').hidden = !conv; $('#ctitle').hidden = conv; $('#ctitle').textContent = TAB_TITLE[tab === 'desk' ? 'desk' : staffView] || '';
+  ({ main: renderMain, people: renderPeople, orders: renderOrders, sit: renderSit, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
   /* разговор читают с конца, всё остальное — сверху: там самое свежее */
-  if (keepScroll) v.scrollTop = top; else v.scrollTop = tab === 'main' || tab === 'gm' ? v.scrollHeight : 0;
-  const showForm = staffView === 'main' || staffView === 'gm';
-  $('#compose').hidden = !showForm;
-  const inDisp = tab === 'desk';
-  $('#cmode').hidden = staffView !== 'main' || inDisp;
-  const mode = staffView === 'gm' ? 'gm' : inDisp ? 'order' : staffMode;
+  if (keepScroll) v.scrollTop = top; else v.scrollTop = conv || tab === 'gm' ? v.scrollHeight : 0;
+  const mode = staffView === 'gm' ? 'gm' : staffView === 'orders' ? 'order' : conv ? 'talk' : '';
+  $('#compose').hidden = !mode;
   const ok = $('#okinds'); ok.textContent = ''; ok.hidden = mode !== 'order';
   if (!ok.hidden) ORDER_KINDS.forEach(([l, pre]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => { const i = $('#chatin'); i.value = pre + i.value.replace(/^[^:]{2,40}:\s*/, ''); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }; ok.append(b); });
-  $('#chatin').placeholder = PLACEHOLDER[mode]();
-  $('#chatsend').textContent = mode === 'gm' ? 'Спросить' : mode === 'order' ? 'В очередь' : 'Сказать';
-  $('#chatform').classList.toggle('order', mode === 'order');
-  renderTowho(); renderChips(); renderBoard();
+  if (mode) { $('#chatin').placeholder = PLACEHOLDER[mode](); $('#chatsend').textContent = mode === 'gm' ? 'Спросить' : mode === 'order' ? 'Подписать' : 'Сказать'; }
+  renderChips();
   S.ui.seen = S.ui.seen || {}; S.ui.seen[staffView] = S.msgSeq || 0;
-  if (staffView === 'main') { markChatSeen(curChat().id); if (tab === 'main') renderList(); }
-  renderStaffTabs();
+  if (staffView === 'main' && document.body.classList.contains('chat-open')) markChatSeen(curChat().id);
+  renderBoard(); renderStaffTabs();
 }
-/* старые названия разделов ведут в новые места */
 function setStaffTab(t) {
-  const go = id => { staffView = 'main'; S.ui.talkTo = id; };
-  if (t === 'desk' || t === 'inbox') go('disp');
-  else if (t === 'orders') { go('disp'); staffMode = 'order'; }
-  else if (t === 'talk' || t === 'main') { if (curTab() !== 'main') { go(S.ui.lastTalk || ''); staffMode = 'talk'; } if (t === 'talk') staffMode = 'talk'; }
-  else if (t === 'brief') staffView = 'sit';
+  if (t === 'desk') { staffView = 'main'; S.ui.talkTo = 'disp'; }
+  /* «Люди» возвращают в начатый разговор; если он уже открыт — ко всем людям */
+  else if (t === 'main') { if (curTab() === 'main' || S.ui.lastTalk == null) staffView = 'people'; else { staffView = 'main'; S.ui.talkTo = S.ui.lastTalk; } }
   else staffView = t;
+  if (t === 'people') S.ui.lastTalk = null;
   renderStaff();
 }
+/* кнопка раздела: открывает окно; повторное нажатие закрывает его */
+function openTab(t, toggle) {
+  const open = document.body.classList.contains('chat-open');
+  if (toggle && open && curTab() === t && !(t === 'main' && staffView === 'main')) return openChat(false);
+  setStaffTab(t); openChat(true);
+}
 /* какой раздел штаба открыт: донесения — отдельный раздел, хотя хранятся как переписка */
-function curTab() { return staffView === 'main' && curChat().id === 'disp' ? 'desk' : staffView; }
+function curTab() { return staffView === 'people' ? 'main' : staffView === 'main' && curChat().id === 'disp' ? 'desk' : staffView; }
 function renderChat() { renderStaff(); }
 function pushMsg(m) {
   m.time = m.time || S.clock; S.msgSeq = (S.msgSeq || 0) + 1; m.seq = S.msgSeq; S.chat.push(m);
   if (S.chat.length > 400) S.chat.splice(0, S.chat.length - 400);
   const t = tabOf(m);
   if (staffView === 'main' ? t !== 'gm' : t === staffView) renderStaff(staffView === 'main' && m.kind !== 'me' && !chatMsgs(curChat().id).includes(m));
-  else { renderStaffTabs(); renderBoard(); }
-  if (!document.body.classList.contains('chat-open') && m.kind !== 'me' && m.kind !== 'meooc') $('#unread').hidden = false;
+  else { if (staffView === 'people') renderStaff(true); renderBoard(); renderStaffTabs(); }
 }
-function renderPending() { renderStaffTabs(); renderBoard(); }
+function renderPending() { if (staffView === 'orders') renderStaff(true); else { renderBoard(); renderStaffTabs(); } }
 function renderChips() {
   const c = $('#chips'); c.textContent = '';
-  if (S.turn > 0 || staffView !== 'main' || staffMode !== 'talk' || curChat().id === 'disp') return;
+  if (S.turn > 0 || staffView !== 'main' || curChat().id === 'disp') return;
   [['Доклад начальника штаба', 'diallo', 'Доложите состояние армии и что нужно в ближайшие трое суток.'],
    ['Принять парламентёра', 'konate', 'Парламентёра принять, письмо доставить мне под охраной; уступок на месте не делать.'],
    ['Что известно о юго-востоке', 'kamara', 'Всё, что вы знаете о юго-востоке и о том, кто вокруг Фаля. Отделите проверенное от слухов.'],
    ['Встреча со Старшими', 'mariam', 'Передайте Секу Ба: я приму Старших до полудня; до этого ничего не публиковать.']
-  ].filter(x => (S.ui.talkTo || '') === '' || x[1] === S.ui.talkTo).forEach(([l, who, t]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => { if ((S.world_truth.npcs || {})[who]) S.ui.talkTo = who; prefill(t); }; c.append(b); });
+  ].filter(x => (S.ui.talkTo || '') === '' || x[1] === S.ui.talkTo).forEach(([l, who, t]) => { const b = el('button', '', l); b.type = 'button'; b.onclick = () => prefill(t, (S.world_truth.npcs || {})[who] ? who : ''); c.append(b); });
 }
 function openChat(on) {
   const B = document.body; if (B.classList.contains('chat-open') === !!on) { if (on) renderStaff(); return; }
-  /* содержимое готовится до выезда панели, чтобы во время движения ничего не перестраивалось */
-  if (on) { $('#unread').hidden = true; renderStaff(); }
-  /* кнопка хода живёт внутри штаба, пока он открыт, и не закрывает собой ничего */
-  const tc = $('#timectl'); if (tc) { if (on) $('#tslot').append(tc); else document.body.append(tc); }
   B.classList.toggle('chat-open', !!on);
-  /* карта меняет ширину не во время движения панели (это дёргало), а после выезда; при закрытии — сразу, под уезжающей панелью */
+  /* содержимое готовится до выезда окна, чтобы во время движения ничего не перестраивалось */
+  if (on) renderStaff(); else { renderBoard(); renderStaffTabs(); }
+  /* карта меняет ширину не во время движения окна (это дёргало), а после выезда; при закрытии — сразу, под уезжающим окном */
   clearTimeout(openChat.t);
-  if (on) openChat.t = setTimeout(() => B.classList.add('map-narrow'), 520); else B.classList.remove('map-narrow');
+  if (on) openChat.t = setTimeout(() => B.classList.add('map-narrow'), 420); else B.classList.remove('map-narrow');
 }
 /* действия из карточек на карте: открыть совещание с готовой фразой */
-function prefill(text) {
-  closeWin(); openChat(true); if (S.ui.talkTo == null) S.ui.talkTo = ''; staffView = 'main'; staffMode = 'talk'; renderStaff();
+/* кому адресована фраза: имя или должность в её начале («Камара, …», «Диалло и Конате: …») */
+function addressee(text) { const head = String(text).split(/[,:]/)[0]; const p = head.length < 40 && rosterList().find(x => x.id && head.includes(surname(x.name))); return p ? p.id : ''; }
+function prefill(text, to) {
+  talkTo(to == null ? addressee(text) : to);
   const i = $('#chatin'); i.value = text; i.focus(); i.setSelectionRange(text.length, text.length);
 }
-function setBusy(on, label) {
-  busy = on;
-  $('#nextBtn').disabled = on; $('#chatsend').disabled = on;
-  $('#tseg').classList.toggle('dis', on);
-  const c = $('#cpause'); c.classList.toggle('busy', on);
-  $('span', c).textContent = on ? (label || 'ведущий думает…') : 'время стоит';
+/* черновик приказа: открывается раздел «Приказы» */
+function writeOrder(text) {
+  closeWin(); openTab('orders'); const i = $('#chatin'); i.value = text || ''; i.focus(); i.setSelectionRange(i.value.length, i.value.length);
 }
-function renderAIBadge() { const ab = $('#aibadge'); ab.classList.toggle('ok', !!AI && !/^не ответил/.test(AI_LAST)); ab.classList.toggle('bad', !AI || /^не ответил/.test(AI_LAST)); ab.dataset.base = (typeof aiBadgeText === 'function' ? aiBadgeText() : (AI ? 'ведущий: ИИ' : 'ведущий: локальный режим')).replace(/ · (настройки|подключить ИИ)$/, ''); ab.textContent = ab.dataset.base; renderAiWait(); }
+function setBusy(on, label) {
+  busy = on; setBusy.label = on ? (label || 'ведущий думает…') : '';
+  $('#nextBtn').disabled = on; $('#chatsend').disabled = on;
+  $('#tseg').classList.toggle('dis', on); $('#nextBtn span').textContent = on ? 'Подождите' : 'Далее';
+  renderTime();
+}
+/* связь с ведущим видна, только когда её нет */
+function renderAIBadge() {
+  const ab = $('#aibadge'), bad = /^не ответил/.test(AI_LAST), off = !AI && !localAllowed();
+  ab.hidden = !(off || bad); ab.textContent = off ? 'Подключите Gemini' : 'Gemini не ответил'; renderAiWait();
+}
 
 function str(v, n) { if (v && typeof v === 'object') v = (Array.isArray(v) ? v : Object.values(v)).map(x => x && typeof x === 'object' ? JSON.stringify(x) : x).join(' '); return String(v == null ? '' : v).slice(0, n || 400); }
 
 async function sendGM(text) {
   pushMsg({ kind: 'meooc', text });
-  if (!AI) { pushMsg({ kind: 'gm', text: 'Без подключённого ИИ ведущий не может отвечать вне игры. Подключите Gemini: нажмите строку «ведущий» под заголовком штаба.' }); save(); return; }
+  if (!AI) { pushMsg({ kind: 'gm', text: 'Без подключённого ИИ ведущий не может отвечать вне игры. Подключите Gemini в настройках.' }); save(); return; }
   setBusy(true, 'ведущий отвечает…');
   try {
     const r = await aiGM(text);
@@ -1064,8 +963,7 @@ async function sendChat() {
   const inp = $('#chatin'), text = inp.value.trim();
   if (busy || !text) return;
   if (staffView === 'gm') { inp.value = ''; return sendGM(text); }
-  if (staffMode === 'order' || curChat().id === 'disp') { inp.value = ''; if (S.pending.length < 12) S.pending.push({ text: str(text, 240) }); renderStaff(true); save(); return; }
-  if (staffView !== 'main') { staffView = 'main'; renderStaff(); }
+  if (staffView === 'orders') { if (addOrder(text)) inp.value = ''; renderStaff(); save(); return; }
   const cc = curChat(), to = cc.id || '', toName = to ? cc.name : '', thr = to || '*';
   inp.value = ''; pushMsg({ kind: 'me', text, to: toName, thr });
   setBusy(true, 'штаб обдумывает…');
@@ -1075,7 +973,7 @@ async function sendChat() {
       try { r = await aiChat(text, to); }
       catch (e) { const m = str(e && e.message, 120).replace(/^Gemini:\s*/, ''); AI_LAST = 'не ответил: ' + m; renderAIBadge(); pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не ответил: ' + m + '. Ответа нет — попробуйте ещё раз.' }); return; }
     } else if (localAllowed()) r = localChat(text, to);
-    else { pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не подключён: люди не отвечают. Вставьте ключ в настройках (шестерёнка вверху справа).' }); return; }
+    else { pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Gemini не подключён: люди не отвечают. Вставьте ключ в настройках.' }); return; }
     applyCommon(r, S.clock);
     let reps = (Array.isArray(r.replies) ? r.replies : typeof r.replies === 'string' ? [{ who: cc.name || 'Штаб', text: r.replies }] : []).map(x => typeof x === 'string' ? { who: cc.name || 'Штаб', text: x } : x).filter(x => x && x.text);
     /* личный чат: отвечает только собеседник */
@@ -1084,7 +982,7 @@ async function sendChat() {
     if (cc.G) { const ms = cc.G.members.map(m => rosterList().find(x => x.id === m)).filter(Boolean); reps = reps.map(x => { const p = ms.find(q => String(x.who || '').includes(surname(q.name)) || x.who === q.id); return p ? Object.assign({}, x, { who: p.name }) : null; }).filter(Boolean); }
     reps = reps.filter(x => !deadName(x.who)); reps.forEach(x => mapCheck(x.text, S.clock));
     reps.slice(0, cc.G ? 4 : 3).forEach(x => pushMsg({ kind: 'npc', thr, who: str(x.who || 'Штаб', 80), text: str(x.text, 700) }));
-    { const G = applyGroupChat(r); if (G) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Создан групповой чат «' + G.name + '» — он в списке, в разделе «Группы».' }); }
+    { const G = applyGroupChat(r); if (G) pushMsg({ kind: 'sys', tab: 'talk', thr, text: 'Создан групповой чат «' + G.name + '» — он в разделе «Люди».' }); }
     (Array.isArray(r.queued_orders) ? r.queued_orders : []).slice(0, 4).forEach(o => {
       const t = str(o && (o.text || o), 240); if (t && S.pending.length < 12) S.pending.push({ text: t });
     });
@@ -1107,7 +1005,7 @@ async function advance() {
   /* переход к дате — один ход нужной длины: механика считает всё время, ведущему сообщается ближайший по длине шаг */
   const stepOf = () => { const jh = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6; return S.ui.step !== 'to' && !untilEv ? S.ui.step : jh >= 24 * 25 ? 'month' : jh >= 24 * 6 ? 'week' : jh >= 20 ? 'day' : 'hour'; };
   let step = stepOf();
-  if (!AI && !localAllowed()) { aiFail('Gemini не подключён. Вставьте ключ в настройках (шестерёнка вверху справа) — без него ход не делается.', true); return; }
+  if (!AI && !localAllowed()) { aiFail('Gemini не подключён. Вставьте ключ в настройках — без него ход не делается.', true); return; }
   aiErr = null;
   setBusy(true, AI ? 'Gemini считает ход…' : 'идёт ход…');
   const snap = JSON.stringify(S);
@@ -1236,7 +1134,7 @@ async function advance() {
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
     staffView = 'main'; S.ui.talkTo = 'disp';
-    hideCard(); renderAll(true); renderStaff(); renderPending(); renderChips(); showNextEvent();
+    hideCard(); renderAll(true); openChat(true); renderStaff(); renderPending(); renderChips(); showNextEvent();
     if (debugOn) renderDebug();
   } catch (e) {
     /* ход не состоялся: всё возвращается как было до нажатия «Далее» */
@@ -1264,7 +1162,7 @@ function aiStop(e, what) {
 }
 function aiFail(text, noRetry) {
   aiErr = { text, retry: !noRetry };
-  renderAIBadge(); openChat(true); renderStaff();
+  renderAIBadge(); openTab('desk');
 }
 
 /* ---------- время ---------- */
@@ -1279,7 +1177,7 @@ function buildTime() {
   $('#nextBtn').onclick = advance;
   /* свой календарь: системный выбор даты внутри страницы-артефакта не открывается */
   $('#calBtn').onclick = e => { e.stopPropagation(); if (busy) return; const p = $('#calpop'); if (!p.hidden) { p.hidden = true; return; } const base = new Date(S.ui.step === 'to' && S.ui.target ? S.ui.target : addStep(S.clock, 'month')); calView = [base.getUTCFullYear(), base.getUTCMonth()]; renderCal(); p.hidden = false; };
-  document.addEventListener('click', e => { const p = $('#calpop'); if (!p.hidden && !p.contains(e.target) && e.target !== $('#calBtn')) p.hidden = true; });
+  document.addEventListener('click', e => { const p = $('#calpop'); if (!p.hidden && !p.contains(e.target) && !$('#calBtn').contains(e.target)) p.hidden = true; });
 }
 let calView = null;
 const MON_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -1301,24 +1199,22 @@ function renderCal() {
     b.onclick = e => { e.stopPropagation(); if (S.ui.step !== 'to') S.ui.prevStep = S.ui.step; S.ui.step = 'to'; S.ui.target = new Date(t).toISOString(); $('#calpop').hidden = true; renderTime(); save(); };
     grid.append(b);
   }
-  p.append(head, grid, el('div', 'calf', 'Переход к дате — один ход: всё, что случится за это время, будет рассчитано сразу. Не дальше месяца вперёд.'));
+  p.append(head, grid);
 }
-/* таймер у «Далее»: когда Gemini, по оценке, примет следующий ход (минутный лимит бесплатного ключа) */
+/* когда Gemini, по оценке, примет следующий ход (минутный лимит бесплатного ключа): срок виден на самой кнопке хода */
 function renderAiWait() {
-  const ab = $('#aibadge'); if (!ab) return;
-  if (ab.dataset.base == null) return;
   const s = typeof AI_SOURCE !== 'undefined' && AI_SOURCE === 'gemini' && typeof gqReadyIn === 'function' ? gqReadyIn() : 0;
-  /* таймер — в той же строке, что и «ведущий», и только пока лимит не сбросился: кнопка «Далее» не сдвигается */
-  ab.textContent = ab.dataset.base + (s > 0 ? ' · ход лучше через ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '');
-  ab.classList.toggle('wait', s > 0);
+  if (s !== renderAiWait.s) { renderAiWait.s = s; if (S) renderTime(); }
 }
 setInterval(renderAiWait, 1000);
 function renderTime() {
   document.querySelectorAll('#tseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.ui.step ? 'true' : 'false'));
   if (S.ui.step === 'to' && !(S.ui.target && Date.parse(S.ui.target) > Date.parse(S.clock))) S.ui.step = S.ui.prevStep || 'day';
   $('#calBtn').classList.toggle('on', S.ui.step === 'to');
-  if (S.ui.step === 'event') $('#tnext').textContent = '';
-  else $('#tnext').textContent = (S.ui.step === 'to' ? 'к ' : 'до ') + fmtDate(addStep(S.clock, S.ui.step)) + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
+  if (busy) { $('#tnext').textContent = setBusy.label; return; }
+  const w = renderAiWait.s || 0, n = S.pending.length;
+  const to = S.ui.step === 'event' ? '' : 'до ' + fmtDate(addStep(S.clock, S.ui.step)).replace(/ \d{4}$/, '') + (S.ui.step === 'hour' || S.ui.step === 'day' ? ', ' + fmtTime(addStep(S.clock, S.ui.step)) : '');
+  $('#tnext').textContent = [to, w > 0 ? 'лимит Gemini ещё ' + Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0') : n ? n + ' ' + plural(n, 'приказ', 'приказа', 'приказов') : ''].filter(Boolean).join(' · ');
 }
 
 /* голосовой ввод: речь браузера (Chrome, Edge), по-русски; текст появляется в поле, отправляете вы сами.
@@ -1389,12 +1285,9 @@ const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 
 function renderWarBar() {
   const b = $('#warbar'); if (!b) return; b.textContent = '';
   ourWars().forEach(w => {
-    const c = el('button', 'warb ' + w.kind); c.type = 'button'; c.title = w.title + ' — подробнее';
-    const f = el('span', 'wflag');
-    if (w.kind === 'civil') f.innerHTML = flagSVG();
-    else { const col = (MapView.occupierColor && MapView.occupierColor(w.iso)) || '#6a7378'; f.style.background = col; f.textContent = w.iso; }
+    const c = el('button', 'warb ' + w.kind); c.type = 'button'; 
     const ic = el('span', 'wic'); ic.innerHTML = Ic('war');
-    c.append(f, ic, el('span', '', w.kind === 'civil' ? 'Гражданская война' : w.title)); c.onclick = () => openWarInfo(w.id); b.append(c);
+    c.append(ic, el('span', '', w.kind === 'civil' ? 'Гражданская война' : w.title)); c.onclick = () => openWarInfo(w.id); b.append(c);
   });
 }
 function openWarInfo(id) {
@@ -1417,7 +1310,7 @@ function openWarInfo(id) {
     ds.forEach(m => s2.append(dispRow(m)));
     const r = el('div', 'brow');
     const a1 = el('button', 'act', 'Показать на карте'); a1.type = 'button'; a1.onclick = () => { closeWin(); if (w.kind === 'civil') MapView.focus(-14.4, 14.4, 60); else focusCountry(w.iso); };
-    const a2 = el('button', 'act main', 'Приказ по войне'); a2.type = 'button'; a2.onclick = () => { closeWin(); openChat(true); staffView = 'main'; staffMode = 'order'; renderStaff(); $('#chatin').focus(); };
+    const a2 = el('button', 'act main', 'Приказ по войне'); a2.type = 'button'; a2.onclick = () => writeOrder('Армии: ');
     r.append(a1, a2); b.append(r); box.append(b);
   }, { side: true });
 }
@@ -1447,23 +1340,6 @@ function showNextEvent() {
 }
 
 
-/* ---------- подсказки: наведите на любую кнопку — что это и зачем ---------- */
-function initTips() {
-  const t = el('div'); t.id = 'tip'; t.hidden = true; document.body.append(t); let cur = null, tm = 0;
-  const hide = () => { clearTimeout(tm); cur = null; t.hidden = true; };
-  document.addEventListener('mouseover', e => {
-    const b = e.target.closest && e.target.closest('[data-tip]'); if (b === cur) return; hide(); if (!b) return; cur = b;
-    tm = setTimeout(() => {
-      if (!b.isConnected) return hide();
-      const [a, x, z] = b.dataset.tip.split('|'); t.textContent = ''; t.append(el('b', '', a)); if (x) t.append(el('span', '', x)); if (z) t.append(el('em', '', z));
-      t.hidden = false; const r = b.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
-      t.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-      t.style.top = (r.bottom + 10 + h < innerHeight ? r.bottom + 10 : Math.max(8, r.top - h - 10)) + 'px';
-    }, 350);
-  });
-  document.addEventListener('mousedown', hide, true); window.addEventListener('blur', hide);
-}
-
 /* ---------- запуск ---------- */
 async function initAI() {
   try { AI = await resolveAI(); } catch (e) { AI = null; }
@@ -1480,21 +1356,23 @@ function boot(data) {
   [S.world_truth && S.world_truth.map, S.player_known && S.player_known.map].forEach(m => { if (m && m.friction) delete m.friction.podor; });
   WorldSim.restore();
 
-  buildTop(); initTips(); buildTime(); initMap();
+  buildTop(); buildTime(); initMap();
+  /* игра открывается на донесениях */
+  staffView = 'main'; S.ui.talkTo = 'disp';
   renderAll(); renderChat();
 
-  $('#flagBtn').onclick = openCountry;
-  $('#aibadge').onclick = openSettings;
-  $('#newsBtn').onclick = openNews; renderNewsBadge();
+  $('#ctryBtn').onclick = () => openTab('sit', true);
+  $('#ctryBtn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTab('sit', true); } };
+  $('#aibadge').onclick = openAISettings;
+  $('#askchip').onclick = () => { openTab('desk'); const i = $('#askin'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } };
+  $('#cback').onclick = () => setStaffTab('people');
   applyMapStyle(); applyMapFont(); if (document.fonts) document.fonts.ready.then(() => renderMap(false));
   /* страница не должна прокручиваться: если браузер сдвинул её (фокус в панели за краем экрана) — возвращаем на место */
   const unscroll = () => { [document.documentElement, document.body].forEach(e => { if (e.scrollLeft || e.scrollTop) { e.scrollLeft = 0; e.scrollTop = 0; } }); if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
   window.addEventListener('scroll', unscroll, true); document.addEventListener('focusin', () => requestAnimationFrame(unscroll));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (S.ui.step === 'year') S.ui.step = 'month';
-  document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => setStaffTab(b.dataset.t); });
-  document.querySelectorAll('#cmode button').forEach(b => { b.onclick = () => { staffMode = b.dataset.m; renderStaff(true); $('#chatin').focus(); }; });
+  document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => openTab(b.dataset.t, true); });
   $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeWin(); });
-  $('#chatTab').onclick = () => openChat(true);
   $('#chatClose').onclick = () => openChat(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('chat-open') && $('#overlay').hidden && document.activeElement !== $('#chatin')) openChat(false); });
   $('#chatform').addEventListener('submit', e => { e.preventDefault(); sendChat(); });

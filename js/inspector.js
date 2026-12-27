@@ -45,8 +45,6 @@ function renderModeSwitch() {
     const n = mc ? mc.items.filter(i => (m === 'unite' ? i.layer === 'unite' : i.layer === 'political')).length : 0;
     const badge = b.querySelector('i'); badge.textContent = n ? n : ''; badge.hidden = !n || m === mode || (mc && mc.seen && mc.seen[m]);
   });
-  const inN = Object.values(KP().initiatives || {}).filter(i => i.status === 'new').length, dn = mc ? mc.items.length : 0, sb = $('#sumBtn');
-  if (sb) { sb.innerHTML = Ic('sum'); sb.append('Сводка'); if (dn + inN) sb.append(el('b', '', String(dn + inN))); sb.classList.toggle('hasnew', !!(dn + inN) && S.turn > 0);   /* до первого хода итога ещё нет — не подсвечивается */ sb.dataset.tip = 'Сводка хода|Что сдвинулось на карте за последний ход.|Сдвигов: ' + dn + ', новых входящих: ' + inN + '.'; }
   document.body.classList.toggle('mm-unite', mode === 'unite');
 }
 
@@ -454,14 +452,6 @@ function inspInitiative(box, id) {
     ['Запросить данные', 'Камара, что стоит за инициативой «' + i.title + '»? Кто её продвигает?']
   ]);
 }
-function inspSummary(box) {
-  const mc = curChanges(), inis = Object.values(KP().initiatives || {}).filter(x => x.status !== 'expired');
-  iHead(box, 'штаб · ход № ' + S.turn, 'Сводка хода', [[(mc ? mc.items.length : 0) + ' сдвигов', ''], [inis.filter(x => x.status === 'new').length + ' новых входящих', 'warn']]);
-  const keep = n => !(n.classList && (n.classList.contains('ih') || n.classList.contains('ichips')));
-  const h1 = ib('div', 'isec'); h1.append(ib('h6', '', 'Входящие инициативы')); box.append(h1);
-  const tmp = ib('div'); inspInbox(tmp); box.append(...[...tmp.childNodes].filter(keep));
-  const tmp2 = ib('div'); inspDiff(tmp2); box.append(...[...tmp2.childNodes].filter(keep));
-}
 function inspInbox(box) {
   const list = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired').sort((a, b) => (a.status !== 'new') - (b.status !== 'new') || (b.turn || 0) - (a.turn || 0));
   iHead(box, 'штаб · входящие', 'Инициативы и давление извне', [[list.filter(i => i.status === 'new').length + ' новых', 'warn']]);
@@ -674,7 +664,7 @@ function openInspector(type, id, refresh) {
   const build = {
     region: inspRegion, marker: inspMarker, zone: inspZone, front: inspFront, control: inspControl, intel: inspIntel, xing: inspXing, vector: inspVector, corridor: inspCorridor, country: inspCountry,
     cell: inspCell, route: inspRoute, way: inspWay, faction: inspFaction, influence: inspInfluence, blind: inspBlind, friction: inspFriction, diff: inspDiff,
-    nprov: inspNprov, city: inspCity, initiative: inspInitiative, pole: inspPole, inbox: inspInbox, summary: inspSummary, event61: inspEvent61, sit: inspSit, adm: inspAdm
+    nprov: inspNprov, city: inspCity, initiative: inspInitiative, pole: inspPole, inbox: inspInbox, event61: inspEvent61, sit: inspSit, adm: inspAdm
   }[type];
   if (!build) return;
   const scroll = refresh ? box.scrollTop : 0;
@@ -686,7 +676,7 @@ function openInspector(type, id, refresh) {
   box.hidden = false; document.body.classList.add('insp-open');
   box.scrollTop = scroll;
   if (!refresh) {
-    MapView.setSelected(['city', 'diff', 'pole', 'initiative', 'inbox', 'summary', 'event61', 'sit', 'control', 'xing'].includes(type) ? null : type, id);
+    MapView.setSelected(['city', 'diff', 'pole', 'initiative', 'inbox', 'event61', 'sit', 'control', 'xing'].includes(type) ? null : type, id);
     const pt = type === 'marker' ? (KP().markers || {})[id] : type === 'cell' ? (KU().cells || {})[id] : type === 'friction' ? (KM().friction || {})[id] : null;
     if (pt && isFinite(pt.lon)) setTimeout(() => MapView.ensureVisible(pt.lon, pt.lat), 30);
   }
@@ -798,7 +788,6 @@ function initMap() {
   $('#zout').onclick = () => MapView.zoom(1 / 1.5);
   document.querySelectorAll('#scope button').forEach(b => b.onclick = () => MapView.view(b.dataset.v));
   document.querySelectorAll('#mapmode button').forEach(b => b.onclick = () => setMapMode(b.dataset.m));
-  $('#sumBtn').onclick = () => openInspector('summary');
   /* стиль карты: тёмный (по умолчанию) или цветные страны; выбор хранится в браузере и возвращается одной кнопкой */
   /* единственный режим карты — цветной светлый */
   $('#map').classList.add('style-color');
