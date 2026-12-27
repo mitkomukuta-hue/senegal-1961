@@ -90,4 +90,4 @@ function rulerUI() {
   const nm = document.querySelector('#ctryBtn .ctry b'); if (nm) nm.textContent = key === 'ousted' ? 'Сарр свергнут' : 'Республика Сенегал';
   buildTop();
 }
-const rulerTitle = () => rulerDead() ? 'погиб ' + fmtDate(rulerNow().since) : rulerOut() ? 'свергнутый правитель' + (rulerNow().place ? ' · ' + rulerNow().place : '') : 'глава Временного комитета, 38 лет, из Сен-Луи';
+const rulerTitle = () => rulerDead() ? 'погиб ' + fmtDate(rulerNow().since) : rulerOut() ? 'свергнутый правитель' + (rulerNow().place ? ' · ' + rulerNow().place : '') : 'правитель Сенегала';

@@ -109,6 +109,7 @@ function applyCommon(r, stampISO) {
     }
   }
   if (r.appointments) applyAppointments(r.appointments, stampISO || S.clock);
+  if (r.country && typeof applyCountry === 'function') applyCountry(r.country, stampISO || S.clock);
   if (Array.isArray(r.hidden_log_add)) {
     r.hidden_log_add.forEach(x => {
       const what = typeof x === 'string' ? x : (x && x.what);

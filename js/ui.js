@@ -726,24 +726,15 @@ function renderMain(v) {
   th.slice(-60).forEach(m => conv.append(msgEl(m, { thread: true })));
   v.append(conv);
 }
-/* ===== «Страна»: выезжает слева из-под флага: кто правит, чья земля, войны, положение дел ===== */
+/* ===== «Страна»: выезжает слева из-под флага; содержимое в country.js ===== */
 const landOpen = () => document.body.classList.contains('land-open');
 function openLand(on) {
   if (on) { closeWin(); closeInspector(); if (innerWidth < 1700) openChat(false); renderLand(); }
   document.body.classList.toggle('land-open', !!on);
 }
 function renderLand() {
-  const v = $('#landv'), K = S.player_known, top = v.scrollTop; v.textContent = ''; $('#land h2').textContent = rulerOut() ? 'Сенегал без вас' : 'Республика Сенегал';
-  const sec = t => { const d = el('section', 'sitsec'); d.append(el('h6', '', t)); v.append(d); return d; };
-  const h = el('div', 'lhead'); h.append(framed('sarr', 'Измаил Сарр', 'xl')); const pt = el('div', 'lht'); pt.append(el('b', '', 'Измаил Сарр'), el('small', '', rulerTitle())); h.append(pt); v.append(h);
-  if (rulerOut()) { const R = rulerNow(), w = sec('Вас свергли'); [['Когда', fmtDate(R.since)], ['Теперь правит', R.by], ['Вы сейчас', [R.place, R.condition].filter(Boolean).join(', ')], ['Как это было', R.how]].forEach(([a, t]) => { if (t) w.append(relLine(a + ': ' + t, '')); }); }
-  /* чья земля — тем же цветом, что на карте */
-  const sh = frontShare();
-  if (sh != null && sh >= 0.005) { const w = sec('Земля'), e = Math.max(1, Math.round(sh * 100)), b = el('div', 'landbar'), i = el('i'); i.style.width = e + '%'; b.append(i); const t = el('div', 'landkey'); t.append(el('span', 'o', (rulerOut() ? 'Правительство ' : 'За вами ') + (100 - e) + '%'), el('span', 'f', 'За Диа ' + e + '%')); w.append(b, t); }
-  const ws = ourWars();
-  if (ws.length) { const w = sec('Войны'); ws.forEach(x => { const b = el('button', 'sitwar'); b.type = 'button'; b.append(picEl(x.kind === 'civil' ? 'front' : countryPic(x.iso)), el('b', '', x.title), el('span', '', x.enemy)); b.onclick = () => { openLand(false); openWarInfo(x.id); }; w.append(b); }); }
-  const s2 = sec('Положение дел'); (K.situation || []).filter(x => !/^(Казна|Армия|Поддержка|Стабильность)/.test(x.t)).forEach(x => s2.append(relLine(x.t, x.rel)));
-  v.scrollTop = top;
+  const v = $('#landv'), top = v.scrollTop; v.textContent = ''; $('#land h2').textContent = rulerOut() ? 'Сенегал без вас' : 'Республика Сенегал';
+  renderCountry(v); v.scrollTop = top;
 }
 /* ===== «Политика»: большие вопросы страны, по которым Сарр выбирает линию ===== */
 function renderSit(v) {
@@ -1051,6 +1042,7 @@ async function advance() {
     const ost = Array.isArray(r.orders_status) ? r.orders_status : [];
     const CLS = s => /сорван|не выполн|отказ|провал/.test(s) ? 'bad' : /выполн|исполн/.test(s) ? 'ok' : 'mid';
     S.orders_log = (S.orders_log || []).concat(S.pending.map((o, i) => { const x = ost[i] || {}; const st = str(x.status || 'отдан; итог не доложен', 40); return { text: o.text, t: newClock, status: st, note: str(x.note, 160), cls: CLS(st) }; })).slice(-60);
+    countryFromOrders(S.pending, ost, newClock);
     S.pending = [];
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };
@@ -1267,7 +1259,7 @@ function openWarInfo(id) {
   openLand(false);
   const w = ourWars().find(x => x.id === id); if (!w) return;
   openWin(box => {
-    box.append(w.kind === 'civil' ? dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { cut: cutoutFor('mamadou_dia'), col: 'lat', pic: 'front' }) : dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { col: 'lat', pic: countryPic(w.iso) }));
+    box.append(w.kind === 'civil' ? dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { cut: cutoutFor('mamadou_dia'), col: 'lat', pic: '161' }) : dossierHead(w.title, 'Положение на ' + fmtDT(S.clock) + ' · по докладам', { col: 'lat', pic: countryPic(w.iso) }));
     const b = el('div', 'wb');
     const sec = (t) => { const d = el('div', 'wsec'); d.append(el('h3', '', t)); b.append(d); return d; };
     const s1 = sec('Противник');
@@ -1275,8 +1267,9 @@ function openWarInfo(id) {
     if (w.kind === 'civil' && w.share == null) s1.append(el('p', 'dim', 'Линия фронта уточняется: доля занятой земли будет видна после первого хода.'));
     if (w.kind === 'civil' && w.share != null) {
       const prev = S.ui.shareBefore, pct = Math.round(w.share * 1000) / 10, d = prev != null ? Math.round((w.share - prev) * 1000) / 10 : null;
-      s1.append(el('p', '', 'Держат ' + pct + '% территории Сенегала' + (d == null ? '.' : d > 0 ? '; за последний ход заняли ещё ' + d + '%.' : d < 0 ? '; за последний ход наши отбили ' + (-d) + '%.' : '; за последний ход фронт не сдвинулся.')));
-      const bar = el('div', 'sbar'); const fill = el('i'); fill.style.width = Math.min(100, w.share * 100) + '%'; bar.append(fill); s1.append(bar);
+      const e = pct > 0 ? Math.max(1, Math.round(pct)) : 0, bar = el('div', 'landbar'), fill = el('i'), k = el('div', 'landkey'); fill.style.width = e + '%'; bar.append(fill);
+      k.append(el('span', 'o', (rulerOut() ? 'Правительство ' : 'За вами ') + (100 - e) + '%'), el('span', 'f', 'За Диа ' + e + '%')); s1.append(bar, k);
+      if (d) s1.append(el('p', 'dim', d > 0 ? 'За последний ход они заняли ещё ' + d + '% страны.' : 'За последний ход ваши войска вернули ' + (-d) + '% страны.'));
     }
     const s2 = sec('Последние донесения с фронта');
     const ds = S.chat.filter(m => m.kind === 'disp' && /фронт|армии|бригад|отряд|наступ|отход|котёл|окруж|бой|(?<![а-яё])Диа(?![а-яё])/i.test(m.text + ' ' + m.from)).slice(-5).reverse();

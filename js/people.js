@@ -28,7 +28,7 @@ function emptyPost(p) {
   const w = S.pending.find(o => o.post === p.id), b = el('button', 'pt vac' + (w ? ' wait' : '')); b.type = 'button';
   const f = el('span', 'frame'), m = el('span', 'mat'); m.innerHTML = Ic('seat'); f.append(m); b.append(f);
   const t = el('span', 'ptx'); t.append(el('em', '', p.t)); if (w) t.append(el('b', '', npcOf(w.cand) ? npcOf(w.cand).name : ''), el('small', '', 'приказ подписан')); else t.append(el('b', '', 'Назначить')); b.append(t);
-  b.onclick = () => pickPerson(b, p.who.charAt(0).toUpperCase() + p.who.slice(1), candidates(), id => { S.pending = S.pending.filter(o => o.post !== p.id); if (addOrder('Назначить: ' + npcOf(id).name + '. Должность: ' + p.who + '.')) Object.assign(S.pending[S.pending.length - 1], { post: p.id, cand: id }); save(); renderStaff(true); });
+  b.onclick = () => pickPerson(b, p.who.charAt(0).toUpperCase() + p.who.slice(1), candidates(), id => { S.pending = S.pending.filter(o => o.post !== p.id); if (addOrder('Назначить: ' + npcOf(id).name + '. Должность: ' + p.who + '.')) Object.assign(S.pending[S.pending.length - 1], { post: p.id, cand: id }); save(); renderStaff(true); if (landOpen()) renderLand(); });
   return b;
 }
 /* кого можно назначить: свои люди и сеть в Сенегале; сначала те, у кого нет поста */
