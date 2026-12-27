@@ -46,7 +46,7 @@ function renderModeSwitch() {
     const badge = b.querySelector('i'); badge.textContent = n ? n : ''; badge.hidden = !n || m === mode || (mc && mc.seen && mc.seen[m]);
   });
   const inN = Object.values(KP().initiatives || {}).filter(i => i.status === 'new').length, dn = mc ? mc.items.length : 0, sb = $('#sumBtn');
-  if (sb) { sb.textContent = 'Сводка хода' + (dn + inN ? ' · ' + (dn + inN) : ''); sb.classList.toggle('hasnew', !!(dn + inN) && S.turn > 0);   /* до первого хода итога ещё нет — не подсвечивается */ sb.title = dn + ' сдвигов на карте, ' + inN + ' новых входящих'; }
+  if (sb) { sb.innerHTML = Ic('sum'); sb.append('Сводка'); if (dn + inN) sb.append(el('b', '', String(dn + inN))); sb.classList.toggle('hasnew', !!(dn + inN) && S.turn > 0);   /* до первого хода итога ещё нет — не подсвечивается */ sb.dataset.tip = 'Сводка хода|Что сдвинулось на карте за последний ход.|Сдвигов: ' + dn + ', новых входящих: ' + inN + '.'; }
   document.body.classList.toggle('mm-unite', mode === 'unite');
 }
 
@@ -54,11 +54,27 @@ function renderModeSwitch() {
 const MW = { gov: 'правительство', contested: 'спорно', enemy: 'противник', unknown: 'неясно' };
 function ib(tag, cls, txt) { return el(tag, cls, txt); }
 function iHead(box, kindTxt, title, chips) {
-  const h = ib('div', 'ih');
+  const h = ib('div', 'ih'); h.append(picEl(inspPic(title)));
   const t = ib('div', 'it'); t.append(ib('span', 'ik', kindTxt), ib('b', '', title));
   const x = ib('button', 'ix', '×'); x.setAttribute('aria-label', 'Закрыть инспектор'); x.onclick = closeInspector;
   h.append(t, x); box.append(h);
   if (chips && chips.length) { const c = ib('div', 'ichips'); chips.filter(Boolean).forEach(ch => { const s = ib('span', 'chip ' + (ch[1] || ''), ch[0]); c.append(s); }); box.append(c); }
+}
+/* снимок или сцена вверху карточки — по месту и виду объекта */
+function inspPic(title) {
+  const t = (INSP && INSP.type) || '', id = INSP && INSP.id;
+  if (t === 'country') return countryPic(id);
+  if (t === 'city') { const c = (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).find(q => q[0] === title); if (c && c[3] !== 'SEN') return c[4] ? countryPic(c[3]) : countryPic(c[3]); }
+  if (t === 'way') return /желез/i.test(title) ? 'rail' : '133';
+  if (/^(front|zone|control|vector|friction|faction)$/.test(t)) return 'front';
+  if (/^(cell|route|influence|corridor|blind)$/.test(t)) return 'network';
+  if (/^(event61|sit|initiative|pole)$/.test(t)) return pictureFor({ title, iso: 'XXX' });
+  if (/^(summary|diff|inbox|intel)$/.test(t)) return 'desk';
+  if (t === 'xing') return 'river';
+  if (t === 'nprov') { const g = GEO_DATA && GEO_DATA.nprov.find(p => p.id === id); return g ? countryPic(g.iso) : 'savanna'; }
+  if (t === 'marker') { const m = (KP().markers || {})[id]; if (m && m.iso && m.iso !== 'SEN') return countryPic(m.iso); }
+  if (t === 'adm') { const p = GEO_ADM && GEO_ADM.prov.find(x => x.id === id); if (p && p.iso !== 'SEN') return countryPic(p.iso); }
+  return placePic(title);
 }
 function iConfChip(c) { return c == null ? null : [MapView.confWord(c), c >= 0.8 ? 'ok' : c >= 0.55 ? '' : 'weak']; }
 function iRows(box, title, rows) {
@@ -788,7 +804,7 @@ function initMap() {
   $('#map').classList.add('style-color');
   $('#railBtn').onclick = e => { e.stopPropagation(); const on = !$('#map').classList.contains('rail-on'); $('#map').classList.toggle('rail-on', on); $('#railBtn').setAttribute('aria-pressed', on); };
   $('#keyBtn').onclick = e => { e.stopPropagation(); $('#mapkey').hidden = !$('#mapkey').hidden; };
-  document.addEventListener('click', e => { if (!e.target.closest('#mapkey') && e.target.id !== 'keyBtn') $('#mapkey').hidden = true; });
+  document.addEventListener('click', e => { if (!e.target.closest('#mapkey') && !e.target.closest('#keyBtn')) $('#mapkey').hidden = true; });
 }
 /* совместимость со старым кодом окон */
 function hideCard() { }

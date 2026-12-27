@@ -7,18 +7,20 @@
 <meta name="claude:search" content="Нескриптовый политико-военный симулятор о Сенегале начала 1960-х: игрок — Измаил Сарр на следующее утро после переворота. Строгая тёмно-серая штабная карта Западной и всей Африки с плавным масштабом, областями, реками и свободной линией фронта с вклинениями и котлами, которую меняет ИИ-ведущий. Похож на гранд-стратегию с ролевым диалогом.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Alegreya+Sans+SC:wght@500&family=Oswald:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1798390648">
-<link rel="stylesheet" href="css/theme.css?v=1798390648">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Oswald:wght@400;500;600;700&family=PT+Mono&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Marck+Script&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Alegreya+Sans+SC:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1798393743">
+<link rel="stylesheet" href="css/map_extra.css?v=1798393743">
+<link rel="stylesheet" href="css/skin_1961.css?v=1798393743">
+<link rel="stylesheet" href="css/ui.css?v=1798393743">
 </head>
 <body>
 
 <header id="top">
-  <button id="flagBtn" class="flagbtn" title="Страна: Сенегал — окно страны" aria-label="Открыть окно страны"></button>
-  <div class="ctry"><b>Республика Сенегал</b></div>
+  <button id="flagBtn" class="tflag" aria-label="Республика Сенегал: положение дел и курсы" data-tip="Республика Сенегал|Щёлкните: положение дел и курсы страны."></button>
+  <div class="ctry"><b>Республика Сенегал</b><small>Вы — Измаил Сарр, глава страны</small></div>
   <div id="metrics" aria-label="Ключевые показатели"></div>
-  <button id="setBtn" class="gear" title="Настройки: новая игра, шрифт карты, режим разработчика" aria-label="Настройки"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M10.3 2.8h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.8c.1.6.1 1.3 0 1.9l2 1.8-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.8a6 6 0 0 1 0-1.9l-2-1.8 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-  <div id="clock" title="Время идёт только по кнопке «Далее»">
+  <button id="setBtn" class="gear" aria-label="Настройки" data-tip="Настройки|Ключ Gemini, вид карты, новая игра."></button>
+  <div id="clock" data-tip="Игровое время|Стоит на месте, пока вы не нажмёте «Далее».">
     <div id="cdate"></div>
     <div id="ctime"></div>
   </div>
@@ -35,18 +37,14 @@
       <button id="zin" title="Приблизить" aria-label="Приблизить">+</button>
       <button id="zout" title="Отдалить" aria-label="Отдалить">−</button>
     </div>
-    <div class="zcol">
-      <div id="mapmode" class="zseg mode" role="group" aria-label="Режим карты">
-        <button data-m="political" aria-pressed="true">Политика / Фронт<i hidden></i></button>
-        <button data-m="unite" aria-pressed="false">L'Unité<i hidden></i></button>
-      </div>
-      <div class="zrow">
-        <button id="sumBtn" class="zbtn">Сводка хода</button>
-        <button id="newsBtn" class="zbtn">Новости<b id="newsN" hidden></b></button>
-        <button id="railBtn" class="zbtn" title="Режим карты железных дорог" aria-pressed="false">Ж/д</button>
-        <button id="keyBtn" class="zbtn" title="Обозначения" aria-label="Обозначения">?</button>
-      </div>
+    <div id="mapmode" class="zseg mode" role="group" aria-label="Режим карты">
+      <button data-m="political" data-ic="front" aria-pressed="true" data-tip="Политика и фронт|Кто чем владеет и где проходит линия фронта.">Фронт<i hidden></i></button>
+      <button data-m="unite" data-ic="unite" aria-pressed="false" data-tip="Сеть L'Unité|Где у сети люди и кто на них влияет.">L'Unité<i hidden></i></button>
     </div>
+    <button id="railBtn" class="zbtn" data-ic="rail" aria-pressed="false" data-tip="Железные дороги|Показать линии на карте.">Ж/д</button>
+    <button id="sumBtn" class="zbtn" data-ic="sum" data-tip="Сводка хода|Что сдвинулось на карте за последний ход.">Сводка</button>
+    <button id="newsBtn" class="zbtn" data-ic="news" data-tip="Газета|Что происходит в других странах.">Газета<b id="newsN" hidden></b></button>
+    <button id="keyBtn" class="zbtn" data-ic="key" aria-label="Обозначения" data-tip="Обозначения|Что значат цвета и линии на карте.">Знаки</button>
   </div>
   <div id="mapkey" hidden>
     <h6>Территория</h6>
@@ -70,18 +68,18 @@
   <aside id="insp" hidden aria-label="Инспектор"></aside>
 </main>
 
-<button id="chatTab" aria-label="Открыть штаб"><span>Штаб</span><i id="unread" hidden></i></button>
+<button id="chatTab" aria-label="Открыть штаб"><em data-ic="people"></em><span>Штаб</span><i id="unread" hidden></i></button>
 <aside id="chat" aria-label="Штаб">
   <div class="chead">
-    <div class="ctitle">Штаб</div>
-    <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
     <nav id="stabs" aria-label="Разделы штаба">
-      <button type="button" data-t="main">Связь<b></b></button>
-      <button type="button" data-t="sit">Обстановка<b></b></button>
-      <button type="button" data-t="world">Лента мира<b></b></button>
-      <button type="button" data-t="gm" title="Вопрос, совет или жалоба ведущему игры. Персонажи этого не слышат, время не идёт.">Ведущий<b></b></button>
+      <button type="button" data-t="desk" data-ic="telegram" data-tip="Донесения|Итог хода и всё, что вам доложили. Здесь же пишут приказы.">Донесения<b></b></button>
+      <button type="button" data-t="main" data-ic="people" data-tip="Люди|Разговоры: штаб, сеть, противник, другие страны.">Люди<b></b></button>
+      <button type="button" data-t="sit" data-ic="sit" data-tip="Страна|Казна, поддержка, войны и курсы.">Страна<b></b></button>
+      <button type="button" data-t="world" data-ic="news" data-tip="Газета|Что происходит в других странах.">Газета<b></b></button>
+      <button type="button" class="quiet" data-t="gm" data-ic="gm" data-tip="Ведущий|Вопрос или жалоба ведущему игры. Персонажи этого не слышат, время не идёт.">Ведущий<b></b></button>
     </nav>
-    <button id="chatClose" class="cbtn" title="Свернуть штаб (Esc)" aria-label="Свернуть штаб">›</button>
+    <div class="cstate" id="cpause"><i></i><span>время стоит</span></div>
+    <button id="chatClose" class="cbtn" title="Свернуть штаб (Esc)" aria-label="Свернуть штаб">×</button>
   </div>
   <div id="smain">
     <div id="slist" aria-label="Чаты"></div>
@@ -125,30 +123,32 @@
 </div>
 
 <div id="evwin" hidden><div id="evbox" role="dialog" aria-modal="true"></div></div>
-<script src="js/portraits.js?v=1798390648"></script>
+<script src="js/scenes.js?v=1798393743"></script>
+<script src="js/pictures.js?v=1798393743"></script>
+<script src="js/portraits.js?v=1798393743"></script>
 <div id="overlay" hidden><div id="winbox" role="dialog" aria-modal="true"></div></div>
 <aside id="dbg" hidden></aside>
 
-<script src="js/hidden_world.js?v=1798390648"></script>
-<script src="js/data.js?v=1798390648"></script>
-<script src="js/engine.js?v=1798390648"></script>
-<script src="js/world.js?v=1798390648"></script>
-<script src="js/ai.js?v=1798390648"></script>
-<script src="js/local.js?v=1798390648"></script>
-<script src="js/terrain.js?v=1798390648"></script>
-<script src="js/front.js?v=1798390648"></script>
-<script src="js/mapdata.js?v=1798390648"></script>
-<script src="js/cities.js?v=1798390648"></script>
-<script src="js/ops.js?v=1798390648"></script>
-<script src="js/war.js?v=1798390648"></script>
-<script src="js/sitwar.js?v=1798390648"></script>
-<script src="js/interwar.js?v=1798390648"></script>
-<script src="js/worldsim.js?v=1798390648"></script>
-<script src="js/mappatch.js?v=1798390648"></script>
-<script src="js/map.js?v=1798390648"></script>
-<script src="js/states1961.js?v=1798390648"></script>
-<script src="js/inspector.js?v=1798390648"></script>
-<script src="js/llm.js?v=1798390648"></script>
-<script src="js/ui.js?v=1798390648"></script>
+<script src="js/hidden_world.js?v=1798393743"></script>
+<script src="js/data.js?v=1798393743"></script>
+<script src="js/engine.js?v=1798393743"></script>
+<script src="js/world.js?v=1798393743"></script>
+<script src="js/ai.js?v=1798393743"></script>
+<script src="js/local.js?v=1798393743"></script>
+<script src="js/terrain.js?v=1798393743"></script>
+<script src="js/front.js?v=1798393743"></script>
+<script src="js/mapdata.js?v=1798393743"></script>
+<script src="js/cities.js?v=1798393743"></script>
+<script src="js/ops.js?v=1798393743"></script>
+<script src="js/war.js?v=1798393743"></script>
+<script src="js/sitwar.js?v=1798393743"></script>
+<script src="js/interwar.js?v=1798393743"></script>
+<script src="js/worldsim.js?v=1798393743"></script>
+<script src="js/mappatch.js?v=1798393743"></script>
+<script src="js/map.js?v=1798393743"></script>
+<script src="js/states1961.js?v=1798393743"></script>
+<script src="js/inspector.js?v=1798393743"></script>
+<script src="js/llm.js?v=1798393743"></script>
+<script src="js/ui.js?v=1798393743"></script>
 </body>
 </html>

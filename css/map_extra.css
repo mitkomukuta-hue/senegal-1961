@@ -1,0 +1,29 @@
+/* карта: дополнения к style.css (подписи, обводки, значки). Раньше лежали в theme.css */
+#mapwrap{transition:none}
+:root{
+  --bg:#0e1113; --panel:#15191c; --panel2:#1b2024; --panel3:#222830;
+  --line:rgba(255,255,255,.065); --line2:rgba(255,255,255,.11); --line3:rgba(255,255,255,.18);
+  --text:#e7e3d8; --dim:#a0a6a6; --faint:#6f777a;
+  --brass:#d3b46f; --amber:#dcb45c; --olive:#93a87f; --brick:#c9806c; --slate:#8fb0c2;
+  --sans:"Manrope","IBM Plex Sans","Segoe UI",system-ui,Arial,sans-serif;
+  --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+body.map-narrow #mapwrap{right:calc(var(--chatw) + 32px)}
+#map .hovline{fill:none;stroke:#c9cdc6;stroke-width:1.4px;stroke-opacity:.85;vector-effect:non-scaling-stroke;pointer-events:none}
+#map.moving .hovline{display:none}
+#map .annexfill{fill-opacity:1;stroke:rgba(12,14,16,.55);stroke-width:.8px;vector-effect:non-scaling-stroke;pointer-events:none}
+#map .mk .csym{fill:#9aa2a6;stroke:#0c0e10;stroke-width:.8px}
+#map .mk .csym.ring{fill:#15181a;stroke:#c8cdc6;stroke-width:1.3px}
+#map .mk .csym.bigsym{fill:#eef0ec;stroke:#101315;stroke-width:1px}
+#map .lb.l-small{fill:#ffffff;font-weight:700;stroke-width:3px}
+#map .lb-mk.l-big,#map .lb-mk.l-small,#map .lb-mk.l-cap{opacity:.6}
+#map .lb-mk.dim,#map .lb-mk.l-big,#map .lb-mk.l-small,#map .lb-mk.l-cap{opacity:1}
+#map .lb.l-big,#map .lb.l-small{fill:#b9b8b2}
+#map .lb.l-cap{fill:#c9c4b4}
+#map .lb.l-big,#map .lb.l-cap{stroke:#14181a;stroke-width:3.2px}
+#map .lb.l-small{font-size:9px;font-weight:600;stroke:#14181a;stroke-width:2.8px}
+#map .lb-mk.l-big:not(.dim){fill:#cfcec8}
+#map .lb-mk.l-small:not(.dim){fill:#c4c3bd}
+#map .lb-mk.l-cap:not(.dim){fill:#ddd8c8}
+#map .xing.xdead .xx{fill:none;stroke:#d0503c;stroke-width:2px;stroke-linecap:round;paint-order:stroke}
+#map .lb-mk.l-small.l-xing{font-size:10px;font-weight:600;fill:#d9d6cb;stroke:#14181a;stroke-width:3.2px;letter-spacing:.2px}

@@ -1,0 +1,16 @@
+/* ============================================================
+   «Костюм» сценария «Сенегал, 1961»: краски, шрифты, ткань, бумага, кайма.
+   Каркас интерфейса — ui.css, он от эпохи не зависит. Для другого
+   сценария пишется другой такой файл и свой набор картинок
+   (pictures.js и scenes.js), сам каркас не меняется.
+   ============================================================ */
+:root{
+  --ink:#1b1c25; --deep:#1a2030; --indigo:#2b3a5e; --lat:#a9503a; --lat2:#bf644b; --brick2:#6d4234; --ochre:#dba94f; --sand:#d8b277; --cream:#efe6d2; --palm:#3f6b52; --palm2:#4f7f64; --slate2:#66839a;
+  /* главное действие и пометки на бумаге */
+  --main:var(--ochre); --main2:#eabd68; --onmain:#1b1c25; --mark:#7d5a33;
+  --big:'Dela Gothic One','Oswald',Impact,sans-serif; --lab:'Oswald','PT Sans Narrow','Arial Narrow',sans-serif; --head:var(--lab); --read:'PT Serif',Georgia,serif; --type:'PT Mono','Courier New',monospace; --hand:'Marck Script',cursive;
+  --cloth:#1d2333; --sheetbg:linear-gradient(rgba(238,230,212,.72),rgba(238,230,212,.72)),#eee6d4 url(../img/ui/paper.webp);
+  --drop:0 2px 10px rgba(6,8,14,.35); --lift:0 18px 40px rgba(0,0,0,.45);
+  --band:url(../img/ui/band.svg); --grain:url(../img/ui/grain.webp);
+  --i2:var(--ochre);
+}
