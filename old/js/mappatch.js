@@ -635,11 +635,25 @@ function recordMapChanges(items) {
   S.ui.mapChanges = mc;
 }
 
+/* дополнения сюжета внутри одной версии: в идущую партию добавляется то, чего в ней ещё нет */
+function storyUpdate(st) {
+  if ((st.story || 1) >= 2) return st;
+  const F = newGame(), W = st.world_truth, A = st.hidden_world && st.hidden_world.lunite, FA = F.hidden_world && F.hidden_world.lunite;
+  if (W.npcs && !W.npcs.awa) W.npcs.awa = F.world_truth.npcs.awa;
+  W['история'] = Object.assign({}, W['история'], F.world_truth['история']);
+  if (A && FA) {
+    A.exposure = FA.exposure;
+    const c = A.assassination && A.assassination.chosen;
+    if (c && !c.done) { const at = c.at; A.assassination = FA.assassination; A.assassination.chosen.at = at; }
+  }
+  st.story = F.story; return st;
+}
+
 /* миграция сохранений: карта прежних версий заменяется стартовой */
 function migrateState(st) {
   if (!st || !st.world_truth || !st.player_known) return null;
   try { if (typeof npcCleanup === 'function') { npcCleanup(st.world_truth.npcs); npcCleanup(st.player_known.npcs); } } catch (e) { }
-  if (st.v === STATE_VERSION) return st;
+  if (st.v === STATE_VERSION) return storyUpdate(st);
   /* с версии 10 изменён канон старта (глава L'Unité жив, нет выдуманного съезда): старые партии начинаются заново */
   if (st.v < 12) return null;   /* v11: карта контроля по клеткам и живой мир; v12: новый сюжет (Сенгор, Диа, Секу Ба во главе сети) — старые партии несовместимы */
   if (st.v >= 1 && st.v < STATE_VERSION) {

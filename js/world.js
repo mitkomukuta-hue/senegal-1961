@@ -34,7 +34,7 @@ function initHiddenWorld(seed) {
     const b = A.branches[Math.floor(rnd() * A.branches.length)];
     const day = 17 + Math.floor(rnd() * 5), hour = Math.floor(rnd() * 24);
     const chosen = { branch: b.id, at: new Date(Date.UTC(1961, 5, day, hour, 0)).toISOString(), done: false };
-    if (b.id === 'foreign_service') chosen.service = ['Франция (SDECE)', 'США (ЦРУ)', 'Гана (служба Нкрумы)', 'Гвинея', 'Португалия (PIDE)'][Math.floor(rnd() * 5)];
+    if (b.service) chosen.service = b.service;
     if (b.id === 'ai_own') chosen.note = 'ветку придумывает ведущий в момент события и записывает в world_patch.assassination';
     A.chosen = chosen;
   }
