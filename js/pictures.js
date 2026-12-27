@@ -106,3 +106,23 @@ function personPic(p, grp) {
 }
 /* имя газеты в штабе — часть оформления сценария, как и картинки */
 const PAPER_NAME = 'Дакарский вестник';
+
+/* ---------- флаги ----------
+   Один лист img/ui/flags.webp: 12 в ряд, порядок как в FLAG_KEYS. Рисунки 1961 года там, где флаг с тех пор сменился.
+   Зависимая страна показывает флаг метрополии, после независимости — свой. */
+const FLAG_KEYS = 'AFG AGO ALB ARE ARG AUS AUT BEL BEN BFA BGD BGR BHS BLZ BOL BRA BRN BTN BWA CAF CAN CHE CHL CHN CIV CMR COD COG COL COM CPV CRI CUB CYP CZE DDR DEU DJI DNK DOM DZA ECU EGY ESP ETH FIN FJI FRA GAB GBR GHA GIN GMB GNB GNQ GRC GTM GUY HND HTI HUN IDN IND IRL IRN IRQ ISL ISR ITA JAM JOR JPN KEN KHM KOR KWT LAO LBN LBR LBY LKA LSO LUX MAR MDG MEX MLI MMR MNG MOZ MRT MUS MYS NAM NER NGA NIC NLD NOR NPL NZL OMN PAK PAN PER PHL PNG POL PRI PRK PRT PRY QAT ROU RUS RWA SAU SDN SEN SLB SLE SLV SOM SRB STP SUR SWE SWZ SYC TCD TGO THA TLS TTO TUN TUR TWN TZA UGA URY USA VEN VNM VUT YEM ZAF ZWE'.split(' ');
+const FLAG_ROWS = Math.ceil(FLAG_KEYS.length / 12);
+const RULER_ISO = { 'Великобритания': 'GBR', 'Франция': 'FRA', 'Португалия': 'PRT', 'Испания': 'ESP', 'Бельгия': 'BEL', 'ЮАР': 'ZAF', 'Италия': 'ITA', 'Нидерланды': 'NLD' };
+const FLAG_1961 = { SYR: 'EGY', BGD: 'PAK', PNG: 'AUS', TLS: 'PRT', SUR: 'NLD', GRL: 'DNK', NCL: 'FRA', ZWE: 'ZWE' };
+'SGS FLK SLB FJI GUY BHS BLZ JAM TTO VUT ADN'.split(' ').forEach(i => { FLAG_1961[i] = 'GBR'; });
+function flagKey(iso) {
+  const o = ((S.player_known || {}).countries || {})[iso], st = countryStatus(iso); let k = iso;
+  if (iso !== 'ZWE' && st && st[1] && st[0] !== 'independent') k = RULER_ISO[st[1]] || iso; else if (!(o && o.status === 'independent')) k = FLAG_1961[iso] || iso;
+  return FLAG_KEYS.includes(k) ? k : null;
+}
+function flagEl(iso) {
+  const k = flagKey(iso); if (!k) return null;
+  const i = FLAG_KEYS.indexOf(k), e = el('span', 'flg'); e.style.backgroundPosition = (i % 12) / 11 * 100 + '% ' + Math.floor(i / 12) / (FLAG_ROWS - 1) * 100 + '%'; return e;
+}
+/* страна человека: иностранцы несут флаг своей страны */
+const PERSON_ISO = { leroy: 'FRA', bamako: 'MLI', conakry: 'GIN' };

@@ -165,7 +165,7 @@ function openSettings() {
     mf.append(el('p', 'dim', 'Меняется сразу: закройте окно и посмотрите карту.'));
 
     const cr = sec('Фотографии');
-    cr.append(el('p', 'dim', 'Цветные снимки Сенегала, Мали и Ганы 1962 года: ' + PHOTO_BY + '. Взяты с Викисклада (Wikimedia Commons, серия «NSAG – van Dis 5»); мы выправили цвет и обрезали края, обработанные снимки распространяются по той же лицензии. Портреты персонажей и рисунки сделаны для игры.'));
+    cr.append(el('p', 'dim', 'Цветные снимки Сенегала, Мали и Ганы 1962 года: ' + PHOTO_BY + '. Взяты с Викисклада (Wikimedia Commons, серия «NSAG – van Dis 5»); мы выправили цвет и обрезали края, обработанные снимки распространяются по той же лицензии. Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
     const d = sec('Режим разработчика');
     const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = devOn();
     cb.onchange = () => { setDev(cb.checked); closeWin(); openSettings(); };
@@ -534,6 +534,7 @@ function avatar(p) {
   const nid = p.id && (S.world_truth.npcs || {})[p.id] ? p.id : npcIdByName(p.id) || p.id;
   const i = el('i', 'av c-' + (nid ? SIDE_COL[grpOf(nid)] || 'palm' : 'indigo'), p.id ? initials(p.name) : ''); if (!p.id) i.innerHTML = Ic('people');
   const src = cutoutFor(nid);
+  const fi = PERSON_ISO[nid], fl = fi && flagEl(fi); if (fl) { i.classList.add(src ? 'hasflag' : 'flagav'); if (!src) i.textContent = ''; i.append(fl); }
   if (src) { i.classList.add('cutav'); const im = el('img'); im.alt = ''; im.onerror = () => { im.remove(); i.classList.remove('cutav'); }; im.src = src; i.append(im); }
   return i;
 }
@@ -649,7 +650,7 @@ function openCountryChat(iso) {
 }
 function chatAv(c) {
   if (c.p) return avatar(c.p);
-  if (c.grp === 'state') { const i = el('i', 'av flagav'), iso = c.id.slice(2); i.append(picEl(countryPic(iso)), el('span', '', c.name.slice(0, 1))); return i; }
+  if (c.grp === 'state') { const i = el('i', 'av flagav'), iso = c.id.slice(2); i.append(flagEl(iso) || el('b', '', c.name.slice(0, 1))); return i; }
   return icAv(c.ic, c.id === 'disp' ? 'lat' : 'palm');
 }
 function chatOf(id) { return chatList().find(c => c.id === id) || chatList()[0]; }
@@ -751,7 +752,7 @@ function sceneHead(H, c) {
     ids.forEach(id => { const src = cutoutFor(id); if (!src) return; const im = el('img'); im.alt = ''; im.src = src; im.onerror = () => im.remove(); if (c.p) { im.title = 'Открыть карточку'; im.onclick = () => openPerson(c.p); } w.append(im); });
     H.append(w);
   }
-  const t = el('div', 'plate cht'); t.append(el('b', '', c.name), el('small', '', c.sub), el('small', 'chkind', c.p ? 'личный разговор' : g === 'state' ? 'переписка с правительством' : 'общий разговор: слышат все')); H.append(t);
+  const t = el('div', 'plate cht'), fiso = c.p ? PERSON_ISO[c.p.id] : g === 'state' ? c.id.slice(2) : null, nmb = el('b', '', c.name), fl = fiso && flagEl(fiso); if (fl) nmb.prepend(fl); t.append(nmb, el('small', '', c.sub), el('small', 'chkind', c.p ? 'личный разговор' : g === 'state' ? 'переписка с правительством' : 'общий разговор: слышат все')); H.append(t);
 }
 /* донесения: сверху последний итог на бумаге, под ним то, что пришло за этот ход, ниже — прежнее */
 function sumSheet(m) {
