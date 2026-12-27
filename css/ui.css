@@ -218,6 +218,12 @@ body.chat-open #chat{transform:none!important;opacity:1}
 .plink{font:inherit;color:inherit;border:0;border-bottom:1px solid rgba(168,119,44,.7);background:none;padding:0}.plink:hover{color:var(--lat);border-color:var(--lat)}
 .gl{border-bottom:1px dotted currentColor;cursor:help}
 
+/* чей человек: подпись цветом стороны и полоса слева */
+.side{display:inline-block;margin-left:9px;padding:1px 7px 2px;border:1px solid currentColor;border-radius:3px;color:var(--gc);font:500 12.5px/1.25 var(--lab);font-style:normal;letter-spacing:.02em;vertical-align:1px}.msg .mh .side{margin-left:0}
+.drow.s-enemy,.drow.s-foreign{box-shadow:inset -3px 0 0 var(--gcs)}.s-enemy{--gcs:#ea7a55}.s-foreign{--gcs:#93b3c9}
+.wsec .side{color:var(--dim)!important}
+.msg.npc .mh{justify-content:flex-start}.msg.npc .mh .askgm{margin-left:auto}#convhead .cht .chkind{color:var(--ochre);font-size:13.5px}
+.msg .mh time{font:400 13px var(--lab);opacity:.75}.mrole{display:block;margin:-1px 0 3px;font:400 13.5px/1.3 var(--lab);color:var(--dim)}
 /* итог хода */
 .msg{border-radius:0;font:15px/1.5 var(--read);margin-bottom:12px}
 .msg.sum{border:0;border-radius:0;padding:0 0 14px;box-shadow:var(--drop);overflow:hidden}.msg.sum::before{display:none}

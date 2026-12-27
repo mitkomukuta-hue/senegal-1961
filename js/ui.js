@@ -495,7 +495,8 @@ function msgEl(m, opt) {
   } else if (m.kind === 'npc') {
     const from = npcIdByName(m.who);
     if (from && portraitFor(from)) { d.classList.add('face'); const av = avatar({ id: from, name: m.who }); av.classList.add('click'); av.title = 'Профиль'; av.onclick = e => { e.stopPropagation(); miniProfile(from, av); }; d.append(av); }
-    const h = el('div', 'mh', (m.who || 'Штаб') + (m.time ? ' · ' + fmtTime(m.time) : '')); h.append(askBtn(m));
+    const h = el('div', 'mh', m.who || 'Штаб'), tg = sideTag(from), N = from && (S.world_truth.npcs || {})[from]; if (tg) h.append(tg); if (m.time) h.append(el('time', '', fmtTime(m.time))); h.append(askBtn(m));
+    if (N && N.role && m.thr !== from) { d.append(h, el('small', 'mrole', N.role), richText('p', m.text)); return d; }
     d.append(h, richText('p', m.text));
   } else if (m.kind === 'me') {
     d.append(el('div', 'mh', 'Сарр' + (m.to && !opt.thread ? ' → ' + m.to : '') + ' · ' + fmtTime(m.time)), el('p', '', m.text));
@@ -588,6 +589,9 @@ function renderBoard() {
 }
 
 /* строки донесений и новостей */
+/* чей это человек — рядом с именем в донесениях и ответах; о неизвестных ничего не пишем */
+const SIDE_NAME = { own: 'ваш человек', net: "сеть L'Unité", enemy: 'противник', foreign: 'иностранец' };
+function sideTag(id) { const g = id && (S.world_truth.npcs || {})[id] ? grpOf(id) : ''; return SIDE_NAME[g] ? el('i', 'side g-' + g, SIDE_NAME[g]) : null; }
 function dispRow(m, timeOnly) {
   const r = el('div', 'drow t-' + channelIcon(m.channel)); r.tabIndex = 0;
   const nid = npcIdByName(m.from), av = avatar({ id: nid || m.from || '', name: m.from || 'Штаб' });
@@ -595,7 +599,7 @@ function dispRow(m, timeOnly) {
   h.append(ci, el('time', '', timeOnly || String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time)));
   if (m.seq) h.append(pinBtn(m));
   h.append(askBtn(m));
-  const body = el('div', 'db'); body.append(h, el('b', 'dfrom', m.from || 'Штаб'), richText('p', m.text));
+  const body = el('div', 'db'), fr = el('b', 'dfrom', m.from || 'Штаб'), tg = sideTag(nid); if (tg) { fr.append(tg); r.classList.add('s-' + grpOf(nid)); } body.append(h, fr, richText('p', m.text));
   if (m.rel) body.append(relStamp(m.rel));
   if (nid) { av.classList.add('click'); av.title = 'Профиль'; av.onclick = e => { e.stopPropagation(); miniProfile(nid, av); }; }
   r.append(av, body);
@@ -632,7 +636,7 @@ const STATES = [['MRT', 'через посольство в Нуакшоте'], 
 const grpOf = id => { const n = (S.world_truth.npcs || {})[id] || {}; return /внешний/.test(n.faction || '') ? 'foreign' : /прежний режим/.test(n.faction || '') ? 'enemy' : /L.Unit|сети|^молодые/i.test(n.faction || '') ? 'net' : 'own'; };
 const shortName = p => !p.id ? 'Весь штаб' : /^Посланник\s+/.test(p.name) ? p.name.replace(/^Посланник\s+/, '') : /\(/.test(p.name) ? p.name.replace(/\s*\(.*$/, '') : surname(p.name);
 function chatList() {
-  const out = [{ id: 'disp', name: 'Донесения', sub: 'итог хода и сводки', grp: 'top', ic: 'telegram' }, { id: '', name: 'Весь штаб', sub: 'общее совещание', grp: 'top', ic: 'people' }];
+  const out = [{ id: 'disp', name: 'Донесения', sub: 'итог хода и сводки', grp: 'top', ic: 'telegram' }, { id: '', name: 'Весь штаб', sub: 'армия, чиновники и сеть', grp: 'top', ic: 'people' }];
   (S.ui.groups || []).forEach(G => out.push({ id: G.id, name: G.name, sub: G.members.map(m => { const p = rosterList().find(x => x.id === m); return p ? shortName(p) : null; }).filter(Boolean).join(', '), grp: 'group', ic: 'group', G }));
   rosterList().forEach(p => { if (!p.id) return; out.push({ id: p.id, name: p.name, short: shortName(p), sub: p.role || '', grp: grpOf(p.id), p }); });
   STATES.concat((S.ui.xstates || []).filter(i => !STATES.some(x => x[0] === i)).map(i => [i, 'через МИД'])).forEach(([iso, how]) => out.push({ id: 'c:' + iso, name: ctyName(iso), sub: how, grp: 'state', ic: iso.slice(0, 2) }));
@@ -747,7 +751,7 @@ function sceneHead(H, c) {
     ids.forEach(id => { const src = cutoutFor(id); if (!src) return; const im = el('img'); im.alt = ''; im.src = src; im.onerror = () => im.remove(); if (c.p) { im.title = 'Открыть карточку'; im.onclick = () => openPerson(c.p); } w.append(im); });
     H.append(w);
   }
-  const t = el('div', 'plate cht'); t.append(el('b', '', c.name), el('small', '', c.sub)); H.append(t);
+  const t = el('div', 'plate cht'); t.append(el('b', '', c.name), el('small', '', c.sub), el('small', 'chkind', c.p ? 'личный разговор' : g === 'state' ? 'переписка с правительством' : 'общий разговор: слышат все')); H.append(t);
 }
 /* донесения: сверху последний итог на бумаге, под ним то, что пришло за этот ход, ниже — прежнее */
 function sumSheet(m) {
