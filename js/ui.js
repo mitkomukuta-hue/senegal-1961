@@ -680,7 +680,7 @@ function openPerson(p) {
     box.append(b);
   });
 }
-/* донесения: слева — что произошло и что решить, справа — кто что докладывает за этот ход, ниже — прежние дни */
+/* донесения: слева — что произошло и прежние итоги с картинками, справа — что решить и доклады столбиком: сверху новые, ниже прежние по дням */
 function sumSheet(m) {
   const d = el('section', 'hero'), tx = el('div', 'htx');
   tx.append(el('b', 'shl', m.headline || 'Без перемен'), richText('p', m.text));
@@ -693,7 +693,7 @@ function renderDesk(v) {
   const g = el('div', 'desk'), a = el('div', 'dk-a'), b = el('div', 'dk-b'); g.append(a, b); v.append(g);
   if (aiErr) a.append(errCard());
   a.append(el('h6', 'dkh', S.turn ? 'Что произошло' : 'Что происходит')); if (top) a.append(sumSheet(top));
-  if (ask) a.append(el('h6', 'dkh ask', 'Нужно ваше решение'), askCard(ask));
+  if (ask) b.append(el('h6', 'dkh ask', 'Нужно ваше решение'), askCard(ask));
   /* что пришло извне и что сдвинулось: списки открываются на карте */
   const mc = curChanges(), ini = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired'), nw = ini.filter(i => i.status === 'new').length;
   const L = el('div', 'dlinks'), lk = (ic, t, n, fn) => { const x = el('button', 'dlink'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('span', '', t), el('b', '', String(n))); x.onclick = fn; L.append(x); };
@@ -701,15 +701,18 @@ function renderDesk(v) {
   if (mc && mc.items.length) lk('front', 'Изменения на карте', mc.items.length, () => openInspector('diff'));
   if (L.children.length) a.append(L);
   b.append(el('h6', 'dkh', 'Вам докладывают'));
+  const byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y);
   if (!fresh.length) b.append(el('p', 'oempty', 'За этот ход никто не докладывал.'));
-  fresh.sort((x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y)).forEach(m => b.append(dispRow(m)));
-  /* прежние ходы: у трёх последних остаются картинка и начало итога, у более старых — дата и заголовок; внутри — итог и донесения */
-  const old = []; list.slice(0, Math.max(0, ti)).forEach(m => { if (m.kind === 'sum') old.push({ m, d: [] }); else if (old.length) old[old.length - 1].d.push(m); });
+  fresh.sort(byTime).forEach(m => b.append(dispRow(m)));
+  const old = []; list.slice(0, Math.max(0, ti)).forEach(m => { if (m.kind === 'sum') old.push({ m, d: [] }); else if (old.length && m.kind === 'disp') old[old.length - 1].d.push(m); });
   if (!old.length) return;
+  old.reverse();
+  const day = t => fmtDate(t).replace(/ \d{4}$/, '');
+  old.filter(x => x.d.length).forEach(x => { b.append(el('h6', 'dday', day(x.m.time))); x.d.sort(byTime).forEach(m => b.append(dispRow(m))); });
+  /* прежние итоги: картинка, дата, заголовок; нажатие раскрывает текст */
   const o = el('section', 'olddays'); o.append(el('h6', 'dkh', 'Раньше')); g.append(o);
-  old.reverse().forEach((x, k) => { const D = el('details', k < 3 ? 'near' : ''), s = el('summary'); if (k < 3) s.append(picEl(x.m.pic || pictureFor({ title: x.m.headline, text: x.m.text, topic: x.m.topic })));
-    s.append(el('time', '', fmtDate(x.m.time).replace(/ \d{4}$/, '')), el('b', '', x.m.headline || 'Без перемен')); if (x.d.length) s.append(el('i', '', x.d.length + ' ' + plural(x.d.length, 'донесение', 'донесения', 'донесений'))); D.append(s);
-    D.ontoggle = () => { if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); x.d.forEach(m => w.append(dispRow(m))); D.append(w); }; o.append(D); });
+  old.forEach(x => { const D = el('details'), s = el('summary'); s.append(picEl(x.m.pic || pictureFor({ title: x.m.headline, text: x.m.text, topic: x.m.topic })), el('time', '', day(x.m.time)), el('b', '', x.m.headline || 'Без перемен')); D.append(s);
+    D.ontoggle = () => { if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); D.append(w); }; o.append(D); });
 }
 function renderMain(v) {
   const c = curChat(), H = $('#convhead'); H.textContent = ''; H.className = '';
