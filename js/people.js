@@ -9,8 +9,8 @@ const npcOf = id => (S.world_truth.npcs || {})[id];
 const aliveNpc = id => { const n = npcOf(id); return !!n && !n.hidden && n.alive !== false && n.status !== 'мёртв'; };
 /* портрет в рамке: двойной кант и ровное поле, без картинки за спиной */
 function framed(id, name, cls) {
-  const f = el('span', 'frame ' + (cls || '')), src = id === 'sarr' ? cutoutFor('sarr') : cutoutFor(id), m = el('span', 'mat');
-  if (src) { const im = el('img'); im.alt = ''; im.src = src; im.onerror = () => { im.remove(); m.append(el('b', '', initials(name))); }; m.append(im); }
+  const f = el('span', 'frame ' + (cls || '')), real = REAL_PHOTO[id], src = real ? real[0] : cutoutFor(id), m = el('span', 'mat');
+  if (src) { const im = el('img'); im.alt = ''; im.src = src; im.onerror = () => { im.remove(); m.append(el('b', '', initials(name))); }; m.append(im); if (real) { m.classList.add('real'); f.title = real[1]; } }
   else { const fl = PERSON_ISO[id] && flagEl(PERSON_ISO[id]); m.append(fl || el('b', '', initials(name))); if (fl) m.classList.add('isfl'); }
   f.append(m); return f;
 }

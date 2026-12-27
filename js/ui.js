@@ -168,7 +168,7 @@ function openSettings() {
     const cr = sec('Фотографии');
     cr.append(el('p', 'dim', 'Архивные фотографии взяты с Викисклада (Wikimedia Commons). Мы выровняли тон и обрезали края; обработанные снимки распространяются по лицензии оригинала.'));
     const cl = el('details', 'credits'); cl.append(el('summary', '', 'Авторы и лицензии: ' + Object.keys(PHOTOS).length + ' ' + plural(Object.keys(PHOTOS).length, 'снимок', 'снимка', 'снимков')));
-    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cr.append(cl);
+    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cl.append(el('p', 'dim', Object.values(REAL_PHOTO).map(x => x[1]).join('. ') + '.')); cr.append(cl);
     cr.append(el('p', 'dim', 'Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
     const d = sec('Режим разработчика');
     const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = devOn();
@@ -499,7 +499,7 @@ const initials = n => n.split(/\s+/).map(w => w.replace(/[^А-ЯA-ZЁа-яa-zё]
 function avatar(p) {
   const nid = p.id && (S.world_truth.npcs || {})[p.id] ? p.id : npcIdByName(p.id) || p.id;
   const i = el('i', 'av c-' + (nid ? SIDE_COL[grpOf(nid)] || 'palm' : 'indigo'), p.id ? initials(p.name) : ''); if (!p.id) i.innerHTML = Ic('people');
-  const src = cutoutFor(nid);
+  const real = REAL_PHOTO[nid], src = real ? real[0] : cutoutFor(nid); if (real) i.classList.add('real');
   const fi = PERSON_ISO[nid], fl = fi && flagEl(fi); if (fl) { i.classList.add(src ? 'hasflag' : 'flagav'); if (!src) i.textContent = ''; i.append(fl); }
   if (src) { i.classList.add('cutav'); const im = el('img'); im.alt = ''; im.onerror = () => { im.remove(); i.classList.remove('cutav'); }; im.src = src; i.append(im); }
   return i;
