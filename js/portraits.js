@@ -8,7 +8,9 @@
    ============================================================ */
 const PORTRAIT_DIR = 'img/portraits/';
 const PORTRAIT_HEROES = ['sarr', 'diallo', 'mariam', 'sekou_ba', 'fatouma', 'kamara', 'konate', 'toure', 'dieng', 'gaye', 'leroy', 'bamako',
-  'ndao', 'sane', 'sylla', 'badiane', 'fall', 'gomis', 'barry', 'cisse', 'ndiaye', 'mendy', 'thiam', 'mbaye', 'lu_traore', 'lu_mensah', 'lu_diop', 'lu_okafor', 'lu_ako', 'lu_soumare', 'kande', 'keita'];
+  'ndao', 'sane', 'sylla', 'badiane', 'fall', 'gomis', 'barry', 'cisse', 'ndiaye', 'mendy', 'thiam', 'mbaye', 'lu_traore', 'lu_mensah', 'lu_diop', 'lu_okafor', 'lu_ako', 'lu_soumare', 'kande', 'keita',
+  'diouf', 'niang', 'drame', 'carvalho', 'sambou', 'seck_d', 'diagne', 'coly', 'sokhna', 'loum', 'coulibaly', 'faye_m', 'diatta', 'gueye', 'sidibe', 'khoury', 'salle', 'lam', 'danfa', 'talla', 'bertrand', 'whitaker', 'orlov', 'morel', 'jallow', 'lu_oued', 'lu_sidi', 'lu_ngoie', 'lu_tucker', 'lu_hamisi',
+  'kebe', 'wane', 'ndoye', 'mane', 'badji', 'bocoum', 'cissokho', 'dabo', 'kane_t', 'gning', 'faty', 'diakhate', 'sy_n', 'samb', 'mboup', 'thine', 'dieye', 'mbow', 'kone', 'ndiongue', 'diedhiou', 'thiaw', 'tamba', 'danio'];
 /* org: wa — Западная и Чёрная Африка, na — Северная Африка и Сахара, eu — Европа и Америка */
 const PORTRAIT_POOL = [
   {"id": "p001", "sex": "m", "age": 24, "org": "wa", "dress": "army"},
@@ -34,7 +36,25 @@ const PORTRAIT_POOL = [
   {"id": "p021", "sex": "m", "age": 55, "org": "eu", "dress": "suit"},
   {"id": "p022", "sex": "m", "age": 39, "org": "eu", "dress": "army"},
   {"id": "p023", "sex": "m", "age": 34, "org": "eu", "dress": "work"},
-  {"id": "p024", "sex": "f", "age": 41, "org": "eu", "dress": "suit"}
+  {"id": "p024", "sex": "f", "age": 41, "org": "eu", "dress": "suit"},
+  {"id": "p025", "sex": "f", "age": 27, "org": "wa", "dress": "suit"},
+  {"id": "p026", "sex": "f", "age": 38, "org": "wa", "dress": "trad"},
+  {"id": "p027", "sex": "f", "age": 55, "org": "wa", "dress": "suit"},
+  {"id": "p028", "sex": "f", "age": 19, "org": "wa", "dress": "work"},
+  {"id": "p029", "sex": "m", "age": 27, "org": "wa", "dress": "army"},
+  {"id": "p030", "sex": "m", "age": 44, "org": "wa", "dress": "army"},
+  {"id": "p031", "sex": "m", "age": 28, "org": "wa", "dress": "suit"},
+  {"id": "p032", "sex": "m", "age": 53, "org": "wa", "dress": "suit"},
+  {"id": "p033", "sex": "m", "age": 63, "org": "wa", "dress": "work"},
+  {"id": "p034", "sex": "m", "age": 49, "org": "wa", "dress": "trad"},
+  {"id": "p035", "sex": "m", "age": 30, "org": "wa", "dress": "work"},
+  {"id": "p036", "sex": "m", "age": 47, "org": "na", "dress": "suit"},
+  {"id": "p037", "sex": "f", "age": 45, "org": "na", "dress": "trad"},
+  {"id": "p038", "sex": "m", "age": 36, "org": "na", "dress": "trad"},
+  {"id": "p039", "sex": "m", "age": 62, "org": "eu", "dress": "suit"},
+  {"id": "p040", "sex": "m", "age": 44, "org": "eu", "dress": "suit"},
+  {"id": "p041", "sex": "f", "age": 29, "org": "eu", "dress": "work"},
+  {"id": "p042", "sex": "m", "age": 28, "org": "eu", "dress": "army"}
 ];
 
 const PORTRAIT_WORDS = {

@@ -624,7 +624,7 @@ function chatMsgs(id) {
 function chatUnread(id) { const seen = ((S.ui.seen || {}).chats || {})[id] || 0; return chatMsgs(id).filter(m => m.kind !== 'me' && (m.seq || 0) > seen).length; }
 function markChatSeen(id) { S.ui.seen = S.ui.seen || {}; S.ui.seen.chats = S.ui.seen.chats || {}; S.ui.seen.chats[id] = S.msgSeq || 0; }
 /* открыть разговор с человеком, группой или страной */
-function talkTo(id) { closeWin(); S.ui.talkTo = id; staffView = 'main'; openChat(true); renderStaff(); save(); $('#chatin').focus(); }
+function talkTo(id) { closeWin(); if (/^en_/.test(id)) envoyJoin(id.slice(3).toUpperCase()); S.ui.talkTo = id; staffView = 'main'; openChat(true); renderStaff(); save(); $('#chatin').focus(); }
 /* групповые чаты: совещание с несколькими людьми сразу; создаёт игрок или ведущий (конференция по ходу событий) */
 function groupOf(id) { return (S.ui.groups || []).find(G => G.id === id) || null; }
 function makeGroup(name, members) {
@@ -1047,7 +1047,7 @@ async function advance() {
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };
     /* картинка запоминается за итогом и не повторяет картинки восьми прошлых */
-    sm.pic = pictureFor({ title: sm.headline, text: sm.text, topic: sm.topic, day: newClock, avoid: S.chat.filter(m => m.kind === 'sum' && m.pic).slice(-8).map(m => m.pic) }); pushMsg(sm);
+    sm.pic = pictureId(r.picture) || pictureFor({ title: sm.headline, text: sm.text, topic: sm.topic, day: newClock, avoid: recentPics() }); pushMsg(sm);
     /* повторы: одно и то же донесение может прийти дважды — от ведущего и в поступке человека, или ведущий перепишет
        прошлое донесение. Почти совпадающий текст (по словам) с донесениями этого хода и последними 40 не добавляется. */
     const wset = t => new Set(String(t || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(w => w.length > 2));
@@ -1095,7 +1095,7 @@ async function advance() {
       });
     } catch (e) { }
     if (turned) rulerEvent(newClock, r.event);
-    else if (r.event && r.event.title) queueEvent({ t: newClock, picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: (Array.isArray(r.event.options) ? r.event.options : []).slice(0, 4).map(x => ({ label: str(x && (x.label || x), 80) })) });
+    else if (r.event && r.event.title) queueEvent({ t: newClock, pic: pictureId(r.event.picture), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: (Array.isArray(r.event.options) ? r.event.options : []).slice(0, 4).map(x => ({ label: str(x && (x.label || x), 80) })) });
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
     staffView = 'main'; S.ui.talkTo = 'disp';
@@ -1244,7 +1244,7 @@ function ourWars() {
   Object.values(iw).forEach(w => { if (!w || w.ended || (w.a !== 'SEN' && w.b !== 'SEN')) return; const o = w.a === 'SEN' ? w.b : w.a; out.push({ id: 'iw' + o, kind: 'inter', iso: o, title: 'Война: ' + ctyName(o), enemy: ctyName(o), w }); });
   return out;
 }
-function ctyName(iso) { const g = MapView.countryGeom && MapView.countryGeom(iso); return countryLabel(iso, g ? g.name : iso); }
+function ctyName(iso) { if (LAND_NAME[iso]) return LAND_NAME[iso]; const g = MapView.countryGeom && MapView.countryGeom(iso); return countryLabel(iso, g ? g.name : iso); }
 const SWORDS = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4l10 10M4 5l1-1M15 14l-2 2M14 15l4 4M18 19l1.5-1.5"/><path d="M19 4L9 14M20 5l-1-1M9 14l2 2M10 15l-4 4M6 19l-1.5-1.5"/></g></svg>';
 const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z" fill="currentColor"/></svg>';
 function renderWarBar() {

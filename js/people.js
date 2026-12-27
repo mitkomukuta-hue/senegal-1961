@@ -32,7 +32,7 @@ function emptyPost(p) {
   return b;
 }
 /* кого можно назначить: свои люди и сеть в Сенегале; сначала те, у кого нет поста */
-const inCountry = id => !/Бамако|Аккра|Марсель|Лагос|Абиджан|Конакри|Франци|Ницц/.test((npcOf(id) || {}).location || '');
+const inCountry = id => !/Уагадугу|Нуакшот|Леопольдвиль|Фритаун|Момбаса|Батерст|Бамако|Аккра|Марсель|Лагос|Абиджан|Конакри|Франци|Ницц/.test((npcOf(id) || {}).location || '');
 function candidates() {
   return Object.keys(S.world_truth.npcs || {}).filter(id => aliveNpc(id) && ['own', 'net'].includes(grpOf(id)) && inCountry(id) && (npcOf(id) || {}).faction !== 'семья')
     .sort((a, b) => postsOf(a).length - postsOf(b).length);
@@ -71,8 +71,8 @@ function viewPower(v) {
   tier(py, 't0').append(pTile('sarr', { cls: 'big', sub: rulerTitle() }));
   [1, 2].forEach(r => { const d = tier(py, 't' + r, '', r === 1 ? 'Ближний круг' : 'Министерства'); POSTS.filter(p => p.row === r).forEach(p => { const id = postHolder(p.id); if (id) used.add(id); d.append(id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p)); }); });
   const own = Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'own' && !used.has(id));
-  const mil = own.filter(id => /командир|командующ/i.test(npcOf(id).role || '')), kin = own.filter(id => npcOf(id).faction === 'семья'), rest = own.filter(id => !mil.includes(id) && !kin.includes(id));
-  [['Войска', mil], ['Без должности', rest], ['Семья', kin]].forEach(([t, L]) => { if (L.length) { const d = tier(v, 'row', t); L.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); } });
+  const street = id => npcOf(id).faction === 'улица', mil = own.filter(id => /командир|командующ/i.test(npcOf(id).role || '')), kin = own.filter(id => npcOf(id).faction === 'семья'), rest = own.filter(id => !mil.includes(id) && !kin.includes(id));
+  [['Войска', mil], ['Чиновники и специалисты', rest.filter(id => !street(id))], ['Город и деревня', rest.filter(street)], ['Семья', kin]].forEach(([t, L]) => { if (L.length) { const d = tier(v, 'row', t); L.forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); } });
 }
 /* Сарр свергнут: пирамиды власти у него нет, есть те, кто с ним */
 function viewLoyal(v) { const d = tier(v, 'row'); Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'own').forEach(id => d.append(pTile(id, { sub: roleShort(id) }))); }
@@ -98,10 +98,6 @@ function viewEnemy(v) {
   if (h.length) tier(py, 't0').append(pTile(h[0], { cls: 'big', sub: roleShort(h[0]) }));
   const a = tier(py, 't1'); L.filter(id => !h.includes(id)).forEach(id => a.append(pTile(id, { sub: roleShort(id) })));
   const E = S.player_known.enemy || {}, K = el('div', 'know'); (E.assessments || []).forEach(x => { const d = el('div', 'kn'); d.append(el('b', '', x.k), richText('p', x.v), relMeter(x.rel)); K.append(d); }); if (K.children.length) { v.append(el('h6', 'pgh', 'Что о них известно'), K); }
-}
-function viewAbroad(v) {
-  const all = chatList(), d = tier(v, 'row'); all.filter(c => c.grp === 'foreign').forEach(c => d.append(pTile(c.id, { sub: c.sub })));
-  const cg = tier(v, 'pstates', 'Правительства'); all.filter(c => c.grp === 'state').forEach(c => { const b = el('button', 'pst'); b.type = 'button'; b.onclick = () => talkTo(c.id); b.append(flagEl(c.id.slice(2)) || el('i', 'flg none'), el('b', '', c.name)); const n = chatUnread(c.id); if (n) b.append(el('span', 'ub', String(n))); cg.append(b); });
 }
 function viewMeet(v) {
   const d = el('div', 'pmeet'); v.append(d);

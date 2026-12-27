@@ -77,6 +77,7 @@ function applyKnownPatch(p) {
 
 /* общее применение: метрики, карточки, журнал, карта, известное */
 function applyCommon(r, stampISO) {
+  if (typeof envoyScan === 'function') envoyScan(r);
   if (!r || typeof r !== 'object') return;
   const W = S.world_truth, K = S.player_known;
 

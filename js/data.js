@@ -341,7 +341,7 @@ function newGame() {
   ];
 
   return {
-    v: STATE_VERSION, story: 3, clock: t0, turn: 0,
+    v: STATE_VERSION, story: 4, clock: t0, turn: 0,
     ui: { step: 'event', prevKnown: null, mapChanges: null, mapMode: 'political' },
     mapQueue: [],
     world_truth, player_known, hidden_log,
