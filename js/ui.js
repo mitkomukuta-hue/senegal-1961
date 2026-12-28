@@ -71,6 +71,24 @@ function buildTop() {
   $('#flagBtn').innerHTML = flagSVG();
   document.querySelectorAll('[data-ic]').forEach(b => { if (!$('.ic', b)) b.insertAdjacentHTML('afterbegin', Ic(b.dataset.ic)); });
 }
+/* ---------- движение: числа досчитываются, дни листаются ---------- */
+const stillMode = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden;
+/* прежнее значение, если оно изменилось; в новой партии отсчёт с начала */
+function moveOld(k, v) {
+  const turn = S.turn || 0; if (!moveOld.last || turn < moveOld.turn) moveOld.last = {}; moveOld.turn = turn;
+  const L = moveOld.last, was = L[k]; L[k] = v; return was == null || was === v || stillMode() ? null : was;
+}
+function tween(a, b, ms, step, end) { const t0 = performance.now(), f = now => { const p = Math.min(1, (now - t0) / ms); if (p >= 1) return end(); step(a + (b - a) * (1 - Math.pow(1 - p, 3))); requestAnimationFrame(f); }; requestAnimationFrame(f); }
+function floatUp(d, n, u) { n = Math.round(n * 10) / 10; if (!n) return; const f = el('span', 'mfl ' + (n > 0 ? 'up' : 'dn'), (n > 0 ? '+' : '−') + String(Math.abs(n)).replace('.', ',') + (u === '%' ? '' : u)); d.append(f); setTimeout(() => f.remove(), 1700); }
+/* бумага улетает к кнопке раздела */
+function flyPaper(from, to) {
+  if (!from || !to || stillMode() || !from.animate) return; const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), c = from.cloneNode(true); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+  const src = from.querySelector('textarea'), ta = c.querySelector('textarea'); if (src && ta) ta.value = src.value; c.classList.add('flying'); Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' }); document.body.append(c);
+  const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2;
+  c.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-10px) rotate(-1deg)', opacity: 1, offset: .45 }, { transform: `translate(${x}px,${y}px) scale(.08) rotate(6deg)`, opacity: .2 }], { duration: 950, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => { c.remove(); to.classList.remove('got'); void to.offsetWidth; to.classList.add('got'); };
+}
+/* ночь опускается на карту, пока идёт ход; с новым днём её сменяет рассвет */
+function dayNight(k) { const m = $('#mapwrap'); m.classList.remove('dusk', 'dawn'); if (k && !stillMode()) { void m.offsetWidth; m.classList.add(k); if (k === 'dawn') setTimeout(() => m.classList.remove('dawn'), 2300); } }
 function renderTop() {
   rulerUI();
   const K = S.player_known;
@@ -78,7 +96,8 @@ function renderTop() {
     const d = $('#m-' + m.k), v = K.metrics[m.k], note = (K.metric_notes || {})[m.k];
     d.title = [m.tip, note].filter(Boolean).join(' ');
     const prev = S.ui.prevKnown && S.ui.prevKnown[m.k];
-    $('.mv', d).textContent = (note ? '≈\u2009' : '') + Math.round(v) + m.u;
+    const show = x => { $('.mv', d).textContent = (note ? '≈\u2009' : '') + Math.round(x) + m.u; }, was = moveOld(m.k, v);
+    if (was == null) { if (!d.dataset.run) show(v); } else { d.dataset.run = 1; tween(was, v, 900, show, () => { delete d.dataset.run; show(S.player_known.metrics[m.k]); }); floatUp(d, v - was, m.u); }
     const md = $('.md', d), diff = prev == null ? 0 : Math.round(v - prev);
     md.textContent = diff ? (diff > 0 ? '▲' : '▼') + Math.abs(diff) : '';
     md.className = 'md' + (diff > 0 ? ' up' : diff < 0 ? ' dn' : '');
@@ -86,9 +105,10 @@ function renderTop() {
     d.querySelectorAll('.bar i').forEach((b, i) => b.classList.toggle('on', i < n));
     d.classList.toggle('lo', lo); d.classList.toggle('hi', hi);
   });
-  const D = new Date(S.clock), c = $('#cdate'); c.textContent = '';
-  c.append(el('b', '', String(D.getUTCDate())), el('span', '', fmtDate(S.clock).replace(/^\d+\s*/, '')), el('small', '', ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'][D.getUTCDay()]));
-  $('#ctime').textContent = fmtTime(S.clock);
+  const c = $('#cdate'), day = t => { const D = new Date(t); c.textContent = ''; c.append(el('b', '', String(D.getUTCDate())), el('span', '', fmtDate(new Date(t).toISOString()).replace(/^\d+\s*/, '')), el('small', '', ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'][D.getUTCDay()])); $('#ctime').textContent = fmtTime(new Date(t).toISOString()); };
+  const now = Date.parse(S.clock), old = moveOld('clock', now);
+  /* дни пролистываются, как на настольном календаре */
+  if (old == null || old > now) { if (!c.dataset.run) day(now); } else { let last = ''; c.dataset.run = 1; tween(old, now, Math.min(1500, 500 + (now - old) / 864e5 * 90), t => { const k = new Date(t).toISOString().slice(0, 10); if (k === last) { $('#ctime').textContent = fmtTime(new Date(t).toISOString()); return; } last = k; day(t); c.classList.remove('leaf'); void c.offsetWidth; c.classList.add('leaf'); }, () => { delete c.dataset.run; day(Date.parse(S.clock)); }); }
 }
 
 
@@ -895,6 +915,7 @@ function prefill(text, to) {
   const i = $('#chatin'); i.value = text; i.focus(); i.setSelectionRange(text.length, text.length);
 }
 function setBusy(on, label) {
+  if (on !== busy && /ход|Gemini: /.test(label || dayNight.on || '')) { dayNight.on = on ? 'ход' : ''; dayNight(on ? 'dusk' : 'dawn'); }
   busy = on; setBusy.label = on ? (label || 'ведущий думает…') : '';
   $('#nextBtn').disabled = on; $('#chatsend').disabled = on;
   $('#tseg').classList.toggle('dis', on); $('#nextBtn').classList.toggle('busy', on); $('#nextBtn span').textContent = on ? 'Идёт ход' : 'Далее';
@@ -1106,7 +1127,7 @@ async function advance() {
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
     staffView = 'main'; S.ui.talkTo = 'disp';
-    hideCard(); renderAll(true); openChat(true); renderStaff(); renderPending(); renderChips(); showNextEvent();
+    hideCard(); renderAll(true); openChat(true); renderStaff(); renderPending(); renderChips(); setTimeout(showNextEvent, stillMode() ? 0 : 1300);   /* сначала видно, как наступил новый день и что изменилось */
     if (debugOn) renderDebug();
   } catch (e) {
     /* ход не состоялся: всё возвращается как было до нажатия «Далее» */
@@ -1301,13 +1322,14 @@ function showNextEvent() {
   opts.slice(0, 4).forEach(o => {
     const bt = choiceBtn(o, opts.length > 1 ? r.children.length + 1 : 0);
     bt.onclick = () => {
+      if (box.classList.contains('done')) return; box.classList.add('done'); bt.classList.add('picked');
       S.ev_queue.shift();
       if (o.act === 'new') { S = newGame(); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
       else if (o.act === 'image') { imageAnswer(o.i); renderTop(); }
       else if (choiceAct(o)) { }
       else if (!o.act && (opts.length > 1 || o.order)) addChoice('Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label), o);
       if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40);
-      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); renderStaffTabs(); if (/^(goals|circle|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; if (o.seat) seatOpen = o.seat; renderLand(); } else if (o.goal != null) openGoal(o.goal); } showNextEvent(); }, 260);
+      const w = $('#evwin'); setTimeout(() => w.classList.remove('in'), 240); setTimeout(() => { w.hidden = true; box.classList.remove('done'); save(); renderBoard(); renderStaffTabs(); if (/^(goals|circle|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; if (o.seat) seatOpen = o.seat; renderLand(); } else if (o.goal != null) openGoal(o.goal); } showNextEvent(); }, 500);
     };
     r.append(bt);
   });

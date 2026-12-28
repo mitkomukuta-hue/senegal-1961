@@ -84,7 +84,7 @@ function renderOrders(v) {
   const chk = () => { go.disabled = busy || S.pending.length >= 12 || i.value.trim().length < 4 || i.value.trim() === D.pre.trim() || /…/.test(i.value); };
   i.oninput = () => { OB.own = true; OB.text = i.value; chk(); }; i.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!go.disabled) go.click(); } };
   go.onclick = () => {
-    const t = i.value.trim(); if (!addOrder(t)) return;
+    const t = i.value.trim(); if (!addOrder(t)) return; flyPaper(go.closest('.obf').parentElement, $('#stabs [data-t=orders]'));
     /* назначение помнит, о ком и о каком посте речь: пустое кресло в пирамиде покажет, что приказ подписан */
     const c = OB.v.cand && Object.keys(S.world_truth.npcs).find(id => npcOf(id).name === OB.v.cand), p = POSTS.find(x => x.who === OB.v.post); if (c && p) Object.assign(S.pending[S.pending.length - 1], { post: p.id, cand: c });
     OB = newOB(D.id); save(); redraw();

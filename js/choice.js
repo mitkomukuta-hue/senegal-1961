@@ -92,7 +92,7 @@ function letterFor(ask) {
 function openLetter(m) {
   const L = m.letter; m.letterRead = m.letterRead || S.clock; save();
   openWin(box => {
-    box.append(winHead('Письмо', L.from)); const b = el('div', 'wb lt'), r = el('div', 'brow'), a = el('button', 'act main', 'Ответить'); a.type = 'button';
+    box.classList.add('unfold'); setTimeout(() => box.classList.remove('unfold'), 900); box.append(winHead('Письмо', L.from)); const b = el('div', 'wb lt'), r = el('div', 'brow'), a = el('button', 'act main', 'Ответить'); a.type = 'button';
     L.text.split(/\n+/).filter(Boolean).forEach(p => b.append(richText('p', p))); a.onclick = () => { closeWin(); writeOrder('Ответить на письмо (' + L.from + '): '); }; r.append(a); b.append(r); box.append(b);
   });
   renderStaff(true);

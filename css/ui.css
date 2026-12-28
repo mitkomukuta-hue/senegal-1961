@@ -569,3 +569,23 @@ body.kbd :is(input,textarea){scroll-margin:12px 0 66px}
 .evopt .ev-more,.evopt .ev-in,.evopt .ev-x,.evopt .me-eff{padding-left:0!important}.evopt .ev-more{padding:0}
 @media (max-width:700px){.faces{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}}
 .dfoot{flex-wrap:wrap;row-gap:6px}.drow .dh{flex-wrap:wrap}.drow .dw{flex:1 1 130px}.drow .rel3{max-width:100%}
+
+/* ===== движение: только сдвиг и прозрачность, чтобы не тормозило на планшете ===== */
+@keyframes leaf{from{transform:translateY(-70%);opacity:0}}#cdate{overflow:hidden}#cdate.leaf b{animation:leaf .16s ease-out}
+.metric{position:relative}.mfl{position:absolute;left:46px;top:14px;z-index:3;font:600 17px/1 var(--lab);pointer-events:none;animation:mfl 1.6s ease-out both}.mfl.up{color:#8fc39a}.mfl.dn{color:#ec8f74}
+@keyframes mfl{0%{opacity:0;transform:translateY(16px)}25%{opacity:1}100%{opacity:0;transform:translateY(-13px)}}
+#mapwrap::before{content:'';position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:linear-gradient(100deg,rgba(9,12,30,.5),rgba(9,12,30,.72))}
+#mapwrap.dusk::before{opacity:1;transition:opacity 2.6s ease}
+#mapwrap.dawn::before{background:linear-gradient(100deg,rgba(236,158,74,0),rgba(236,158,74,.42) 60%,rgba(214,96,58,.5));animation:dawn 2.2s ease-out both}
+@keyframes dawn{from{opacity:1}to{opacity:0}}
+@keyframes sunup{from{transform:translateY(42%);opacity:.4}}#nextBtn:not(:disabled) .sun svg{animation:sunup .9s cubic-bezier(.2,.8,.3,1)}
+@keyframes slowzoom{from{transform:scale(1.09)}}#evwin.in #evbox>.pic>:is(img,svg){animation:slowzoom 7s ease-out both}#evbox>.pic{overflow:hidden}
+#evwin.in .evbody>:is(.evdate,h2,p){animation:rise .5s var(--ease) .12s both}#evwin.in .evbody>h2{animation-delay:.2s}#evwin.in .evbody>p{animation-delay:.3s}
+#evwin.in .evopts>.evopt{animation:rise .42s var(--ease) .42s both}#evwin.in .evopt:nth-child(2){animation-delay:.5s}#evwin.in .evopt:nth-child(3){animation-delay:.58s}#evwin.in .evopt:nth-child(4){animation-delay:.66s}
+#evbox.done .evopt{pointer-events:none;opacity:.25!important;transition:opacity .2s}#evbox.done .evopt.picked{opacity:1!important;border-color:var(--main)}#evbox.done .picked>i{background:var(--main);color:var(--onmain)}#evbox.done .evopt{animation:none!important}
+@keyframes unfold{from{transform:perspective(1400px) rotateX(-70deg);opacity:0}60%{opacity:1}}#winbox.unfold{transform-origin:50% 0;animation:unfold .75s cubic-bezier(.2,.8,.25,1)}
+@keyframes inkline{from{opacity:0}}#winbox.unfold .lt p{animation:inkline .6s ease .45s both}#winbox.unfold .lt p:nth-child(n+3){animation-delay:.65s}
+.flying{position:fixed!important;z-index:90;margin:0!important;pointer-events:none;box-sizing:border-box;box-shadow:var(--lift)}.flying .sign{animation:signit .4s ease-out both}@keyframes signit{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -10% -20% 0)}}
+@keyframes got{40%{transform:scale(1.22)}}#stabs button.got svg{animation:got .4s ease-out}
+@keyframes grow{from{transform:scaleX(0)}}:is(#landv,#sview).enter :is(.me-bar,.i-bar,.o-way)>i:not(.them){transform-origin:0 50%;animation:grow .9s var(--ease) .15s both}#landv.enter .o-way>i.them{transform-origin:100% 50%;animation:grow .9s var(--ease) .15s both}
+@media (hover:hover){:is(.hero,.odin,.pcard,.pn,.olddays details) .pic>:is(img,svg){transition:transform .9s var(--ease)}:is(.hero,.pcard,.pn,.olddays details):hover .pic>:is(img,svg){transform:scale(1.045)}.hero .pic,.olddays .pic,.pn .pic{overflow:hidden}}
