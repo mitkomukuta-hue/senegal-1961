@@ -30,8 +30,8 @@ body.map-narrow #mapwrap{right:calc(var(--chatw) + 32px)}
 
 /* ============================================================
    Стиль карты «1961» (mst-8): карта теми же красками, что кнопки и меню.
-   Море — ткань панелей, свои — пальма, противник — латерит, подписи и линии —
-   кремовые, охра — только столица и выбранное. Цвета стран — skinTone в mapdata.js.
+   Море — ткань панелей, свои — охра, противник — латерит, подписи и линии —
+   кремовые, столица — звезда. Цвета стран — skinTone в mapdata.js.
    ============================================================ */
 html.mst-8 #mapwrap{background:#151b29}
 html.mst-8 #map.style-color .ocean{fill:#182032}
@@ -61,4 +61,4 @@ html.mst-8 #map .mk .csym,html.mst-8 #map .ctx.city .csym{fill:#d9cfba;stroke:#1
 html.mst-8 #map .mk .csym.bigsym,html.mst-8 #map .ctx.city .csym.bigsym{fill:#f3ead6}
 /* ткань: то же зерно, что на картинках */
 html.mst-8 #mapwrap::after{content:'';position:absolute;inset:0;pointer-events:none;background:var(--grain);opacity:.16}
-html.mst-8 #mapkey .sw-own{background:#6a8a5f}html.mst-8 #mapkey .sw-enemy{background:#a5513c}html.mst-8 #mapkey .sw-afront{background:#efe6d2!important}
+html.mst-8 #mapkey .sw-own{background:#c9983f}html.mst-8 #mapkey .sw-enemy{background:#a5513c}html.mst-8 #mapkey .sw-afront{background:#efe6d2!important}
