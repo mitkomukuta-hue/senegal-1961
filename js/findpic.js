@@ -32,16 +32,23 @@ function wantPic(find, fb) {
 
 /* ---------- отбор ---------- */
 const FIND_FREE = /^(CC0|CC BY(-SA)? \d|Public domain|PDM|No restrictions|Attribution$)/i;
-const FIND_BAD = /\b(maps?|plans?|stamps?|coins?|banknotes?|logos?|emblem|coat of arms|flags?|diagram|chart|poster|cartoon|caricature|drawing|painting|engraving|lithograph|sketch|signature|autograph|graves?|tombs?|cemetery|plaque|statue|bust|monument|memorial|museum|replica|reenactment|book|cover|page|newspaper|clipping|letter|document|manuscript|patent|specimen|herbarium|x-ray|corpse|nude|naked|screenshot|colou?ri[sz]ed)\b/i;
+const FIND_BAD = /\b(maps?|plans?|stamps?|coins?|banknotes?|logos?|emblem|coat of arms|flags?|diagram|chart|poster|cartoon|caricature|drawings?|paintings?|engraving|lithograph|sketch|signature|autograph|graves?|tombs?|cemetery|plaque|statue|bust|monument|memorial|museum|replica|reenactment|book|cover|page|newspaper|clipping|letter|document|manuscript|patent|specimen|herbarium|x-ray|corpse|nude|naked|screenshot|colou?ri[sz]ed)\b/i;
 /* жуки и растения из гербариев: латинское имя, автор и год */
 const FIND_BUG = /^[A-Z][a-z]+ [a-z]{4,}(?: [a-z]{4,})?,? \(?[A-Z][a-z]+.*\d{4}|\b(?:holotype|syntype|paratype|sp\. nov)\b/;
 /* в запросе «Africa», а в подписи страна или город */
 const FIND_AFRICA = /africa|afrika|afrique|senegal|dakar|mali\b|bamako|guinea|conakry|ivory coast|abidjan|ghana|accra|nigeria|lagos|togo|dahomey|benin|niger\b|upper volta|burkina|cameroon|gabon|congo|katanga|leopoldville|kinshasa|angola|rhodesia|zambia|kenya|nairobi|uganda|tanganyika|tanzania|zanzibar|ethiopia|addis|somalia|sudan|khartoum|egypt|cairo|libya|tunis|algeri|morocc|casablanca|mauritania|gambia|sierra leone|liberia|chad\b|madagascar|mozambique/i;
+/* событие в Сенегале или у соседей: широкий запрос «Africa» не должен привести вокзал в Египте */
+const FIND_WEST = /west africa|afrique occidentale|senegal|dakar|saint-louis|thies|kaolack|ziguinchor|casamance|mali\b|bamako|guinea|conakry|ivory coast|abidjan|ghana|accra|nigeria|lagos|togo|lome|dahomey|benin|niger\b|niamey|upper volta|burkina|ouagadougou|mauritania|nouakchott|gambia|bathurst|sierra leone|freetown|liberia|monrovia|cameroon/i;
+/* запрос английский, а подписи к снимкам Западной Африки часто французские */
+const FIND_FR = { soldier: 'soldat|militaire', army: 'armee|troupes|soldat', railway: 'chemin de fer|railroad|locomotive|\\bgare\\b', train: 'chemin de fer|locomotive', school: 'ecole|lycee', market: 'marche', hospital: 'hopital|dispensaire|clinic', harvest: 'recolte', peanut: 'arachide|groundnut', groundnut: 'arachide|peanut', boat: 'bateau|pirogue|canoe', harbour: '\\bport\\b|harbor', bridge: '\\bpont\\b', parliament: 'assemblee|national assembly', independence: 'independance', mosque: 'mosquee', church: 'eglise|cathedral', police: 'gendarme', factory: 'usine', well: 'puits', road: 'route', street: '\\brue\\b', fish: 'peche|pecheur', fishermen: 'pecheur', minister: 'ministre', president: 'president' };
+const findHas = (text, w) => text.includes(w) || !!FIND_FR[w] && new RegExp(FIND_FR[w]).test(text);
+/* на снимке прежде всего люди: годится, только если ведущий просил людей */
+const FIND_FOLK = /\b(wom[ae]n|m[ae]n|girls?|boys?|child(ren)?|people|famil(y|ies)|portrait|femmes?|hommes?|garcons?|filles?|enfants?|africain|dresses)\b/i;
 const findTokens = q => q.toLowerCase().split(/[ -]/).filter(w => w.length > 3).map(w => w.replace(/^african$/, 'africa').replace(/(ies|es|s|ing)$/, ''));
 const findText = (m, k, n) => { const d = document.createElement('div'); d.innerHTML = '<template></template>'; const t = d.firstChild; t.innerHTML = String((m[k] || {}).value || ''); return t.content.textContent.replace(/\s+/g, ' ').trim().slice(0, n); };
 const findYear = s => { const y = (String(s).match(/\b(?:18|19|20)\d\d\b/g) || []).map(Number); return y.length ? Math.max(...y) : 0; };
 /* снимок годится: свободная лицензия, снят в 1945 году или позже и не позднее чем через 8 лет после событий партии, это фотография, а не карта */
-function findPick(pages, q, used, year) {
+function findPick(pages, q, used, year, west) {
   const words = findTokens(q), need = words.length > 3 ? words.length - 1 : words.length; let best = null;
   pages.forEach(p => {
     const i = (p.imageinfo || [])[0]; if (!i || used.has(p.title) || !/^image\/(jpeg|png|tiff|webp)$/.test(i.mime || '')) return;
@@ -49,7 +56,10 @@ function findPick(pages, q, used, year) {
     if (!FIND_FREE.test(lic) || FIND_BAD.test(name) || FIND_BAD.test(about.slice(0, 120))) return;
     /* у старых снимков, выложенных недавно, год съёмки стоит в названии, а в дате — год загрузки */
     const y0 = findYear(findText(m, 'DateTimeOriginal', 60)), yt = findYear(name), y = y0 > year + 8 && yt ? yt : y0, r = i.width / i.height; if (y < 1945 || y > year + 8 || i.width < 600 || r < .95 || r > 2.3 || !i.thumburl) return;
-    const all = (name + ' ' + about).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), hit = words.filter(w => w === 'africa' ? FIND_AFRICA.test(all) : all.includes(w)).length; if (!hit || hit < need || FIND_BUG.test(name)) return;
+    const all = (name + ' ' + about).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), hit = words.filter(w => w === 'africa' ? FIND_AFRICA.test(all) : findHas(all, w)).length; if (!hit || hit < need || FIND_BUG.test(name)) return;
+    /* сам предмет назван в подписи к снимку, а не где-то в длинном описании; главное в кадре — он, а не случайные люди */
+    const plain = name.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), what = words.find(w => !FIND_AFRICA.test(w)); if (what && !findHas(plain.toLowerCase(), what)) return;
+    if (FIND_FOLK.test(plain) && !FIND_FOLK.test(q)) return; if (west && !FIND_WEST.test(all)) return;
     const s = hit / words.length * 10 - Math.abs(y - year) * .25 - (p.index || 50) * .06 + (r > 1.2 ? 1 : 0);
     if (!best || s > best.s) best = { s, title: p.title, u: i.thumburl, pg: i.descriptionurl, y, lic, by: findText(m, 'Artist', 80) || 'автор неизвестен', t: name.slice(0, 120) };
   });
@@ -80,8 +90,8 @@ function findNext(wait) {
   (async () => {
     const used = new Set(Object.values(F).map(f => f.f).filter(Boolean)), year = +String(st.clock || '1961').slice(0, 4);
     /* x.k — с какого запроса продолжить, если Викисклад попросил подождать */
-    const L = findSteps(x.q, year);
-    for (let k = x.k || 0; k < L.length; k++) { x.k = k; if (k) await findPause(700); const b = findPick(await findAsk(L[k][1]), L[k][0], used, year); if (b) return b; }
+    const L = findSteps(x.q, year), west = x.q.some(q => FIND_WEST.test(q));
+    for (let k = x.k || 0; k < L.length; k++) { x.k = k; if (k) await findPause(700); const b = findPick(await findAsk(L[k][1]), L[k][0], used, year, west); if (b) return b; }
     return null;
   })().then(b => {
     if (b) Object.assign(x, { st: 'ok', f: b.title, u: b.u, pg: b.pg, y: b.y, lic: b.lic, by: b.by, t: b.t }); else x.st = 'no';
