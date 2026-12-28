@@ -26,7 +26,7 @@ const seatMan = id => { const c = circleNow().seats[id]; return c && aliveNpc(c.
 /* личное место можно дать и родным, и друзьям: это не должность в государстве. Тётя живёт за линией фронта */
 function circleFolk() {
   const busyId = SEATS.map(s => (seatMan(s.id) || {}).id);
-  return Object.keys(S.world_truth.npcs || {}).filter(id => aliveNpc(id) && !busyId.includes(id) && inCountry(id) && (['own', 'net'].includes(grpOf(id)) || npcOf(id).faction === 'семья' && id !== 'aunt'));
+  return Object.keys(S.world_truth.npcs || {}).filter(id => id !== 'aunt' && aliveNpc(id) && !busyId.includes(id) && inCountry(id) && (['own', 'net'].includes(grpOf(id)) || npcOf(id).faction === 'семья');
 }
 const remember = (id, t) => { const n = npcOf(id); if (n) n.memory = (n.memory || []).concat([{ t: S.clock, text: t }]).slice(-40); };
 function seatPut(seat, id) {
