@@ -168,9 +168,9 @@ function openSettings() {
     const cr = sec('Фотографии');
     cr.append(el('p', 'dim', 'Архивные фотографии взяты с Викисклада (Wikimedia Commons). Мы выровняли тон и обрезали края; обработанные снимки распространяются по лицензии оригинала.'));
     /* снимки людей: и те, что уже на экране, и будущие главы стран, чья пачка ещё не загружена */
-    const who = [...new Set(Object.values(REAL_PHOTO).map(x => x[1]).concat(LEADERS.map(l => l[6]).filter(Boolean)))], shots = Object.keys(PHOTOS).length + who.length;
+    const who = [...new Set(Object.values(REAL_PHOTO).map(x => x[1]).concat(LEADERS.map(l => l[6]).filter(Boolean)))], shots = Object.keys(PHOTOS).length + who.length + foundCredits().length;
     const cl = el('details', 'credits'); cl.append(el('summary', '', 'Авторы и лицензии: ' + shots + ' ' + plural(shots, 'снимок', 'снимка', 'снимков')));
-    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cl.append(el('p', 'dim', who.join('. ') + '.')); cr.append(cl);
+    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cl.append(el('p', 'dim', who.join('. ') + '.')); const fnd = foundCredits(); if (fnd.length) { const x = el('p', 'dim'); x.append(el('b', '', 'Найдены по ходу партии. ')); fnd.forEach((f, i) => { const l = el('a', '', findCredit(f)); l.href = /^https:\/\/commons\.wikimedia\.org\//.test(f.pg || '') ? f.pg : 'https://commons.wikimedia.org/'; l.target = '_blank'; l.rel = 'noopener noreferrer'; x.append(i ? '; ' : '', l); }); cl.append(x); } cr.append(cl);
     cr.append(el('p', 'dim', 'Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
     const d = sec('Режим разработчика');
     const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = devOn();
@@ -1048,7 +1048,7 @@ async function advance() {
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };
     /* картинка запоминается за итогом и не повторяет картинки восьми прошлых */
-    sm.pic = pictureId(r.picture) || pictureFor({ title: sm.headline, text: sm.text, topic: sm.topic, day: newClock, avoid: recentPics() }); pushMsg(sm);
+    sm.pic = wantPic(r.find, pictureId(r.picture) || pictureFor({ title: sm.headline, text: sm.text, topic: sm.topic, day: newClock, avoid: recentPics() })); pushMsg(sm);
     /* повторы: одно и то же донесение может прийти дважды — от ведущего и в поступке человека, или ведущий перепишет
        прошлое донесение. Почти совпадающий текст (по словам) с донесениями этого хода и последними 40 не добавляется. */
     const wset = t => new Set(String(t || '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9]+/).filter(w => w.length > 2));
@@ -1096,7 +1096,7 @@ async function advance() {
       });
     } catch (e) { }
     if (turned) rulerEvent(newClock, r.event);
-    else if (r.event && r.event.title) queueEvent({ t: newClock, pic: pictureId(r.event.picture), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: (Array.isArray(r.event.options) ? r.event.options : []).slice(0, 4).map(x => ({ label: str(x && (x.label || x), 80) })) });
+    else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: (Array.isArray(r.event.options) ? r.event.options : []).slice(0, 4).map(x => ({ label: str(x && (x.label || x), 80) })) });
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
     staffView = 'main'; S.ui.talkTo = 'disp';

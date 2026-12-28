@@ -57,13 +57,13 @@ const goalOf = id => MAIN_GOALS.find(g => g.id === id);
 function goalsNow() {
   const st = S.world_truth.state = S.world_truth.state || {};
   if (!st.goals) st.goals = { main: null, side: (S.turn || 0) < 3 ? START_SIDE.map(x => Object.assign({ state: 'offer', progress: 0, note: '', at: S.clock }, clone(x))) : [], past: [] };
-  st.goals.side.concat(st.goals.past).forEach(x => { if (!PHOTOS[x.pic]) x.pic = goalPhoto(x, st.goals.side); });
+  st.goals.side.concat(st.goals.past).forEach(x => { if (!isShot(x.pic)) x.pic = goalPhoto(x, st.goals.side); });
   return st.goals;
 }
 /* у цели всегда настоящий снимок, рисунок не годится: сначала главная цель и подбор по смыслу, потом виды Дакара */
 function goalPhoto(x, side) {
   const g = goalOf(x.id); if (g) return g.pic;
-  const used = (side || []).map(s => s.pic), day = String(x.at || S.clock), avoid = used.slice();
+  const used = (side || []).map(s => libPic(s.pic)), day = String(x.at || S.clock), avoid = used.slice();
   for (let i = 0; i < 6; i++) { const id = pictureFor({ title: x.title, text: x.text || x.note, day, avoid }); if (PHOTOS[id]) return id; avoid.push(id); }
   return ['141', 'v5130', '190', '133', '140', 'e20_025'].find(k => !used.includes(k)) || '141';
 }
@@ -108,7 +108,7 @@ function applyGoals(u, from, at) {
       if (x.done === true) { if (was >= 60 && goalDays(M.since, at) >= 14) winGoal(G, g, at, txt(x.note, 500)); else M.progress = Math.max(M.progress, Math.min(90, was + 25)); }
     }
   }
-  const pics = x => { const id = pictureId(x.pic); return PHOTOS[id] ? id : goalPhoto({ title: x.title, text: x.text, at }, G.side); };
+  const pics = x => { const id = pictureId(x.pic); return wantPic(x.find, PHOTOS[id] ? id : goalPhoto({ title: x.title, text: x.text, at }, G.side)); };
   (Array.isArray(u.side) ? u.side : []).slice(0, 8).forEach(x => {
     if (!x || typeof x !== 'object') return;
     const id = txt(x.id, 32), s = G.side.find(s => s.id === id);
@@ -116,7 +116,7 @@ function applyGoals(u, from, at) {
       const title = txt(x.title, 60), key = title.toLowerCase(), text = txt(x.text, 260);
       if (!id || !title || !text || (x.op && x.op !== 'offer') || G.side.filter(s => s.state === 'offer').length >= SIDE_OFFERS) return;
       if (G.side.concat(G.past).some(s => s.id === id || String(s.title || '').toLowerCase() === key)) return;
-      G.side.push({ id, title, text, pic: pics({ pic: x.pic, title, text }), reward: sideReward(x.reward), until: /^\d{4}-\d\d-\d\d$/.test(x.until || '') && x.until > at.slice(0, 10) ? x.until : undefined, state: 'offer', progress: 0, note: '', at });
+      G.side.push({ id, title, text, pic: pics({ pic: x.pic, find: x.find, title, text }), reward: sideReward(x.reward), until: /^\d{4}-\d\d-\d\d$/.test(x.until || '') && x.until > at.slice(0, 10) ? x.until : undefined, state: 'offer', progress: 0, note: '', at });
       return;
     }
     if (x.progress != null && isFinite(+x.progress)) s.progress = Math.round(clamp(+x.progress, 0, 99));

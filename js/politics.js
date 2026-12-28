@@ -115,8 +115,7 @@ function applyCourses(list, at) {
     }
     if (c.status) o.status = polTxt(c.status, 60); if (c.note) o.note = polTxt(c.note, 240);
     if (c.cat && POL_CATS.some(x => x[0] === c.cat)) o.cat = c.cat;
-    if (c.picture && !D) { const p = pictureId(c.picture); if (p) o.pic = p; }
-    if (!D && !o.pic) o.pic = pictureFor({ title: o.title, text: o.note });
+    if (!D && (c.picture || c.find || !o.pic)) o.pic = wantPic(c.find, pictureId(c.picture) || libPic(o.pic) || pictureFor({ title: o.title, text: o.note }));
     const op = polOpts(c.options); if (op.length > 1) o.options = op;
     if (c.hot != null) { if (c.hot) o.hot = true; else delete o.hot; }
     o.upd = at; S.ui.polNew = (S.ui.polNew || []).filter(x => x !== id).concat(id);
@@ -244,7 +243,7 @@ function applyLaws(c, at) {
   const C = countryNow(); C.extra = C.extra || []; C.decrees = C.decrees || [];
   (Array.isArray(c.new_laws) ? c.new_laws : []).slice(0, 2).forEach(x => {
     if (!x || !x.id || !x.t) return; const id = polTxt(x.id, 20), o = polOpts(x.o).map(a => [polTxt(a[0], 20), polTxt(a[1], 44)]); if (!safeKey(id) || allLaws().some(l => l.id === id) || o.length < 2 || C.extra.length > 11) return;
-    C.extra.push({ id, g: LAW_GROUPS.some(g => g[0] === x.g) ? x.g : 'power', t: polTxt(x.t, 34), pic: pictureId(x.picture) || pictureFor({ title: x.t }), now: polTxt(x.now, 44) || 'Решения нет', o });
+    C.extra.push({ id, g: LAW_GROUPS.some(g => g[0] === x.g) ? x.g : 'power', t: polTxt(x.t, 34), pic: wantPic(x.find, pictureId(x.picture) || pictureFor({ title: x.t })), now: polTxt(x.now, 44) || 'Решения нет', o });
   });
   if (c.laws && typeof c.laws === 'object') Object.keys(c.laws).forEach(k => { const L = allLaws().find(x => x.id === k), v = c.laws[k]; if (!L) return; if (v == null) delete C.laws[k]; else if (L.o.some(o => o[0] === v)) C.laws[k] = v; });
   (Array.isArray(c.decrees) ? c.decrees : []).slice(0, 6).forEach(x => {

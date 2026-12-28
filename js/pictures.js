@@ -324,7 +324,7 @@ function pictureMenu(day, avoid) {
   return Object.keys(PHOTOS).filter(id => !no.has(id) && !(PHOTOS[id][4] && d < PHOTOS[id][4])).map(id => id + ': ' + PHOTOS[id][0]).concat(Object.keys(DRAW_SEES).filter(k => !no.has(k)).map(k => k + ': рисунок, ' + DRAW_SEES[k]));
 }
 const pictureId = x => { const id = String(x || '').split(':')[0].trim(); return PHOTOS[id] || DRAW_SEES[id] ? id : ''; };
-const recentPics = () => S.chat.filter(m => m.kind === 'sum' && m.pic).slice(-8).map(m => m.pic);
+const recentPics = () => S.chat.filter(m => m.kind === 'sum' && m.pic).slice(-8).map(m => libPic(m.pic));
 function pictureFor(c) {
   c = c || {};
   const text = String(c.text || ''), title = String(c.title || ''), home = !c.iso || c.iso === 'SEN';
@@ -363,6 +363,8 @@ packIds('pol', 'e19b_003 e19b_007 e19b_010 e19b_014 e19b_015 e20_017 e20_018 e20
 function imgSrc(im, id, file) { const p = PACK_OF[id]; if (!p) { im.src = file; return; } packLoad(p).then(P => { if (P[id]) im.src = P[id]; else if (im.onerror) im.onerror(); }, () => { if (im.onerror) im.onerror(); }); }
 /* сама картинка: снимок или сцена; снимок не загрузился — на его месте рисунок */
 function picEl(name, cls) {
+  /* снимок, который игра находит сама (findpic.js): пока виден библиотечный */
+  if (isFound(name)) { const f = picEl(S.found[name].fb, cls); f.dataset.find = name; findPut(f, name); return f; }
   const d = document.createElement('div'); d.className = 'pic ' + (cls || '');
   const ph = PHOTOS[name];
   if (ph) {
