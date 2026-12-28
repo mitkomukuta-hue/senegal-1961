@@ -47,8 +47,16 @@ const WarSim = (() => {
       const k = j * nx + i; if (!ins[k]) continue;
       if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1 || !ins[k - 1] || !ins[k + 1] || !ins[k - nx] || !ins[k + nx]) edge[k] = 1;
     }
+    /* клетки у самой границы, которые не касаются остальной страны боком: своей судьбы у них нет, хозяин тот же, что у ближайшей клетки страны.
+       Без этого уборка каждый ход перекрашивала их туда и обратно, и на карте из ниоткуда появлялись клочки */
+    const tie = []; {
+      const seen = new Uint8Array(N); let main = [];
+      for (let k0 = 0; k0 < N; k0++) { if (!ins[k0] || seen[k0]) continue; const c = [k0]; seen[k0] = 1; for (let h = 0; h < c.length; h++) for (const q of [c[h] - 1, c[h] + 1, c[h] - nx, c[h] + nx]) if (q >= 0 && q < N && ins[q] && !seen[q]) { seen[q] = 1; c.push(q); } if (c.length > main.length) main = c; }
+      const M = new Uint8Array(N); main.forEach(k => { M[k] = 1; });
+      for (let k = 0; k < N; k++) if (ins[k] && !M[k]) { let b = -1, bd = 1e9; const i = k % nx, j = (k - i) / nx; for (const q of main) { const x = q % nx, d = (x - i) ** 2 + ((q - x) / nx - j) ** 2; if (d < bd) { bd = d; b = q; } } if (b >= 0) tie.push([k, b]); }
+    }
     const kx = DX * 111.2 * Math.cos(14.5 * Math.PI / 180), ky = DX * 111.2;
-    ST = { cfg: c, nx, ny, N, x0: bb[0], y0: bb[1], ins, river, road, edge, kx, ky, kd: Math.hypot(kx, ky) };
+    ST = { tie, cfg: c, nx, ny, N, x0: bb[0], y0: bb[1], ins, river, road, edge, kx, ky, kd: Math.hypot(kx, ky) };
     return ST;
   }
   const lonOf = i => ST.x0 + i * DX, latOf = j => ST.y0 + j * DX;
@@ -121,9 +129,11 @@ const WarSim = (() => {
   }
 
   /* ---------- узлы и запреты ---------- */
+  /* город на самом берегу может попасть в клетку воды: берём ближайшую клетку суши, иначе он не сменит хозяина вместе с округой */
+  function landCell(k) { if (k < 0 || ST.ins[k]) return k; const i = k % ST.nx, j = (k - i) / ST.nx; let b = -1, bd = 99; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const a = i + x, c = j + y; if (a < 0 || c < 0 || a >= ST.nx || c >= ST.ny || !ST.ins[c * ST.nx + a]) continue; if (x * x + y * y < bd) { bd = x * x + y * y; b = c * ST.nx + a; } } return b; }
   function nodesOf(layer) {
     return Object.values(layer.markers || {}).filter(m => m && typeof m.lon === 'number' && NODE_KINDS[m.kind] && (m.status === 'gov' || m.status === 'enemy'))
-      .map(m => ({ m, k: cellOf(m.lon, m.lat), w: NODE_KINDS[m.kind] })).filter(n => n.k >= 0 && ST.ins[n.k]);
+      .map(m => ({ m, k: landCell(cellOf(m.lon, m.lat)), w: NODE_KINDS[m.kind] })).filter(n => n.k >= 0 && ST.ins[n.k]);
   }
   /* Сен-Луи остаётся у противника, пока не начат штурм (инвариант сценария) */
   function lockedFor(side) {
@@ -170,13 +180,25 @@ const WarSim = (() => {
         }
       }
     }
-    const comps = components(g);
-    const big = { 1: 0, '-1': 0 }; comps.forEach(c => { if (c.size > big[c.side]) big[c.side] = c.size; });
-    comps.forEach(c => {
-      if (c.size === big[c.side] || c.size >= 45) return;
-      const held = nodes.some(n => n.m.status === (c.side > 0 ? 'gov' : 'enemy') && c.set.has(n.k)) || (c.side < 0 && lock && [...lock].some(k => c.set.has(k)));
-      if (!held) c.cells.forEach(k => { g[k] = -c.side; });
-    });
+    /* Оторванных кусков не остаётся. Отдельно от своей земли живёт только то, где есть свой город или гарнизон:
+       если до своих рукой подать, перемычку прорывают; если нет, окружённые держатся три недели и сдаются.
+       Большая земля противника с городом (Сен-Луи, Подор) — отдельный очаг, её берут только боем */
+    const cut = layer.cut = layer.cut || {}, live = new Set(), enc = k => nodes.some(n => n.k === k), GAP = 3, HOLD = 21;
+    for (let pass = 0; pass < 40; pass++) {
+      const comps = components(g).filter(c => !ST.tie.some(t => t[0] === c.cells[0])), big = {}; comps.forEach(c => { if (!big[c.side] || c.size > big[c.side].size) big[c.side] = c; }); let ch = 0;
+      for (const c of comps) {
+        if (c === big[c.side]) continue; const st = c.side > 0 ? 'gov' : 'enemy', towns = nodes.filter(n => n.m.status === st && c.set.has(n.k) && (n.w > 1 || n.m.kind === 'city')), locked = c.side < 0 && lock && [...lock].some(k => c.set.has(k));
+        if (locked) continue; const fall = () => { c.cells.forEach(k => { g[k] = -c.side; }); ch++; };
+        if (!towns.length) { fall(); break; }
+        const M = big[c.side].set, near = (k, set) => { const i = k % nx; for (let y = -GAP; y <= GAP; y++) for (let x = -GAP; x <= GAP; x++) { const q = k + y * nx + x; if (i + x < 0 || i + x >= nx) continue; if (set.has(q)) return true; } return false; };
+        const neck = []; for (let k = 0; k < ST.N; k++) if (ins[k] && g[k] === -c.side && !enc(k) && !(c.side > 0 && lock && lock.has(k)) && near(k, c.set) && near(k, M)) neck.push(k);
+        if (neck.length) { neck.forEach(k => { g[k] = c.side; }); ch++; break; }
+        if (c.side < 0 && c.size >= 60) continue; const id = towns[0].m.id; live.add(id); if (!cut[id]) cut[id] = S.clock; else if ((Date.parse(S.clock) - Date.parse(cut[id])) / 864e5 > HOLD) { delete cut[id]; fall(); break; }
+      }
+      if (!ch) break;
+    }
+    Object.keys(cut).forEach(id => { if (!live.has(id)) delete cut[id]; });
+    ST.tie.forEach(([k, q]) => { g[k] = g[q]; });
   }
   function components(g) {
     const seen = new Uint8Array(ST.N), out = [];

@@ -243,6 +243,8 @@ function purseOusted(P, at) {
 }
 function purseScandal(P, how, at) {
   const k = Math.min(1, P.stolen / 15), hit = { support: -Math.round(12 + 18 * k), stability: -Math.round(10 + 14 * k), army: -Math.round(4 + 8 * k) }, lost = P.sum * (hasOwn(P, 'swiss') ? .15 : .6), things = loseOwn(P, ['exit', 'folk']); if (P.schemes.some(x => x.cov === 'kin')) hit.support -= 5;
+  /* тайные деньги бьют и по образу, и по характеру */
+  { const I = imageNow(), g = imageOf(I.id); if (g) { const d = g.id === 'judge' || g.id === 'friend' ? -30 : -18; I.bond = clamp((I.bond || 0) + d, -45, 45); I.log = (I.log || []).concat([{ at, d, why: 'Все узнали о тайных деньгах' }]).slice(-8); } charShift({ word: -15, give: -10 }, 'Тайные деньги раскрыли', at); imagePay(); }
   goalBonus(hit); purseAdd(P, -lost, 'Забрали после раскрытия', at); P.schemes = []; P.deals = []; P.know = []; P.dig = null; P.stolen = 0; P.scandal = at; const m = seatMan('purse'), n = m && npcOf(m.id);
   queueEvent({ t: at, pic: 'news', title: 'Ваши тайные деньги раскрыты', text: how.replace(/([^.!?])$/, '$1.') + ' Поддержка −' + -hit.support + ', стабильность −' + -hit.stability + ', армия −' + -hit.army + '. Потеряно ' + mln(lost) + (things.length ? '. Отобрали: ' + things.join(', ') : '') + '.',
     options: [{ label: 'Признаться и извиниться', x: 'Многие простят того, кто сказал сам. Офицеры сочтут это слабостью.', fx: { support: 5, army: -3 } }, { label: 'Всё отрицать', x: 'Чиновники успокоятся: дело закрыто. На улице вам не поверят.', fx: { stability: 3, support: -3 } }, { label: n ? 'Объявить виновным: ' + n.name : 'Объявить виновным другого', x: 'Часть людей поверит. Ваши люди увидят, что вы можете сдать любого из них.', fx: { support: 3, stability: -3 } }] });

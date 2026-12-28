@@ -542,7 +542,8 @@ const FrontModel = (() => {
     });
     /* 4) узлы-якоря: если владелец узла не совпадает с полем вокруг — локальный котёл (не перекраска области) */
     const anchors = [];
-    Object.values(layer.markers || {}).forEach(m => {
+    /* с картой контроля хозяина земли решает только она: знак города не рисует вокруг себя чужой клочок */
+    if (!grid) Object.values(layer.markers || {}).forEach(m => {
       if (!m || (m.status !== 'gov' && m.status !== 'enemy') || m.kind === 'event' || m.kind === 'clash') return;
       const i = Math.round((m.lon - bb[0]) / dx), j = Math.round((m.lat - bb[1]) / dx); if (i < 0 || j < 0 || i >= nx || j >= ny) return;
       const here = v[j * nx + i], want = m.status === 'gov' ? 1 : -1;

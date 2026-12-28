@@ -97,7 +97,7 @@ function viewPower(v) {
   const py = el('div', 'pyr'); v.append(py); const used = new Set(), act = (S.world_truth.state || {}).acting || [];
   tier(py, 't0').append(pTile('sarr', { cls: 'big', sub: rulerTitle() }));
   POSTS.forEach(p => { const id = postHolder(p.id); if (id) used.add(id); });
-  [1].forEach(r => { const d = tier(py, 't1', '', 'Ближний круг'); POSTS.filter(p => p.row === r).forEach(p => { const id = postHolder(p.id); if (id) used.add(id); d.append(id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p)); }); });
+  [1].forEach(r => { const d = tier(py, 't1', '', 'Главные люди власти'); POSTS.filter(p => p.row === r).forEach(p => { const id = postHolder(p.id); if (id) used.add(id); d.append(id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p)); }); });
   const own = Object.keys(S.world_truth.npcs).filter(id => aliveNpc(id) && grpOf(id) === 'own' && !used.has(id)), B = {};
   own.forEach(id => { const k = unitOf(id); (B[k] = B[k] || []).push(id); });
   branchRow(tier(py, 't2', '', 'Министерства'), 'power', POSTS.filter(p => p.row === 2).map(p => { const id = postHolder(p.id); return [p.id, id ? pTile(id, { post: p.t, sub: act.includes(p.id) ? 'временно' : '' }) : emptyPost(p), B[p.id] || []]; }));
@@ -167,6 +167,8 @@ function talkCard(H, c) {
   else { const ids = c.G ? c.G.members : POSTS.filter(p => p.row === 1).map(p => postHolder(p.id)).filter(Boolean), w = el('div', 'faces'); [...new Set(ids)].slice(0, 6).forEach(id => { const b = framed(id, (npcOf(id) || {}).name || '?'); b.title = (npcOf(id) || {}).name || ''; w.append(b); }); H.append(w); }
   H.append(el('b', 'tn', c.name)); const side = c.p && { net: "сеть L'Unité", enemy: 'противник', foreign: 'иностранец' }[grpOf(c.p.id)]; if (side) H.append(el('span', 'tside g-' + grpOf(c.p.id), side));
   const ps = c.p ? postsOf(c.p.id) : []; H.append(el('span', 'tr', c.p && ps.length > 1 ? c.sub + '; ' + ps.slice(1).map(p => p.who).join(', ') : c.sub));
+  /* связь с кабинетом: место в круге и дело, которое ведёт этот человек */
+  if (c.p && !rulerOut()) { const link = (ic, t, go) => { const b = el('button', 'tcab'); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', t)); b.onclick = go; H.append(b); }; seatsOf(c.p.id).forEach(s => link('group', 'Ваш круг: ' + s.t.toLowerCase(), () => goCab('circle', () => { seatOpen = s.id; }))); purseNow().schemes.filter(x => x.who === c.p.id).forEach(x => link('treasury', 'Ведёт дело: ' + low(schemeOf(x.id).t), () => goCab('purse', () => { cashTab = 'in'; }))); }
   if (c.p && c.p.loc) { const l = el('span', 'tl'); l.innerHTML = Ic('place'); l.append(richText('span', c.p.loc)); H.append(l); }
   const kn = (n.log || []).filter(x => x.seen_as && x.seen_as !== 'HIDDEN').slice(-1)[0]; if (kn) H.append(el('p', 'tk', (kn.seen_as === 'RUMOR' ? 'Говорят: ' : '') + kn.what));
 }

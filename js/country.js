@@ -62,7 +62,11 @@ function forcesBox(v, C) {
       const t = el('span', 'fgt'); t.append(el('b', '', f.name), el('em', '', f.note)); b.append(picEl(FORCE_PIC[f.id] || pictureFor({ title: f.name, text: f.note })), t, el('i', '', pct(f.share) + '%')); w.append(b);
       if (!rulerOut()) {
         b.onclick = () => { forceOpen = on ? '' : f.id; renderLand(); };
-        if (on) { const r = el('div', 'fga'); [['Встретиться', 'Назначить мою встречу. С кем: ' + low(f.name) + '. О чём говорить: '], ['Пообещать', 'Передать моё обещание. Кому: ' + low(f.name) + '. Что обещаю: '], ['Надавить', 'Надавить на тех, кто мешает. Кто: ' + low(f.name) + '. Как: ']].forEach(([n, o]) => { const a = el('button', 'act', n); a.type = 'button'; a.onclick = () => writeOrder(o); r.append(a); }); w.append(r); }
+        if (on) { const r = el('div', 'fga'); [['Встретиться', 'Назначить мою встречу. С кем: ' + low(f.name) + '. О чём говорить: '], ['Пообещать', 'Передать моё обещание. Кому: ' + low(f.name) + '. Что обещаю: '], ['Надавить', 'Надавить на тех, кто мешает. Кто: ' + low(f.name) + '. Как: ']].forEach(([n, o]) => { const a = el('button', 'act', n); a.type = 'button'; a.onclick = () => writeOrder(o); r.append(a); });
+          /* те же люди в кабинете: кто из них рядом с Сарром и какое тайное дело их касается */
+          const camp = { army: 'army', street: 'street', clerks: 'old' }[f.id], L = camp ? SEATS.map(q => seatMan(q.id)).filter(q => q && campOf(q.id) === camp) : [], op = { army: 'loyal', street: 'strike', faith: 'faith', clerks: 'dirt', dia: 'turn' }[f.id];
+          if (op) { const a = el('button', 'act', 'Тайное дело'); a.type = 'button'; a.onclick = () => goCab('purse', () => { cashTab = 'ops'; opTab = opOf(op).g; opNow = { id: op, size: 0, who: '', via: '' }; }); r.append(a); }
+          if (L.length) { const m = el('div', 'fgc'); m.append(el('span', '', 'В вашем круге')); L.forEach(q => { const b = el('button', ''); b.type = 'button'; b.append(framed(q.id, npcOf(q.id).name, 'sm'), el('b', '', npcOf(q.id).name)); b.onclick = () => goCab('circle', () => { seatOpen = seatsOf(q.id)[0].id; }); m.append(b); }); w.append(m); } w.append(r); }
       } else b.disabled = true;
       s.append(w);
     });
