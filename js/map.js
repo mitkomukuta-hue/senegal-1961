@@ -1026,7 +1026,7 @@ const MapView = (() => {
   let phaseT = 0;
   function phaseLoop(now) {
     /* переменная ставится только на сами анимированные линии, а не на всю карту: иначе браузер 30 раз в секунду пересчитывает тысячи элементов */
-    if (now - phaseT > 50 && svg && !svg.classList.contains('moving') && sitOn) {
+    if (now - phaseT > 50 && !TOUCH() && svg && !svg.classList.contains('moving') && sitOn) {
       phaseT = now;
       if (!phaseLoop.els || now - phaseLoop.at > 600) { phaseLoop.els = svg.querySelectorAll('.af-glow, .sv-line'); phaseLoop.at = now; }
       const v = ((now / 45) % 400).toFixed(1); phaseLoop.els.forEach(e => e.style.setProperty('--fph', v));
@@ -1071,6 +1071,7 @@ const MapView = (() => {
 
   /* ---------- кадр: дёшево во время движения, полностью после остановки ---------- */
   function applyWorld() {
+    if (ovOn && TOUCH()) { cssBase = Object.assign({}, cam); svg.style.transform = 'translate(0px,0px) scale(1)'; }
     const tf = `translate(${(W / 2 - cam.x * cam.s).toFixed(2)},${(H / 2 - cam.y * cam.s).toFixed(2)}) scale(${cam.s.toFixed(5)})`;
     gWorld.setAttribute('transform', tf); const ws = svg.querySelector('.L-sel'); if (ws) ws.setAttribute('transform', tf);
   }
@@ -1108,15 +1109,16 @@ const MapView = (() => {
   /* зум колесом: между полными перерисовками карта масштабируется как готовая картинка (на видеокарте),
      полный кадр — не чаще ~7 раз в секунду и сразу после остановки */
   let cssBase = null, cssT = 0, ovOn = false;
+  /* планшет: карта и в покое нарисована с запасом по краям, поэтому сдвиг пальцем начинается без перерисовки — едет готовая картинка */
+  const TOUCH = () => document.documentElement.classList.contains('touch'), OV = () => TOUCH() ? .3 : .2;
   /* прямоугольник окна карты: не зависит от временного масштабирования svg */
   function wrapRect() { return (svg.parentNode && svg.parentNode.getBoundingClientRect) ? svg.parentNode.getBoundingClientRect() : svg.getBoundingClientRect(); }
   /* на время зума колесом карта рисуется с запасом по краям — при отдалении края не пустые */
-  const OVF = 0.2;
   function setOverscan(on) {
     if (on === ovOn) return; ovOn = on;
     const st = svg.style;
     if (on) {
-      const ox = Math.round(W * OVF), oy = Math.round(H * OVF);
+      const ox = Math.round(W * OV()), oy = Math.round(H * OV());
       st.position = 'absolute'; st.left = -ox + 'px'; st.top = -oy + 'px'; st.width = (W + 2 * ox) + 'px'; st.height = (H + 2 * oy) + 'px';
       st.transformOrigin = ox + 'px ' + oy + 'px'; st.willChange = 'transform';
       svg.setAttribute('viewBox', `${-ox} ${-oy} ${W + 2 * ox} ${H + 2 * oy}`);
@@ -1597,13 +1599,13 @@ const MapView = (() => {
     c.x = Math.max(a[0] - sx, Math.min(b[0] + sx, c.x)); c.y = Math.max(a[1] - sy, Math.min(b[1] + sy, c.y));
     return c;
   }
-  function startMoving() { if (!moving) { moving = true; hideTip(); svg.classList.add('moving'); } clearTimeout(settleT); }
+  function startMoving() { if (!moving) { moving = true; hideTip(); if (!(pts.size && cssBase)) svg.classList.add('moving'); } clearTimeout(settleT); }
   function scheduleSettle() {
     clearTimeout(settleT);
     settleT = setTimeout(() => requestAnimationFrame(() => {
       /* камера ещё движется (перетаскивание, полёт, зум) — не раскладываем подписи по устаревшему кадру */
       if ((dragging && dragMoved) || pinch || fly || tgt || raf) { scheduleSettle(); return; }
-      moving = false; svg.classList.remove('moving'); endCss(); fullScreen();
+      moving = false; svg.classList.remove('moving'); if (TOUCH()) setOverscan(true); else endCss(); fullScreen();
     }), cssBase ? 60 : 90);
   }
   function loop() {
@@ -1673,7 +1675,7 @@ const MapView = (() => {
     if (raf) return;
     raf = requestAnimationFrame(now => {
       raf = 0; if (!dragging && !pinch) return;
-      if (cssBase && (Math.abs(cssBase.x - cam.x) * cam.s > W * OVF * 0.9 || Math.abs(cssBase.y - cam.y) * cam.s > H * OVF * 0.9)) clearCss();
+      if (cssBase && (Math.abs(cssBase.x - cam.x) * cam.s > W * OV() * 0.9 || Math.abs(cssBase.y - cam.y) * cam.s > H * OV() * 0.9)) clearCss();
       cssFrame(now);
     });
   }
@@ -1693,7 +1695,7 @@ const MapView = (() => {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); lastTouch = performance.now(); noClickTill = 0; setHov(null); hideTip();
     if (pts.size === 2) return pinchStart();
     if (pts.size > 2) return;
-    fly = null; tgt = null; endCss(); dragMoved = false;
+    fly = null; tgt = null; dragMoved = false;
     dragging = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
     clearTimeout(holdT); holdT = setTimeout(() => { if (pts.size !== 1 || dragMoved) return; dragging = null; noClickTill = Infinity; lastTap.t = 0; pickWhole(e); }, HOLD_MS);
   }
@@ -2358,6 +2360,7 @@ const MapView = (() => {
       p.style.fill = ov || (st && st[0] === 'independent' && INDEP_COL[iso] ? INDEP_COL[iso] : '');
     });
     /* стиль «1961»: те же цвета, но красками интерфейса; сначала читаем все, потом красим */
+    svg.querySelectorAll('.cty.far[data-iso]').forEach(p => { if (skinOn()) p.style.setProperty('--ff', FAR_TONE[p.getAttribute('data-iso')] || '#3d4152'); else p.style.removeProperty('--ff'); });
     if (skinOn()) { const C = L.map(p => skinTone(getComputedStyle(p).fill)); L.forEach((p, i) => { p.style.fill = C[i]; }); }
   }
   /* новый цвет страны (после победы повстанцев): приглушённый, как у остальных, и как можно дальше от цветов соседей */

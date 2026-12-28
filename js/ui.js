@@ -728,13 +728,20 @@ function renderMain(v) {
 }
 /* ===== «Страна»: выезжает слева из-под флага; содержимое в country.js ===== */
 const landOpen = () => document.body.classList.contains('land-open');
-function openLand(on) {
-  if (on) { closeWin(); closeInspector(); if (innerWidth < 1700) openChat(false); renderLand(); }
-  document.body.classList.toggle('land-open', !!on);
+/* landView: '' — страна, 'cab' — кабинет Сарра (personal.js) */
+let landView = '';
+function openLand(on, view) {
+  if (on) { landView = view || ''; goalView = albumOpen = ''; goalAsk = false; cabTab = 'goals'; closeWin(); closeInspector(); if (innerWidth < 1700 || view) openChat(false); renderLand(); }
+  document.body.classList.toggle('land-open', !!on); document.body.classList.toggle('cab-open', !!on && !!landView);
 }
 function renderLand() {
-  const v = $('#landv'), top = v.scrollTop; v.textContent = ''; $('#land h2').textContent = rulerOut() ? 'Страна без вас' : 'Страна';
-  renderCountry(v); v.scrollTop = top;
+  const v = $('#landv'), top = v.scrollTop, cab = landView === 'cab', title = rulerOut() ? 'Страна без вас' : 'Страна', back = $('#landBack'); v.textContent = '';
+  $('#land h2').textContent = cab ? 'Кабинет' : title; back.hidden = !cab;
+  (cab ? renderCab : renderCountry)(v); v.className = cab ? 'sv-me' : ''; back.textContent = cabInside() || title;
+  /* другая страница — сверху и с мягким въездом; перерисовка той же — без движения */
+  const key = [landView, cab && cabTab, goalView, albumOpen].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
+  if (!same && landOpen()) { v.classList.add('enter'); clearTimeout(renderLand.t); renderLand.t = setTimeout(() => v.classList.remove('enter'), 600); }
+  goalMark();
 }
 /* ---- мир: лента по месяцам, фильтр по типу событий, страна — ссылка на карту ---- */
 let worldKind = '', worldN = 40;
@@ -793,23 +800,23 @@ function renderGM(v) {
 
 /* staffView: main — разговор (или донесения, если открыт поток 'disp'), people — все люди, orders, sit, world, gm */
 let staffView = 'main';
-const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Политика', me: 'Цели', world: 'Газета', gm: 'Ведущий игры' };
+const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Политика', world: 'Газета', gm: 'Ведущий игры' };
 function unreadOf(t) {
   const seen = (S.ui.seen || {})[t] || 0;
   if (t === 'world') return S.news_unread || 0;
   if (t === 'desk') return chatUnread('disp');
   if (t === 'main') return chatList().reduce((a, c) => a + (c.id === 'disp' ? 0 : chatUnread(c.id)), 0);
   if (t === 'sit') return (S.ui.polNew || []).length;
-  if (t === 'me') return goalsBadge();
   return S.chat.filter(m => tabOf(m) === t && m.kind !== 'me' && m.kind !== 'meooc' && (m.seq || 0) > seen).length;
 }
 function renderStaffTabs() {
   const open = document.body.classList.contains('chat-open');
-  document.querySelectorAll('#stabs button,#goalBtn').forEach(b => {
+  document.querySelectorAll('#stabs button').forEach(b => {
     const t = b.dataset.t, on = open && t === curTab(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     const n = t === 'orders' ? S.pending.length : on ? 0 : unreadOf(t);
     $('b', b).textContent = n ? String(n > 99 ? '99+' : n) : '';
   });
+  goalMark();
 }
 const PLACEHOLDER = { talk: () => 'Сказать: ' + curChat().name + '…', gm: () => 'Вопрос ведущему вне игры…' };
 function renderStaff(keepScroll) {
@@ -820,7 +827,7 @@ function renderStaff(keepScroll) {
   $('#chat').dataset.view = conv ? 'talk' : tab === 'main' ? 'people' : tab;
   $('#convhead').hidden = !conv;
   $('#cback').hidden = !conv; $('#ctitle').hidden = conv; $('#ctitle').textContent = TAB_TITLE[tab === 'desk' ? 'desk' : staffView] || '';
-  ({ main: renderMain, people: renderPeople, orders: renderOrders, sit: renderSit, me: renderMe, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
+  ({ main: renderMain, people: renderPeople, orders: renderOrders, sit: renderSit, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
   /* разговор читают с конца, всё остальное — сверху: там самое свежее */
   if (keepScroll) v.scrollTop = top; else v.scrollTop = conv || tab === 'gm' ? v.scrollHeight : 0;
   const mode = staffView === 'gm' ? 'gm' : conv ? 'talk' : '';
@@ -841,7 +848,6 @@ function setStaffTab(t) {
 }
 /* кнопка раздела: открывает окно; повторное нажатие закрывает его */
 function openTab(t, toggle) {
-  if (t === 'me') { goalView = ''; goalAsk = false; }
   if (t === 'sit') polOpen = '';
   const open = document.body.classList.contains('chat-open');
   if (toggle && open && curTab() === t && !(t === 'main' && staffView === 'main')) return openChat(false);
@@ -869,7 +875,7 @@ function renderChips() {
 }
 function openChat(on) {
   const B = document.body; if (B.classList.contains('chat-open') === !!on) { if (on) renderStaff(); return; }
-  B.classList.toggle('chat-open', !!on); if (on && innerWidth < 1700) B.classList.remove('land-open');
+  B.classList.toggle('chat-open', !!on); if (on && (innerWidth < 1700 || B.classList.contains('cab-open'))) B.classList.remove('land-open', 'cab-open');
   /* содержимое готовится до выезда окна, чтобы во время движения ничего не перестраивалось */
   if (on) renderStaff(); else { renderBoard(); renderStaffTabs(); }
   /* карта меняет ширину не во время движения окна (это дёргало), а после выезда; при закрытии — сразу, под уезжающим окном */
@@ -1294,7 +1300,7 @@ function showNextEvent() {
       if (o.act === 'new') { S = newGame(); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
       else if (!o.act && (opts.length > 1 || o.order)) { const t = 'Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label); if (S.pending.length < 12) S.pending.push({ text: str(t, 240) }); }
       if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40);
-      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); renderStaffTabs(); if (o.act === 'goals') openTab('me'); showNextEvent(); }, 260);
+      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); renderStaffTabs(); if (o.act === 'goals') openLand(true, 'cab'); showNextEvent(); }, 260);
     };
     r.append(bt);
   });
@@ -1327,6 +1333,7 @@ function boot(data) {
   renderAll(); renderChat();
 
   $('#ctryBtn').onclick = () => openLand(!landOpen()); $('#landClose').onclick = () => openLand(false);
+  $('#landBack').onclick = () => { if (cabInside()) { goalView = albumOpen = ''; goalAsk = false; } else { landView = ''; document.body.classList.remove('cab-open'); } renderLand(); };
   $('#ctryBtn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLand(!landOpen()); } };
   $('#aibadge').onclick = openAISettings;
   $('#askchip').onclick = () => { openTab('desk'); const i = $('#askin'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } };
@@ -1336,7 +1343,7 @@ function boot(data) {
   const unscroll = () => { [document.documentElement, document.body].forEach(e => { if (e.scrollLeft || e.scrollTop) { e.scrollLeft = 0; e.scrollTop = 0; } }); if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
   window.addEventListener('scroll', unscroll, true); document.addEventListener('focusin', () => requestAnimationFrame(unscroll));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (!devOn()) S.ui.step = 'event'; else if (S.ui.step === 'year') S.ui.step = 'month'; renderTime();
-  document.querySelectorAll('#stabs button,#goalBtn').forEach(b => { b.onclick = () => openTab(b.dataset.t, true); });
+  document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => openTab(b.dataset.t, true); });
   $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeWin(); });
   $('#chatClose').onclick = () => openChat(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('chat-open') && $('#overlay').hidden && document.activeElement !== $('#chatin')) openChat(false); });

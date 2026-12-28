@@ -41,17 +41,15 @@ let forceOpen = '';
 function countryHead(v, t, ic) { const s = el('section', 'cs'), h = el('h6', 'csh'); h.innerHTML = Ic(ic); h.append(el('span', '', t)); s.append(h); v.append(s); return s; }
 function renderCountry(v) {
   const C = countryNow(), out = rulerOut();
-  /* правитель и главная цель */
-  const top = el('div', 'ctop'), L = el('div', 'cwho'); L.append(framed('sarr', 'Измаил Сарр', 'xl')); top.append(L);
-  const R = el('div', 'cwr'); R.append(el('b', 'cname', 'Измаил Сарр'), el('span', 'crole', rulerTitle())); top.append(R); v.append(top);
-  if (out) { const r = rulerNow(); [['Теперь правит', r.by], ['Вы сейчас', [r.place, r.condition].filter(Boolean).join(', ')]].forEach(([a, t]) => { if (t) R.append(relLine(a + ': ' + t, '')); }); }
-  if (!rulerDead()) R.append(goalCard());
+  /* Сарр: одна кнопка, она открывает кабинет (personal.js) */
+  v.append(cabButton());
+  if (out) { const r = rulerNow(); [['Теперь правит', r.by], ['Вы сейчас', [r.place, r.condition].filter(Boolean).join(', ')]].forEach(([a, t]) => { if (t) v.append(relLine(a + ': ' + t, '')); }); }
   if (out) { const r = rulerNow(); if (r.how) { const s = countryHead(v, 'Как вас свергли', 'war'); s.append(el('p', 'ctext', r.how)); } }
   forcesBox(v, C);
 }
 /* кто за Сарра, кто выжидает и кто против: одна полоса и люди под ней. Щелчок по людям — что с ними можно сделать */
 const SIDES = [['for', 'За вас', '#5f8f6a'], ['wait', 'Выжидают', '#a88a62'], ['against', 'Против вас', '#b5654a']];
-const FORCE_PIC = { army: '149', street: 'v5163', faith: 'mosque', clerks: 'desk', dia: 'front' };
+const FORCE_PIC = { army: '149', street: 'v5163', faith: 'v5173', clerks: 'e20_018', dia: '160' };
 function forcesBox(v, C) {
   const sum = C.forces.reduce((n, x) => n + x.share, 0) || 1, pct = x => Math.round(x / sum * 100), s = countryHead(v, 'Кто за вас, а кто против', 'group');
   const by = SIDES.map(([m, t, col]) => { const L = C.forces.filter(x => x.mood === m).sort((a, b) => b.share - a.share); return { m, t, col, L, n: L.reduce((a, x) => a + x.share, 0) }; }).filter(x => x.L.length);

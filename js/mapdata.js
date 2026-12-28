@@ -872,6 +872,17 @@ function skinTone(c) {
   return skinMemo[h] = '#' + f(0) + f(8) + f(4);
 }
 const mapTone = c => skinOn() ? skinTone(c) : c;
+/* страны вне Африки: шесть тех же красок, но темнее, чтобы Африка оставалась главной; у соседей краски разные */
+const FAR_COL = ['#51402f', '#33473f', '#574b2f', '#33405f', '#4a3a4c', '#3d4152'];
+const FAR_OF = [
+  'BEL BHS BRN CHN CRI IDN IRQ JAM KOR PER POL SRB SWE THA TWN URY',
+  'AUS BOL CZE ECU ISL LKA LUX NLD NOR PAK PAN PNG TUR VNM VUT',
+  'AFG AUT BLZ BRA HND IRL KAS LAO MNG NCL NPL PRI PRK ROU SLB',
+  'ALB ARG BGR CHE FJI GUY HTI HUN IND KHM KWT MYS PHL SGS USA',
+  'BGD BTN CAN COL CYP DEU DOM FIN FLK GTM IRN NIC NZL PRY SUR',
+  'CHL CUB DDR DNK GRC GRL JPN MEX MMR RUS SLV SYR TLS TTO VEN'
+];
+const FAR_TONE = {}; FAR_OF.forEach((l, i) => l.split(' ').forEach(iso => { FAR_TONE[iso] = FAR_COL[i]; }));
 
 const MAP_FONTS = {
   cormorant: { name: 'Cormorant Garamond — классический атлас', css: '"Cormorant Garamond", Georgia, serif', w: 700 },
