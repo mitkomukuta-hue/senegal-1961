@@ -856,7 +856,7 @@ function classifyConflicts(t) {
 const SKIN_MAP = 8;
 const skinOn = () => document.documentElement.classList.contains('mst-' + SKIN_MAP);
 const SKIN_COL = {
-  d6c25a: '#6a8a5f', c27f8e: '#7b5061', a88d62: '#837457', '9a6a40': '#72543b', d2a24f: '#94753d', a56a8f: '#644a62', d9b98c: '#8c8066', d8c47c: '#958750',
+  d6c25a: '#c9983f', c27f8e: '#7b5061', a88d62: '#837457', '9a6a40': '#72543b', d2a24f: '#94753d', a56a8f: '#644a62', d9b98c: '#8c8066', d8c47c: '#958750',
   '73946f': '#566a5b', '7c5d9e': '#574b77', '4b70b8': '#3d4d7a', '5fa06a': '#43685a', e0c040: '#8b7a3a', '9d81ba': '#5c5478', c27a5e: '#805844', '5f9c6a': '#476c5c',
   e0a648: '#967038', '5f8d40': '#5c6a40', '9c72b3': '#5f4b6e', c1b252: '#82784a', '6ca29c': '#4a6c6c', '3f8c5b': '#3a5f4f', '7f86c9': '#4e5880', '8a6a3a': '#675134',
   '5c91b2': '#44667e', a2b262: '#6a744b', '6c82b8': '#455a7d', d2b03c: '#87763b', '3f8048': '#2f544f', cb8c3e: '#8b663b', dcaa6a: '#927650', b27cb2: '#6b5270',
