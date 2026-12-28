@@ -167,8 +167,10 @@ function openSettings() {
     const kr = el('div', 'setrow'), kb = el('button', 'btn', 'Показать'); kb.type = 'button'; kb.onclick = e => { e.stopPropagation(); closeWin(); $('#mapkey').hidden = false; }; kr.append(el('span', '', 'Знаки на карте'), kb); mf.append(kr);
     const cr = sec('Фотографии');
     cr.append(el('p', 'dim', 'Архивные фотографии взяты с Викисклада (Wikimedia Commons). Мы выровняли тон и обрезали края; обработанные снимки распространяются по лицензии оригинала.'));
-    const cl = el('details', 'credits'); cl.append(el('summary', '', 'Авторы и лицензии: ' + Object.keys(PHOTOS).length + ' ' + plural(Object.keys(PHOTOS).length, 'снимок', 'снимка', 'снимков')));
-    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cl.append(el('p', 'dim', Object.values(REAL_PHOTO).map(x => x[1]).join('. ') + '.')); cr.append(cl);
+    /* снимки людей: и те, что уже на экране, и будущие главы стран, чья пачка ещё не загружена */
+    const who = [...new Set(Object.values(REAL_PHOTO).map(x => x[1]).concat(LEADERS.map(l => l[6]).filter(Boolean)))], shots = Object.keys(PHOTOS).length + who.length;
+    const cl = el('details', 'credits'); cl.append(el('summary', '', 'Авторы и лицензии: ' + shots + ' ' + plural(shots, 'снимок', 'снимка', 'снимков')));
+    Object.keys(PHOTO_BY).forEach(k => { const L = Object.values(PHOTOS).filter(p => p[3] === k).map(p => p[0]); if (L.length) { const x = el('p', 'dim'); x.append(el('b', '', PHOTO_BY[k] + '. '), L.join('; ')); cl.append(x); } }); cl.append(el('p', 'dim', who.join('. ') + '.')); cr.append(cl);
     cr.append(el('p', 'dim', 'Портреты персонажей и рисунки сделаны для игры. Флаги: набор flag-icons (MIT) и Викисклад; флаги Испании, СССР, Малайи, Басутоленда, Болгарии и Танганьики 1960-х — CC BY-SA.'));
     const d = sec('Режим разработчика');
     const lab = el('label', 'setchk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = devOn();
