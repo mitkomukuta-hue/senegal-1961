@@ -118,9 +118,10 @@ async function devSkip(years) {
   S.ui.prevStep = S.ui.step === 'to' ? S.ui.prevStep : S.ui.step; S.ui.step = 'to'; S.ui.target = d.toISOString(); renderTime();
   await advance();
 }
-const MST_KEY = 'senegal1961_mapstyle';
-const MAP_STYLES = ['Прежний (светлее)', 'Чуть темнее (по умолчанию)', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки', '1961: краски кнопок и меню'];
-const mapStyle = () => { let v = 1; try { const x = localStorage.getItem(MST_KEY); if (x != null && x !== '') v = +x; } catch (e) { } return v >= 0 && v < MAP_STYLES.length ? v : 1; };
+/* новый ключ: вид «1961» стал основным, прежний выбор в браузере больше не держит старую карту */
+const MST_KEY = 'senegal1961_mapstyle2';
+const MAP_STYLES = ['Прежний (светлее)', 'Чуть темнее', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки', '1961 (основной)'];
+const mapStyle = () => { let v = 8; try { const x = localStorage.getItem(MST_KEY); if (x != null && x !== '') v = +x; } catch (e) { } return v >= 0 && v < MAP_STYLES.length ? v : 8; };
 function applyMapStyle() { const c = document.documentElement.classList; for (let i = 1; i < MAP_STYLES.length; i++) c.toggle('mst-' + i, mapStyle() === i); if (typeof applyMapFont === 'function') applyMapFont(); if (GEO_DATA) MapView.restyle(); }
 function openSettings() {
   openWin(box => {
