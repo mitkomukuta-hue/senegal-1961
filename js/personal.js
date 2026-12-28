@@ -12,8 +12,8 @@ const rerender = () => { renderLand(); if (typeof renderTop === 'function') rend
 let cabTab = 'goals';
 const CAB_TABS = [['goals', 'Цели', 'star'], ['circle', 'Круг', 'group'], ['char', 'Характер', 'law'], ['purse', 'Деньги', 'treasury'], ['self', 'Образ', 'seat']];
 /* шаг назад внутри кабинета: подпись кнопки или пусто, если показана сама вкладка */
-const cabInside = () => goalView ? 'Все цели' : cashOpen ? CASH_TABS.find(t => t[0] === cashTab)[1] : '';
-const cabReset = () => { seatSwap = false; goalView = seatOpen = cashTab = cashOpen = ''; playReset(); };
+const cabInside = () => goalView ? 'Все цели' : '';
+const cabReset = () => { seatSwap = false; goalView = seatOpen = cashOpen = ''; playReset(); };
 function renderCab(v) {
   const T = CAB_TABS.filter(t => t[0] === 'goals' || !rulerOut());
   if (!T.some(t => t[0] === cabTab)) { cabTab = T[0][0]; goalView = ''; }
