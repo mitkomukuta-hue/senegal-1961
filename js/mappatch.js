@@ -637,9 +637,9 @@ function recordMapChanges(items) {
 
 /* дополнения сюжета внутри одной версии: в идущую партию добавляется то, чего в ней ещё нет */
 function storyUpdate(st) {
-  if ((st.story || 1) >= 5) return st;
+  if ((st.story || 1) >= 6) return st;
   const F = newGame(), W = st.world_truth, A = st.hidden_world && st.hidden_world.lunite, FA = F.hidden_world && F.hidden_world.lunite;
-  if (W.npcs) ['awa'].concat(Object.keys(secondCast())).forEach(id => { if (!W.npcs[id]) W.npcs[id] = F.world_truth.npcs[id]; });
+  if (W.npcs) ['awa', 'aunt', 'comrade'].concat(Object.keys(secondCast())).forEach(id => { if (!W.npcs[id]) W.npcs[id] = F.world_truth.npcs[id]; });
   ['bamako', 'conakry'].forEach(id => { const n = W.npcs && W.npcs[id], f = F.world_truth.npcs[id]; if (n && n.role === 'внешний игрок') { n.name = f.name; n.role = f.role; } });
   initPosts(W);
   if ((st.story || 1) < 3) W['история'] = Object.assign({}, W['история'], F.world_truth['история']);
@@ -650,6 +650,8 @@ function storyUpdate(st) {
   }
   /* съёмка на телевидении попадала к итогам, где о ней ни слова */
   (st.chat || []).forEach(m => { if (m.pic === 'unesco2') { delete m.pic; m.topic = ''; } });
+  /* «главного дела правительства» больше нет: вместо него главная цель Сарра (personal.js) */
+  if (W.state && W.state.country) { delete W.state.country.focus; delete W.state.country.traits; }
   st.story = F.story; return st;
 }
 

@@ -87,6 +87,24 @@ function newGame() {
       betrayal_readiness: 'низкая к Сарру, высокая к Ндуру',
       attitude_to_sarr: 'надежда, быстро переходящая в нетерпение', last_action: 'расставила ночные дружины на перекрёстках'
     },
+    aunt: {
+      name: 'Тенинг Сарр', sex: 'f', age: 61, origin: 'wa', dress: 'trad', role: 'двоюродная тётя Измаила Сарра, торгует рыбой в Сен-Луи', faction: 'семья', location: 'Сен-Луи',
+      knows_lunite: 'none',
+      goals: ['сохранить дом и лодки племянников', 'дождаться Измаила в родном городе'],
+      fears: ['что люди Диа припомнят ей фамилию', 'боя на улицах Сен-Луи'],
+      threads: ['живёт в городе, который держат люди Диа; письма и слова от неё идут через знакомых рыбаков и запаздывают', 'о сети не знает'],
+      resources: 'рыбаки и торговки Гет-Ндара, которые её слушают',
+      betrayal_readiness: 'нет', attitude_to_sarr: 'гордится им, но ругает за войну', last_action: 'спрятала в доме двух соседских мальчишек от набора'
+    },
+    comrade: {
+      name: 'Бирам Диоп', sex: 'm', age: 39, origin: 'wa', dress: 'work', role: 'механик в порту Дакара, друг Сарра со времён французской армии', faction: 'семья', location: 'Дакар',
+      knows_lunite: 'none',
+      goals: ['чтобы старым солдатам платили пенсию', 'чтобы Измаил остался таким, каким он его знал'],
+      fears: ['что власть испортит друга'],
+      threads: ['говорит Сарру правду, которую боятся сказать чиновники', 'слышал странные разговоры о «братстве» в порту и не знает, что это'],
+      resources: 'уважение ветеранов и портовых рабочих',
+      betrayal_readiness: 'нет; но если Сарр начнёт стрелять в рабочих, отвернётся', attitude_to_sarr: 'верный друг, спорит без страха', last_action: 'чинил грузовики для колонны Сарра'
+    },
     awa: {
       name: 'Ава Сарр', sex: 'f', age: 27, role: 'младшая сестра Измаила Сарра', faction: 'семья', location: 'Дакар',
       knows_lunite: 'none',
@@ -341,7 +359,7 @@ function newGame() {
   ];
 
   return {
-    v: STATE_VERSION, story: 5, clock: t0, turn: 0,
+    v: STATE_VERSION, story: 6, clock: t0, turn: 0,
     ui: { step: 'event', prevKnown: null, mapChanges: null, mapMode: 'political' },
     mapQueue: [],
     world_truth, player_known, hidden_log,

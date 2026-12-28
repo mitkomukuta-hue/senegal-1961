@@ -733,7 +733,7 @@ function openLand(on) {
   document.body.classList.toggle('land-open', !!on);
 }
 function renderLand() {
-  const v = $('#landv'), top = v.scrollTop; v.textContent = ''; $('#land h2').textContent = rulerOut() ? 'Сенегал без вас' : 'Республика Сенегал';
+  const v = $('#landv'), top = v.scrollTop; v.textContent = ''; $('#land h2').textContent = rulerOut() ? 'Страна без вас' : 'Страна';
   renderCountry(v); v.scrollTop = top;
 }
 /* ===== «Политика»: большие вопросы страны, по которым Сарр выбирает линию ===== */
@@ -802,13 +802,14 @@ function renderGM(v) {
 
 /* staffView: main — разговор (или донесения, если открыт поток 'disp'), people — все люди, orders, sit, world, gm */
 let staffView = 'main';
-const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Политика', world: 'Газета', gm: 'Ведущий игры' };
+const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Политика', me: 'Измаил Сарр', world: 'Газета', gm: 'Ведущий игры' };
 function unreadOf(t) {
   const seen = (S.ui.seen || {})[t] || 0;
   if (t === 'world') return S.news_unread || 0;
   if (t === 'desk') return chatUnread('disp');
   if (t === 'main') return chatList().reduce((a, c) => a + (c.id === 'disp' ? 0 : chatUnread(c.id)), 0);
   if (t === 'sit') return 0;
+  if (t === 'me') return goalsBadge();
   return S.chat.filter(m => tabOf(m) === t && m.kind !== 'me' && m.kind !== 'meooc' && (m.seq || 0) > seen).length;
 }
 function renderStaffTabs() {
@@ -828,7 +829,7 @@ function renderStaff(keepScroll) {
   $('#chat').dataset.view = conv ? 'talk' : tab === 'main' ? 'people' : tab;
   $('#convhead').hidden = !conv;
   $('#cback').hidden = !conv; $('#ctitle').hidden = conv; $('#ctitle').textContent = TAB_TITLE[tab === 'desk' ? 'desk' : staffView] || '';
-  ({ main: renderMain, people: renderPeople, orders: renderOrders, sit: renderSit, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
+  ({ main: renderMain, people: renderPeople, orders: renderOrders, sit: renderSit, me: renderMe, world: renderWorld, gm: renderGM }[staffView] || renderMain)(v);
   /* разговор читают с конца, всё остальное — сверху: там самое свежее */
   if (keepScroll) v.scrollTop = top; else v.scrollTop = conv || tab === 'gm' ? v.scrollHeight : 0;
   const mode = staffView === 'gm' ? 'gm' : conv ? 'talk' : '';
@@ -849,6 +850,7 @@ function setStaffTab(t) {
 }
 /* кнопка раздела: открывает окно; повторное нажатие закрывает его */
 function openTab(t, toggle) {
+  if (t === 'me') { goalView = ''; goalAsk = false; }
   const open = document.body.classList.contains('chat-open');
   if (toggle && open && curTab() === t && !(t === 'main' && staffView === 'main')) return openChat(false);
   setStaffTab(t); openChat(true);
@@ -1035,6 +1037,7 @@ async function advance() {
     applyCommon(r, newClock);
     /* свержение, гибель или возвращение Сарра */
     const turned = applyRuler(r.ruler, newClock, before, r);
+    applyGoals(r.goals, prevClock, newClock);
     if (typeof applyChronicle === 'function') applyChronicle(r, newClock);
     try { WarSim.reconcile(); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Перестройка фронта не удалась: ' + str(e && e.message, 120) }); }
     S.lastStep = null;
@@ -1299,7 +1302,7 @@ function showNextEvent() {
       if (o.act === 'new') { S = newGame(); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
       else if (!o.act && (opts.length > 1 || o.order)) { const t = 'Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label); if (S.pending.length < 12) S.pending.push({ text: str(t, 240) }); }
       if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40);
-      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); showNextEvent(); }, 260);
+      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); renderStaffTabs(); if (o.act === 'goals') openTab('me'); showNextEvent(); }, 260);
     };
     r.append(bt);
   });
