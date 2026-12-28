@@ -12,41 +12,60 @@
    { v:2, main:{id,since,turn,progress,note,log,paid}, side:[{id,sec,title,text,done,pic,reward,state,turn,progress,note,log,until,at}], past:[...], off:[id] }
    ============================================================ */
 const GOAL_METRIC = { treasury: 'Казна', support: 'Поддержка', stability: 'Стабильность', army: 'Армия' };
-/* m — два показателя, которые цель поднимает; week — каждую неделю на первом этапе, дальше в 2, 3 и 4 раза больше;
-   perk — что меняется у людей (учитывает ведущий); st — четыре этапа [название, когда пройден]; not — какие дополнительные цели ей мешают */
+/* give — из чего складывается польза этапа (доли); pay — чем платите в начале каждого этапа и почему;
+   perk — что меняется, когда о цели узнают; o — приказы, с которых можно начать; st — четыре этапа [название, когда пройден]; not — какие дополнительные цели ей мешают */
 const MAIN_GOALS = [
   { id: 'unite', t: 'Объединить Африку', pic: '150', x: 'Одна страна от Дакара до Найроби, созданная по согласию. Границы, которые чертили в Европе, исчезнут.',
-    m: ['support','stability'], week: { stability: .5 }, perk: 'Африканские правители охотнее принимают ваших послов и соглашаются на встречи',
+    give: { support: .5, stability: .3, treasury: .2 }, pay: ['army', 'Генералы боятся, что их войско растворится в общем'],
+    perk: 'Африканские правители охотнее едут к вам, а те, кто боится потерять кресло, договариваются против вас',
+    o: ['Написать трём правителям Африки и спросить, кто готов к единому государству.', 'Позвать одного из них в Дакар на тайный разговор.'],
     st: [['Первый союзник', 'одна независимая страна Африки подписала с Сенегалом договор о едином государстве'], ['Союз Западной Африки', 'не меньше пяти стран живут с общей внешней политикой и общей армией'], ['Общая столица', 'работают общие правительство, парламент и деньги'], ['Единая Африка', 'большинство независимых стран Африки вошли в одно государство, и Сенегал в нём']] },
   { id: 'conquer', t: 'Захватить Африку', pic: '161', x: 'То же единство, но силой. Против вас будут соседи, бывшие хозяева колоний и обе великие державы.',
-    m: ['army','stability'], week: { army: .7 }, perk: 'Офицеры и добровольцы идут к вам охотнее, но соседи начинают вас бояться',
+    give: { army: .5, stability: .25, treasury: .25 }, pay: ['support', 'Матери солдат не хотят чужих войн'],
+    perk: 'Офицеры и добровольцы идут к вам охотнее, а соседи начинают вооружаться',
+    o: ['Штабу составить план, с какой страны начать и чем она ответит.', 'Тайно собрать сведения об армиях соседей.'],
     st: [['Вся своя страна', 'в Сенегале нет областей под властью противника'], ['Первая чужая столица', 'под властью Дакара целиком хотя бы одна соседняя страна'], ['Хозяин Западной Африки', 'большая часть Западной Африки под властью Дакара'], ['Весь континент', 'большинство стран Африки захвачены или подчинились Дакару']] },
   { id: 'liberate', t: 'Изгнать колонизаторов из Африки', pic: 'kenya', not: ['d_france'], x: 'Алжир, Ангола, Мозамбик, Родезия и ещё десяток земель живут под чужой властью. Пока так, никто в Африке не свободен до конца.',
-    m: ['support','army'], week: { support: .5 }, perk: 'Повстанцы и партии в колониях ищут встречи с вами и делятся сведениями',
+    give: { support: .6, army: .4 }, pay: ['treasury', 'Помощь повстанцам стоит денег с первого дня'],
+    perk: 'Партии и повстанцы из колоний ищут встречи с вами, а Париж и Лиссабон следят за каждым шагом',
+    o: ['Тайно найти людей из партий в Анголе и Алжире и спросить, что им нужно.', 'Выбрать место, где борцы из колоний смогут учиться.'],
     st: [['Чистый Дакар', 'в Сенегале не осталось чужих войск'], ['Штаб свободы', 'в Сенегале учатся, лечатся и получают помощь борцы из нескольких колоний'], ['Первая победа', 'хотя бы одна колония стала свободной при заметной помощи Сенегала'], ['Свободный континент', 'в Африке не осталось колоний']] },
   { id: 'third', t: 'Создать третью силу мира', pic: 'cuba3', x: 'Мир поделили Москва и Вашингтон. Соберите тех, кто не хочет быть ни с теми, ни с другими, и заставьте обе столицы считаться с вами.',
-    m: ['stability','support'], week: { support: .5 }, perk: 'Страны Азии и Африки чаще зовут вас на встречи, а великие державы торгуются, а не приказывают',
+    give: { stability: .5, support: .5 }, pay: ['treasury', 'Послы и поездки стоят денег с первого дня'],
+    perk: 'Страны Азии и Африки зовут вас на встречи, а Москва и Вашингтон ищут, чем вас купить или напугать',
+    o: ['Составить список стран, которые не хотят быть ни с Москвой, ни с Вашингтоном.', 'Отправить доверенного человека к Насеру и Неру.'],
     st: [['Вас слушают', 'Сенегал признан и сидит в Организации Объединённых Наций'], ['Свой круг', 'не меньше десяти стран голосуют и говорят вместе с Сенегалом'], ['Мировой посредник', 'Дакар помог остановить настоящую войну или большой кризис'], ['Третья сила', 'Москва и Вашингтон договариваются с союзом во главе с Дакаром как с равным']] },
   { id: 'rich', t: 'Сделать Сенегал самой богатой страной Африки', pic: 'v5022', x: 'Сейчас страна живёт одним арахисом и чужими деньгами. Дакар может стать главным портом, банком и заводом континента.',
-    m: ['support','stability'], rich: 2, week: { treasury: 1 }, perk: 'Купцы и заводчики сами приходят с предложениями и дают в долг дешевле',
+    give: { treasury: .65, stability: .35 }, pay: ['army', 'Деньги идут на стройки, а не солдатам'],
+    perk: 'Купцы и заводчики сами приходят с предложениями, а прежние хозяева торговли теряют доход',
+    o: ['Проверить, на что уходит казна, и назвать, что можно отложить.', 'Собрать купцов и спросить, что мешает им строить заводы в Дакаре.'],
     st: [['Казна без дыр', 'страна год живёт на свои доходы, жалованье платят вовремя'], ['Свои заводы', 'заводы и порт дают больше денег, чем арахис'], ['Главный порт Африки', 'через Дакар идёт торговля большей части Западной Африки'], ['Первое место', 'Сенегал богаче любой другой страны Африки']] },
   { id: 'plenty', t: 'Избавить Африку от голода и болезней', pic: 'c_vacc', x: 'Врачи, хлеб и чистая вода не только в Сенегале, а на всём континенте. Такого ещё никто не делал.',
-    m: ['support','stability'], week: { support: .5 }, perk: 'Врачи и учителя из других стран приезжают к вам работать, деревни вам верят',
+    give: { support: .7, stability: .3 }, pay: ['treasury', 'Лекарства и зерно надо купить сейчас'],
+    perk: 'Врачи и учителя едут к вам работать, а торговцы, которые живут на дорогом хлебе, теряют доход',
+    o: ['Узнать, в каких областях голодают и где совсем нет врачей.', 'Попросить у ООН врачей и вакцины.'],
     st: [['Сытый Сенегал', 'в стране никто не голодает, есть запас на плохой год'], ['Врач в каждой области', 'больницы и прививки есть по всему Сенегалу'], ['Помощь соседям', 'сенегальские врачи и хлеб работают не меньше чем в пяти странах'], ['Африка без голода', 'на континенте нет большого голода, главные эпидемии остановлены']] },
   { id: 'bomb', t: 'Создать африканскую атомную бомбу', pic: 'atom2', x: 'В Сахаре её испытывает Франция. Если бомба будет у африканской страны, с ней станут говорить иначе. А могут и попытаться уничтожить.',
-    m: ['army','stability'], week: { army: .5 }, perk: 'Учёные и разведки разных стран начинают искать к вам дорогу, и не все они друзья',
+    give: { army: .6, stability: .4 }, pay: ['treasury', 'Учёные и приборы стоят денег с первого дня'],
+    perk: 'К вам ищут дорогу учёные и разведки разных стран, и не все они друзья',
+    o: ['Тайно составить список физиков, которые согласились бы работать на Сенегал.', 'Узнать, где в Африке есть уран и кто его охраняет.'],
     st: [['Свои учёные', 'на Сенегал работают физики и есть закрытая лаборатория'], ['Уран', 'есть надёжный источник урана, о котором не знают чужие'], ['Реактор', 'работает свой реактор'], ['Испытание', 'бомба взорвана на испытании, и мир это признал']] },
   { id: 'shadow', t: 'Править миром из тени', pic: 'e21_003', not: ['t_crush'], x: 'L\'Unité есть почти в каждой стране. Кто встанет во главе, сможет менять правительства, не выходя из дворца.',
-    m: ['stability','support'], week: { treasury: .7 }, perk: 'Люди сети чаще делятся с вами слухами и просят вашей помощи',
+    give: { stability: .5, treasury: .5 }, pay: ['support', 'По столице идёт слух, что страной правят не министры'],
+    perk: 'Люди сети делятся с вами слухами, а её старые хозяева видят в вас соперника',
+    o: ['Узнать, кто в Большом совете сети недоволен нынешним главой.', 'Оказать услугу одному из людей Большого совета.'],
     st: [['Свой в Совете', 'Сарр сидит в Большом совете L\'Unité'], ['Глава сети', 'Большой совет или главы филиалов признали Сарра главой'], ['Свои правительства', 'не меньше трёх правительств слушаются сети'], ['Хозяин мира', 'ни одна великая держава не решает больших дел без согласия сети']] },
   { id: 'empire', t: 'Основать империю и династию Сарров', pic: '156', not: ['p_elect', 'p_civil'], x: 'Не президент на несколько лет, а трон, наследник и имя, которое будут помнить веками.',
-    m: ['stability','army'], week: { stability: .5 }, perk: 'Старые знатные семьи и охрана держатся за вас, а студенты и союзы смотрят с подозрением',
+    give: { stability: .6, army: .4 }, pay: ['support', 'Страна не для того прогоняла чужих, чтобы кланяться своим'],
+    perk: 'Знатные семьи и охрана держатся за вас, а студенты и союзы готовятся выйти на улицу',
+    o: ['Узнать, кто из знатных семей поддержал бы корону.', 'Осторожно спросить у марабутов, что они думают о престоле.'],
     st: [['Без соперников', 'год никто в стране не может отнять у Сарра власть'], ['Корона', 'Сарр коронован, и страна это приняла'], ['Наследник', 'есть признанный всеми наследник'], ['Империя', 'под короной Сарров не одна страна, и её признают великие державы']] }
 ];
-/* бонус за пройденный этап: [первый показатель, второй, млн в казну, ниже чего первый показатель больше не падает] */
-const STAGE_GIVE = [[7, 3, 10, 25], [10, 6, 28, 40], [15, 10, 60, 55], [20, 20, 120, 70]];
-const stageBonus = (g, i) => { const b = STAGE_GIVE[i], o = {}; o[g.m[0]] = b[0]; o[g.m[1]] = b[1]; o.treasury = b[2] * (g.rich || 1); return o; };
-const stageWeek = (g, n) => { const o = {}; Object.keys(g.week).forEach(k => { o[k] = g.week[k] * (Math.min(3, n) + 1); }); return o; };
+/* польза за пройденный этап и плата в его начале, в очках: 1 пункт показателя или 2 млн */
+const STAGE_WIN = [9, 15, 24, 40], STAGE_PAY = [3, 5, 8, 12];
+const inPts = (k, n) => k === 'treasury' ? Math.round(n * 2) : Math.round(n);
+const stageBonus = (g, i) => { const o = {}; Object.keys(g.give).forEach(k => { o[k] = inPts(k, STAGE_WIN[i] * g.give[k]); }); return o; };
+const stagePay = (g, i) => ({ [g.pay[0]]: inPts(g.pay[0], STAGE_PAY[i]) });
 const MAIN_OLD = { africa: 'unite', rich: 'rich', net: 'shadow' };   /* главные цели из прежних партий */
 const MAIN_TO_SIDE = { country: 'w_all', france: 'd_base', free: 'p_elect', throne: 'p_power', army: 'w_army', school: 's_school', food: 's_food' };
 
@@ -138,6 +157,9 @@ function goalsNow() {
   if (st.goals.v !== 2) goalsMigrate(st.goals);
   /* цели, взятые до появления цены и приказов: берут их из списка, цену задним числом не платят */
   st.goals.side.forEach(x => { if (x.orders) return; const c = sideOf(x.id) || START_SIDE.find(q => q.id === x.id); if (c) Object.assign(x, { lvl: c.lvl, cost: clone(c.cost), reward: clone(c.reward), text: c.text, orders: c.orders }); else Object.assign(x, { lvl: 1, orders: [] }); if (x.state === 'active') x.paid = true; });
+  if (st.goals.main && !st.goals.main.orders && goalOf(st.goals.main.id)) st.goals.main.orders = goalOf(st.goals.main.id).o;
+  /* за этапы, начатые до появления платы, задним числом не берём */
+  if (st.goals.main && st.goals.main.staked == null) st.goals.main.staked = st.goals.main.turn === S.turn ? 0 : goalStage(st.goals.main.progress) + 1;
   st.goals.side.concat(st.goals.past).forEach(x => { if (!isShot(x.pic)) x.pic = goalPhoto(x, st.goals.side); });
   return st.goals;
 }
@@ -189,7 +211,7 @@ const goalsLocked = () => busy || rulerDead() || rulerOut();
 const canUndo = x => !goalsLocked() && x.turn === S.turn;
 function chooseGoal(id) {
   const G = goalsNow(), g = goalOf(id); if (!g || G.main || goalsLocked() || goalClash(G, id)) return false;
-  G.main = { id, since: S.clock, turn: S.turn, progress: 0, note: '', log: [] }; return true;
+  G.main = { id, since: S.clock, turn: S.turn, progress: 0, note: '', log: [], staked: 0, orders: g.o }; return true;
 }
 function takeSide(id) {
   const G = goalsNow(), o = G.side.find(s => s.id === id), c = o || sideOf(id);
@@ -198,10 +220,10 @@ function takeSide(id) {
   if (o) Object.assign(o, add); else G.side.push(Object.assign(clone(c), add)); return true;
 }
 function undoGoal(id) {
-  const G = goalsNow();
-  if (G.main && G.main.id === id) { if (!canUndo(G.main)) return false; G.main = null; return true; }
-  const s = G.side.find(x => x.id === id && x.state === 'active'); if (!s || !canUndo(s)) return false;
-  if (sideOf(id)) G.side = G.side.filter(x => x !== s); else { s.state = 'offer'; delete s.turn; delete s.taken; } return true;
+  const G = goalsNow(), off = x => { const L = (x.orders || []).concat(x.tell ? [x.tell.text] : []); S.pending = S.pending.filter(o => !L.includes(o.text)); renderPending(); };
+  if (G.main && G.main.id === id) { if (!canUndo(G.main)) return false; off(G.main); G.main = null; return true; }
+  const s = G.side.find(x => x.id === id && x.state === 'active'); if (!s || !canUndo(s)) return false; off(s);
+  if (sideOf(id)) G.side = G.side.filter(x => x !== s); else { s.state = 'offer'; ['turn', 'taken', 'tell', 'lead', 'leadWas'].forEach(k => delete s[k]); } return true;
 }
 
 /* ---------- бонусы ---------- */
@@ -224,14 +246,6 @@ function fitBonus(r, pts, def) {
 }
 const minus = b => { const o = {}; Object.keys(b || {}).forEach(k => { o[k] = -b[k]; }); return o; };
 const lvlOf = x => LVL[x.lvl] || LVL[1];
-/* сорвалась — страна видит, что вы не довели дело */
-const failCost = x => { const k = Object.keys(x.reward || {}).find(k => k !== 'treasury') || 'support'; return { [k]: lvlOf(x).fail }; };
-/* показатель, который подняла главная цель, больше не падает ниже достигнутого порога */
-function goalFloors(G) {
-  if (rulerOut()) return; const put = (g, n) => { if (!g || !n) return; const k = g.m[0], v = STAGE_GIVE[n - 1][3]; [S.world_truth.metrics, S.player_known.metrics].forEach(m => { if (m && typeof m[k] === 'number' && m[k] < v) m[k] = v; }); };
-  if (G.main) put(goalOf(G.main.id), Math.min(G.main.given || 0, goalStage(G.main.progress))); G.past.filter(p => p.main && p.state === 'done').forEach(p => put(goalOf(p.id), 4));
-}
-
 /* ---------- ход: ответ ведущего ---------- */
 /* запись в хронике цели: когда, что изменилось и на сколько */
 function goalLog(x, at, was, note) {
@@ -242,24 +256,32 @@ function applyGoals(u, from, at) {
   if (rulerDead()) return;
   const G = goalsNow(), txt = (x, n) => String(x == null ? '' : x).trim().slice(0, n), days = Math.max(0, goalDays(from, at));
   u = u && typeof u === 'object' ? u : {};
-  const M = G.main, g = M && goalOf(M.id);
+  const M = G.main, g = M && goalOf(M.id), was0 = new Map(), act = () => [G.main].concat(G.side.filter(s => s.state === 'active')).filter(Boolean);
+  toolsBefore(G, at); act().forEach(x => { was0.set(x, x.progress || 0); playBefore(x, at); });
   if (g) {
-    if (!rulerOut()) { const w = stageWeek(g, goalStage(M.progress)); Object.keys(w).forEach(k => { w[k] = w[k] * Math.min(days, 31) / 7; }); goalBonusFlow(M, w); }
+    if (!rulerOut()) stakeMain(M, g);
     const x = u.main && typeof u.main === 'object' ? u.main : null;
     if (x) {
-      const was = M.progress || 0, p = +x.progress, note = txt(x.note, 200);
+      const was = M.progress || 0, p = +x.progress, note = txt(x.note, 200), n = stageOf(M); playUpdate(M, x, at);
       /* огромная цель не берётся наскоком: за ход не больше 12 процентов, победа не раньше двух месяцев */
       if (x.progress != null && x.progress !== '' && isFinite(p)) M.progress = Math.round(clamp(p, Math.max(0, was - 40), Math.min(99, was + 12)));
       const win = x.done === true && was >= 85 && goalDays(M.since, at) >= 60;
+      /* помехи занимают конец пути: этап не закончить, пока они есть */
+      if (!win) M.progress = Math.min(M.progress || 0, Math.floor(n * 25 + (100 - (M.against || 0)) / 4));
       if (note) { M.note = note; M.noted = at; }
       goalLog(M, at, was, note);
       if (win) M.progress = 100;
       /* бонус за этап выдаётся один раз, даже если цель потом откатилась и снова выросла */
       for (let n = M.given || 0; n < goalStage(M.progress); n++) {
-        const b = stageBonus(g, n); goalBonus(b); M.given = n + 1; if (n === 3) break;
-        queueEvent({ t: at, pic: g.pic, title: 'Этап пройден: ' + g.st[n][0], text: (note ? note.replace(/([^.!?])$/, '$1.') + ' ' : '') + 'Получено: ' + bonusText(b) + '. Следующий этап: «' + g.st[n + 1][0] + '».', options: [{ label: 'К главной цели', act: 'goals' }, { label: 'Продолжить', act: 'look' }] });
+        const keep = M.progress; M.progress = n * 25 + 24.9; const b = goalPrize(M); M.progress = keep; goalBonus(b); M.given = n + 1; if (n === 3) break;
+        M.cuts = 0; M.tired = 0; M.gl = 1; delete M.leak; stakeMain(M, g); toolOffer(G, g.id, n, x.gifts, at);
+        queueEvent({ t: at, pic: g.pic, title: 'Этап пройден: ' + g.st[n][0], text: (note ? note.replace(/([^.!?])$/, '$1.') + ' ' : '') + 'Получено: ' + bonusText(b) + '. Новый этап «' + g.st[n + 1][0] + '» начинается с расходов: ' + bonusText(stagePay(g, n + 1)).replace(/\+/g, '−') + '.', options: [{ label: 'Выбрать возможность', act: 'goals', goal: '' }, { label: 'Позже', act: 'look' }] });
       }
       if (win) winGoal(G, g, at, txt(x.note, 500));
+      else if ((M.against || 0) >= 95) {
+        const f = goalFailHit(M), n = stageOf(M); goalBonus(minus(f)); M.progress = Math.min(M.progress, n * 25); M.against = 45; delete M.foe; playLog(M, at, 'Противники остановили дело. Этап придётся начинать заново.');
+        queueEvent({ t: at, pic: g.pic, title: 'Этап сорван: ' + g.st[n][0], text: (note || 'Противники остановили дело').replace(/([^.!?])$/, '$1.') + ' Этап придётся начинать заново.' + (Object.keys(f).length ? ' Потеряно: ' + bonusText(f).replace(/\+/g, '−') + '.' : ''), options: [{ label: 'К цели', act: 'goals', goal: '' }, { label: 'Продолжить', act: 'look' }] });
+      }
     }
   }
   /* ход сделан: цели, взятые перед ним, начинают стоить */
@@ -277,23 +299,27 @@ function applyGoals(u, from, at) {
       G.side.push({ id, sec, title, text, done: txt(x.when, 200), pic: wantPic(x.find, PHOTOS[pid] ? pid : goalPhoto({ title, text, at }, G.side)), lvl: LVL[+x.size] ? +x.size : 1, cost: fitBonus(x.cost, lvlOf({ lvl: +x.size }).cost, 'support'), reward: fitBonus(x.reward, lvlOf({ lvl: +x.size }).win, 'support'), orders: (Array.isArray(x.orders) ? x.orders : []).map(o => txt(o, 200)).filter(Boolean).slice(0, 2), until: /^\d{4}-\d\d-\d\d$/.test(x.until || '') && x.until > at.slice(0, 10) ? x.until : undefined, state: 'offer', progress: 0, note: '', log: [], at });
       return;
     }
-    const was = s.progress || 0, note = txt(x.note, 200);
+    const was = s.progress || 0, note = txt(x.note, 200), live = s.state === 'active'; if (live) playUpdate(s, x, at);
     if (x.progress != null && x.progress !== '' && isFinite(+x.progress)) s.progress = Math.round(clamp(+x.progress, 0, 99));
+    if (live) s.progress = Math.min(s.progress || 0, 100 - (s.against || 0));
     if (note) s.note = note;
     if (s.state === 'active') goalLog(s, at, was, note);
     if (x.op === 'done') {
       /* дело, за которое игрок не брался, просто уходит из списка */
-      if (s.state === 'active') { s.progress = 100; goalBonus(s.reward); queueEvent({ t: at, pic: s.pic, title: 'Цель достигнута: ' + s.title, text: (s.note || s.text) + ' Награда: ' + bonusText(s.reward) + '.', options: [{ label: 'Хорошо', act: 'look' }] }); }
+      if (live) { s.progress = Math.max(was, 0); const b = goalPrize(s); s.progress = 100; goalBonus(b); queueEvent({ t: at, pic: s.pic, title: 'Цель достигнута: ' + s.title, text: (s.note || s.text).replace(/([^.!?])$/, '$1.') + ' Вы получили: ' + bonusText(b) + '.', options: [{ label: 'Хорошо', act: 'look' }] }); }
       closeSide(G, s, s.state === 'active' ? 'done' : 'gone', at);
-    } else if (x.op === 'fail' || x.op === 'remove') {
-      if (s.state === 'active' && x.op === 'fail') { const f = failCost(s); goalBonus(minus(f)); queueEvent({ t: at, pic: s.pic, title: 'Цель сорвана: ' + s.title, text: (note || s.text).replace(/([^.!?])$/, '$1.') + ' Потеряно: ' + bonusText(f).replace(/\+/g, '−') + '.', options: [{ label: 'Понятно', act: 'look' }] }); }
-      closeSide(G, s, s.state === 'active' ? 'failed' : 'gone', at);
-    }
+    } else if (live && (x.op === 'fail' || (s.against || 0) >= 95)) {
+      /* о тайной цели никто не знал — и провала никто не заметил */
+      const f = goalFailHit(s); goalBonus(minus(f)); queueEvent({ t: at, pic: s.pic, title: 'Цель сорвана: ' + s.title, text: (note || s.text).replace(/([^.!?])$/, '$1.') + (Object.keys(f).length ? ' Потеряно: ' + bonusText(f).replace(/\+/g, '−') + '.' : ' О ваших планах никто не знал, поэтому провала никто не заметил.'), options: [{ label: 'Понятно', act: 'look' }] });
+      closeSide(G, s, 'failed', at);
+    } else if (x.op === 'fail' || x.op === 'remove') closeSide(G, s, live ? 'failed' : 'gone', at);
   });
+  act().forEach(x => playAfter(x, was0.has(x) ? was0.get(x) : x.progress || 0, at));
   /* предложение, которое никто не взял, не лежит вечно */
   G.side.filter(s => s.state === 'offer' && (goalDays(s.at, at) > 45 || s.until && at.slice(0, 10) > s.until)).forEach(s => closeSide(G, s, 'gone', at));
-  goalFloors(G);
 }
+/* плата в начале каждого этапа главной цели */
+function stakeMain(M, g) { const n = stageOf(M) + 1; if ((M.staked || 0) >= n) return; M.staked = n; goalBonus(minus(stagePay(g, n - 1))); }
 /* недельная прибавка копится и выдаётся десятыми долями, чтобы короткие ходы не съедали её округлением */
 function goalBonusFlow(M, w) {
   M.acc = M.acc || {}; const give = {};
@@ -307,7 +333,7 @@ function closeSide(G, s, state, at) {
 function winGoal(G, g, at, note) {
   G.main = null;
   G.past.push({ id: g.id, title: g.t, pic: g.pic, state: 'done', main: true, at, note });
-  queueEvent({ t: at, pic: g.pic, title: 'Главная цель достигнута: ' + g.t, text: (note ? note.replace(/([^.!?])$/, '$1.') + ' ' : '') + 'Награда: ' + bonusText(stageBonus(g, 3)) + '. Игра продолжается, и вы можете выбрать новую главную цель.',
+  queueEvent({ t: at, pic: g.pic, title: 'Главная цель достигнута: ' + g.t, text: (note ? note.replace(/([^.!?])$/, '$1.') + ' ' : '') + 'Игра продолжается, и вы можете выбрать новую главную цель.',
     options: [{ label: 'Выбрать новую цель', act: 'goals' }, { label: 'Продолжить игру', act: 'look' }] });
 }
 /* для ведущего */
@@ -315,8 +341,9 @@ function goalsCtx() {
   if (rulerDead()) return null;
   const G = goalsNow(), M = G.main, g = M && goalOf(M.id), A = G.side.filter(s => s.state === 'active'), O = G.side.filter(s => s.state === 'offer'), n = g ? goalStage(M.progress) : 0;
   return {
-    главная: g ? { id: g.id, цель: g.t, этапы: g.st.map((s, i) => (i * 25) + '–' + (i * 25 + 25) + '%: ' + s[0] + ' (' + s[1] + ')'), сейчас_этап: Math.min(4, n + 1), помогает: g.perk, выбрана: M.since.slice(0, 10), progress: M.progress || 0, note: M.note } : 'не выбрана',
-    взятые: A.map(s => ({ id: s.id, раздел: s.sec, title: s.title, достигнута_когда: s.done || s.text, размер: lvlOf(s).t.toLowerCase(), цена_уже_списана: s.paid ? undefined : s.cost, progress: s.progress || 0, note: s.note, until: s.until })),
+    главная: g ? { id: g.id, цель: g.t, этапы: g.st.map((s, i) => (i * 25) + '–' + (i * 25 + 25) + '%: ' + s[0] + ' (' + s[1] + ')'), сейчас_этап: Math.min(4, n + 1), когда_узнают: g.perk, выбрана: M.since.slice(0, 10), progress: M.progress || 0, ...playCtx(M), note: M.note } : 'не выбрана',
+    взятые: A.map(s => ({ id: s.id, раздел: s.sec, title: s.title, достигнута_когда: s.done || s.text, размер: lvlOf(s).t.toLowerCase(), цена_уже_списана: s.paid ? undefined : s.cost, progress: s.progress || 0, ...playCtx(s), note: s.note, until: s.until })),
+    возможности_сарра: (G.tools || []).length ? G.tools.map(t => t.t + ': ' + t.x) : undefined,
     предложенные: O.map(s => ({ id: s.id, раздел: s.sec, title: s.title, text: s.text, until: s.until })),
     на_выбор_у_игрока: SECS.map(([k]) => k + ': ' + secFree(G, k).filter(s => s.state !== 'offer').map(s => s.id + ' ' + s.title).join('; ')),
     прошлые: G.past.slice(-15).map(s => s.title + ': ' + ({ done: 'достигнута', failed: 'сорвана', drop: 'игрок отказался', gone: 'ушла сама' }[s.state] || s.state)),
@@ -329,17 +356,19 @@ function goalsCtx() {
 let goalView = '', goalSec = '';
 const newOffers = (G, sec) => { const seen = S.ui.goalSeen || []; return G.side.filter(s => s.state === 'offer' && (!sec || s.sec === sec) && !seen.includes(s.id)).length; };
 /* число у флага: не выбрана главная цель и предложения, которых игрок ещё не видел */
-function goalsBadge() { if (rulerDead()) return 0; const G = goalsNow(); return (G.main || rulerOut() ? 0 : 1) + newOffers(G); }
+function goalsBadge() { if (rulerDead()) return 0; const G = goalsNow(); return (G.main || rulerOut() ? 0 : 1) + newOffers(G) + goalAsks(G); }
+/* ждут ответа: противники, которым ещё не ответили, и невыбранные возможности */
+function goalAsks(G) { return rulerOut() ? 0 : [G.main].concat(G.side).filter(x => x && x.foe && !wayPicked(x)).length + (G.picks || []).length; }
 const goalMark = () => { const n = goalsBadge(); $('#goalN').textContent = n || ''; };
 const goalAct = fn => { fn(); rerender(); };
 
 function viewGoals(v) {
   const G = goalsNow(), w = el('div', 'g-wrap'), nav = el('nav', 'g-nav'), box = el('div', 'g-box'); w.append(nav, box); v.append(w);
-  const item = (k, name, ic, n) => { const b = el('button', (k === goalSec ? 'on' : '') + (k ? '' : ' top')); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', name)); if (n) b.append(n); b.onclick = () => { goalSec = k; goalView = ''; renderLand(); }; nav.append(b); };
-  item('', 'Главная цель', 'star', G.main ? el('em', '', (G.main.progress || 0) + '%') : null);
+  const item = (k, name, ic, n) => { const b = el('button', (k === goalSec ? 'on' : '') + (k ? '' : ' top')); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', name)); if (n) b.append(n); b.onclick = () => { goalSec = k; goalView = ''; playReset(); renderLand(); }; nav.append(b); };
+  const M = G.main, m = M ? el('em', M.foe && !wayPicked(M) || (G.picks || []).length ? 'new' : '', (M.progress || 0) + '%') : null; item('', 'Главная цель', 'star', m);
   SECS.forEach(([k, name, ic]) => {
     const dots = el('i', 'g-dots'); for (let i = 0; i < SEC_MAX; i++) dots.append(el('i', i < secActive(G, k).length ? 'f' : '')); dots.title = 'Взято ' + secActive(G, k).length + ' из ' + SEC_MAX;
-    if (newOffers(G, k)) dots.classList.add('new'); item(k, name, ic, dots);
+    if (newOffers(G, k) || secActive(G, k).some(x => x.foe && !wayPicked(x))) dots.classList.add('new'); item(k, name, ic, dots);
   });
   if (goalView) {
     const g = goalOf(goalView), s = G.side.find(x => x.id === goalView) || sideOf(goalView);
@@ -348,7 +377,7 @@ function viewGoals(v) {
     goalView = '';
   }
   if (goalSec) return secView(box, G);
-  if (G.main) mainView(box, G.main); else mainChoice(box, G);
+  pickBox(box, G); if (G.main) mainView(box, G.main, G); else { mainChoice(box, G); toolBox(box, G); }
   takenList(box, G); pastList(box, G);
 }
 /* путь из четырёх этапов: пройденный залит, текущий заполняется, следующие ждут */
@@ -360,14 +389,10 @@ function stageRoad(g, p) {
   });
   return r;
 }
-/* что даёт этап: крупно деньги и показатели, ниже — порог и недельная прибавка */
-function stageGift(g, i) {
-  const d = el('div', 'g-gift'); d.append(effRow(stageBonus(g, i)), el('span', 'g-floor', GOAL_METRIC[g.m[0]] + ' больше не падает ниже ' + STAGE_GIVE[i][3])); return d;
-}
-/* недельная прибавка по этапам: растёт вместе с целью */
-function weekRow(g, p) { const n = goalStage(p || 0); return bonusRow('Каждую неделю', bonusText(stageWeek(g, n)) + (n < 3 ? '. На следующем этапе ' + bonusText(stageWeek(g, n + 1)) : '')); }
-function goalHero(pic, title, p) {
-  const h = el('div', 'me-hero g-hero'), t = el('div', 'g-ht'); t.append(el('b', '', title)); if (p != null) { const n = el('span', 'g-pc', String(p)); n.append(el('small', '', '%')); t.append(n); } h.append(picEl(pic), t); return h;
+/* что даёт этап и чем за него платят в начале */
+function stageGift(g, i) { const d = el('div', 'g-gift'); d.append(effRow(stageBonus(g, i)), effRow(minus(stagePay(g, i)))); return d; }
+function goalHero(pic, title, p, x) {
+  const h = el('div', 'me-hero g-hero'), t = el('div', 'g-ht'); if (x) h.append(stampEl(x)); t.append(el('b', '', title)); if (p != null) { const n = el('span', 'g-pc', String(p)); n.append(el('small', '', '%')); t.append(n); } h.append(picEl(pic), t); return h;
 }
 /* хроника цели: последние перемены сверху */
 function goalStory(L) {
@@ -376,12 +401,16 @@ function goalStory(L) {
   return o;
 }
 function undoRow(id) { const a = el('div', 'me-act g-undo'); a.append(mBtn('me-no', 'Отменить выбор', () => goalAct(() => { undoGoal(id); goalView = ''; })), el('span', '', 'Можно до следующего хода')); return a; }
-function mainView(v, M) {
-  const g = goalOf(M.id); v.append(goalHero(g.pic, g.t, M.progress || 0), stageRoad(g, M.progress || 0));
-  if (canUndo(M)) v.append(undoRow(g.id));
-  const two = el('div', 'g-two'), a = el('section'), b = el('section', 'me-bs'); two.append(a, b); v.append(two);
-  a.append(el('h3', 'me-h', M.log && M.log.length ? 'Как идёт дело' : 'Зачем это нужно')); a.append(M.log && M.log.length ? goalStory(M.log) : el('p', 'me-text', g.x));
-  b.append(weekRow(g, M.progress), bonusRow('Пока вы идёте к цели', g.perk));
+/* живая часть цели, одна и та же у главной и у дополнительных: слева дела, справа люди */
+function goalLife(v, x, G) {
+  if (playLead === x.id && !goalsLocked()) { leadPick(v, x, G); return el('section'); }
+  if (x.foe) v.append(foeBox(x)); const two = el('div', 'g-two'), a = el('section'), b = el('section'); two.append(a, b); v.append(two);
+  a.append(goalOrders(x)); if (x === G.main) toolBox(a, G); if (x.log && x.log.length) a.append(el('h3', 'me-h', 'Как идёт дело'), goalStory(x.log)); if (canUndo(x)) a.append(undoRow(x.id));
+  b.append(knowBox(x), menBox(x, G)); return b;
+}
+function mainView(v, M, G) {
+  const g = goalOf(M.id); v.append(goalHero(g.pic, g.t, M.progress || 0, M), stageRoad(g, M.progress || 0), M.against ? tugRow(M, true) : ''); const b = goalLife(v, M, G);
+  const f = el('div', 'me-bs'); f.append(bonusRow('Когда о цели узнают', g.perk)); b.append(f);
 }
 function mainChoice(v, G) {
   const s = meHead(v, 'Выберите главную цель', 'Она одна на годы вперёд. Передумать можно только до следующего хода.'), g = el('div', 'g-post'); s.append(g);
@@ -391,28 +420,28 @@ function mainAsk(v, G, g) {
   const clash = goalClash(G, g.id), two = el('div', 'g-two'), a = el('section'), b = el('section', 'me-bs'), act = el('div', 'me-act');
   v.append(goalHero(g.pic, g.t), stageRoad(g, 0), two); two.append(a, b);
   const go = mBtn('me-go', 'Сделать главной целью', () => goalAct(() => { if (chooseGoal(g.id)) goalView = ''; })); go.disabled = !!clash || goalsLocked(); act.append(go);
-  a.append(el('p', 'me-text', g.x), clash ? el('p', 'g-clash', 'Мешает взятая цель «' + clash + '»') : '', act);
-  b.append(weekRow(g, 0), bonusRow('Пока вы идёте к цели', g.perk));
+  a.append(el('p', 'me-text', g.x), el('p', 'me-sub', 'Сначала о цели будете знать только вы.'), clash ? el('p', 'g-clash', 'Мешает взятая цель «' + clash + '»') : '', act);
+  b.append(bonusRow('Чем придётся платить', g.pay[1]), bonusRow('Когда о цели узнают', g.perk));
 }
 /* обмен: что страна платит сразу и что получит за результат */
 function tradeBox(x) {
   const d = el('div', 'g-trade'), row = (k, b) => { const r = el('div'); r.append(el('span', '', k), effRow(b)); d.append(r); };
-  if (x.cost && !x.paid) row('Сразу', minus(x.cost)); row('За результат', x.reward); return d;
+  if (x.cost && !x.paid) row('Сразу', minus(x.cost)); row('За результат', x.state === 'active' ? goalPrize(x) : x.reward); return d;
 }
 /* приказы, которыми можно сдвинуть цель: щелчок кладёт приказ в очередь или убирает */
 function goalOrders(x) {
-  const s = el('section', 'g-ord'), on = x.state === 'active'; s.append(el('h3', 'me-h', on ? 'Что сделать' : 'С чего можно начать'));
+  const s = el('section', 'g-ord'), on = x.state === 'active' || isMainGoal(x); s.append(el('h3', 'me-h', on ? 'Что сделать' : 'С чего можно начать'));
   (x.orders || []).forEach(t => {
-    const q = S.pending.find(o => o.text === t), was = !q && (S.orders_log || []).some(o => o.text === t), b = el('button', q ? 'on' : was ? 'was' : ''); b.type = 'button'; b.disabled = !on || was || goalsLocked(); b.setAttribute('aria-pressed', !!q);
+    const q = S.pending.find(o => o.text === str(t, 240)), was = !q && (S.orders_log || []).some(o => o.text === t), b = el('button', q ? 'on' : was ? 'was' : ''); b.type = 'button'; b.disabled = !on || was || goalsLocked(); b.setAttribute('aria-pressed', !!q);
     b.append(el('span', '', t), el('em', '', q ? 'В приказах' : was ? 'Уже отдан' : on ? 'Приказать' : '')); b.onclick = () => { if (q) S.pending = S.pending.filter(o => o !== q); else addOrder(t); renderPending(); rerender(); }; s.append(b);
   });
-  if (on) s.append(el('p', 'me-sub', 'Сама цель ничего не делает. Её двигают ваши приказы, разговоры и решения.')); return s;
+  if (on && !(x.log || []).length) s.append(el('p', 'me-sub', 'Можно и своими словами: приказом, разговором, решением по событию.')); return s;
 }
 /* карточка дополнительной цели: щелчок по снимку открывает её, кнопка берёт или отменяет */
 function sideCard(G, x) {
   const on = x.state === 'active', clash = on ? '' : goalClash(G, x.id), full = secActive(G, x.sec).length >= SEC_MAX, d = el('article', 'g-card' + (on ? ' on' : clash ? ' off' : '')), b = el('button', 'g-open'), t = el('div', 'g-ct');
-  b.type = 'button'; b.onclick = () => { goalView = x.id; renderLand(); }; b.append(picEl(x.pic), el('b', '', x.title)); b.append(el('em', x.state === 'offer' ? 'new' : '', x.until ? 'До ' + fmtDate(x.until + 'T12:00:00.000Z') : x.state === 'offer' ? 'Новая' : lvlOf(x).t));
-  if (on) t.append(goalBar(x.progress)); t.append(el('p', '', on && x.note ? x.note : x.text));
+  b.type = 'button'; b.onclick = () => { goalView = x.id; renderLand(); }; b.append(picEl(x.pic), el('b', '', x.title)); if (on) b.append(stampEl(x)); else b.append(el('em', x.state === 'offer' ? 'new' : '', x.until ? 'До ' + fmtDate(x.until + 'T12:00:00.000Z') : x.state === 'offer' ? 'Новая' : lvlOf(x).t));
+  if (on) t.append(tugRow(x)); t.append(el('p', '', on && x.foe ? 'Мешает: ' + x.foe.who + '. ' + x.foe.why : on && x.note ? x.note : x.text));
   const f = el('div', 'g-cf'); t.append(tradeBox(x));
   if (on) { if (canUndo(x)) f.append(mBtn('me-no', 'Отменить', () => goalAct(() => undoGoal(x.id)))); }
   else if (clash) f.append(el('span', 'g-clash', 'Мешает «' + clash + '»'));
@@ -427,25 +456,23 @@ function secView(v, G) {
   S.ui.goalSeen = (S.ui.goalSeen || []).filter(id => G.side.some(s => s.id === id)).concat(G.side.filter(s => s.sec === goalSec).map(s => s.id)).filter((x, i, a) => a.indexOf(x) === i);
 }
 function sideView(v, G, x) {
-  const on = x.state === 'active', clash = on ? '' : goalClash(G, x.id), full = secActive(G, x.sec).length >= SEC_MAX, two = el('div', 'g-two'), a = el('section'), b = el('section', 'me-bs');
-  v.append(goalHero(x.pic, x.title, on ? x.progress || 0 : null)); if (on) { const p = goalBar(x.progress); p.classList.add('wide'); v.append(p); }
-  v.append(two); two.append(a, b); a.append(el('p', 'me-text', x.text)); if ((x.orders || []).length) a.append(goalOrders(x));
-  if (on && x.log && x.log.length) a.append(el('h3', 'me-h', 'Как идёт дело'), goalStory(x.log));
-  const c = sideOf(x.id), not = SIDE_ALL.filter(s => c && (c.not.includes(s.id) || s.not.includes(c.id))).map(s => s.title), big = MAIN_GOALS.filter(g => (g.not || []).includes(x.id)).map(g => g.t);
-  if (x.done) b.append(bonusRow('Достигнута, когда', x.done)); if (x.until) b.append(bonusRow('Срок', fmtDate(x.until + 'T12:00:00.000Z'))); const eff = (k, v) => { const d = el('div', 'me-bn'); d.append(el('span', '', k), effRow(v)); b.append(d); };
-  if (!x.until) b.append(bonusRow('Сколько займёт', lvlOf(x).t)); if (x.cost) eff(x.paid ? 'Уже заплачено' : on ? 'Со следующего хода' : 'Сразу', minus(x.cost)); eff('За результат', x.reward); eff('Если сорвётся', minus(failCost(x)));
-  if (not.length + big.length) b.append(bonusRow('Нельзя вместе', not.concat(big).join('; ')));
-  if (on) { if (canUndo(x)) a.append(undoRow(x.id)); return; }
-  const act = el('div', 'me-act');
+  const on = x.state === 'active', facts = el('div', 'me-bs'), eff = (k, b) => { const d = el('div', 'me-bn'); d.append(el('span', '', k), effRow(b)); facts.append(d); };
+  const c = sideOf(x.id), not = SIDE_ALL.filter(s => c && (c.not.includes(s.id) || s.not.includes(c.id))).map(s => s.title).concat(MAIN_GOALS.filter(g => (g.not || []).includes(x.id)).map(g => g.t));
+  v.append(goalHero(x.pic, x.title, on ? x.progress || 0 : null, on && x));
+  if (x.cost && !x.paid) eff(on ? 'Со следующего хода' : 'Сразу', minus(x.cost)); if (!on) { eff('За результат', x.reward); eff('Слава, если объявите', { support: FAME.side[2][x.lvl || 1] }); }
+  if (x.done) facts.append(bonusRow('Достигнута, когда', x.done)); facts.append(x.until ? bonusRow('Срок', fmtDate(x.until + 'T12:00:00.000Z')) : bonusRow('Сколько займёт', lvlOf(x).t)); if (not.length) facts.append(bonusRow('Нельзя вместе', not.join('; ')));
+  if (on) { v.append(tugRow(x, true)); goalLife(v, x, G).append(facts); return; }
+  const clash = goalClash(G, x.id), full = secActive(G, x.sec).length >= SEC_MAX, two = el('div', 'g-two'), a = el('section'), b = el('section'), act = el('div', 'me-act'); v.append(two); two.append(a, b); b.append(facts);
+  a.append(el('p', 'me-text', x.text)); if ((x.orders || []).length) a.append(goalOrders(x));
   if (clash) a.append(el('p', 'g-clash', 'Мешает взятая цель «' + clash + '»'));
   else if (full) a.append(el('p', 'g-clash', 'В этом разделе уже взято ' + SEC_MAX + ' из ' + SEC_MAX));
-  else if (!goalsLocked()) { act.append(mBtn('me-go', 'Взяться', () => goalAct(() => takeSide(x.id)))); a.append(act); }
+  else if (!goalsLocked()) { act.append(mBtn('me-go', 'Взяться', () => goalAct(() => takeSide(x.id)))); act.append(el('span', '', 'Сначала знать будете только вы')); act.classList.add('g-undo'); a.append(act); }
 }
 /* под главной целью: всё, что взято в разделах */
 function takenList(v, G) {
   const A = G.side.filter(s => s.state === 'active'); if (!A.length) return;
   const s = meHead(v, 'Дополнительные цели'), g = el('div', 'g-take'); s.append(g);
-  SECS.forEach(([k]) => A.filter(x => x.sec === k).forEach(x => { const b = el('button', 'g-row'), t = el('div'); b.type = 'button'; b.onclick = () => { goalSec = k; goalView = x.id; renderLand(); }; t.append(el('small', '', secName(k)), el('b', '', x.title), goalBar(x.progress)); b.append(picEl(x.pic), t); g.append(b); }));
+  SECS.forEach(([k]) => A.filter(x => x.sec === k).forEach(x => { const b = el('button', 'g-row'), t = el('div'); b.type = 'button'; b.onclick = () => { goalSec = k; goalView = x.id; renderLand(); }; t.append(el('small', '', secName(k)), el('b', '', x.title), tugRow(x)); b.append(picEl(x.pic), t); g.append(b); }));
 }
 function pastList(v, G) {
   const P = G.past.filter(s => s.state === 'done' || s.state === 'failed').slice().reverse(); if (!P.length) return;

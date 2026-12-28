@@ -739,7 +739,7 @@ function renderLand() {
   $('#land h2').textContent = cab ? 'Кабинет' : title; back.hidden = !cab;
   (cab ? renderCab : renderCountry)(v); v.className = cab ? 'sv-me' : ''; back.textContent = cabInside() || title;
   /* другая страница — сверху и с мягким въездом; перерисовка той же — без движения */
-  const key = [landView, cab && cabTab, goalSec, goalView, seatOpen, selfTab, cashTab, cashOpen].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
+  const key = [landView, cab && cabTab, goalSec, goalView, seatOpen, selfTab, cashTab, cashOpen, playLead].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
   if (!same && landOpen()) { v.classList.add('enter'); clearTimeout(renderLand.t); renderLand.t = setTimeout(() => v.classList.remove('enter'), 600); }
   goalMark();
 }
@@ -1036,7 +1036,7 @@ async function advance() {
     /* свержение, гибель или возвращение Сарра */
     const turned = applyRuler(r.ruler, newClock, before, r);
     applyGoals(r.goals, prevClock, newClock);
-    if (!rulerDead()) { applyCircle(r.circle, prevClock, newClock); applyPurse(r.purse, prevClock, newClock); applyCharacter(r.character, r.nickname, newClock); if (!rulerOut()) applySelf(r.image, newClock); goalFloors(goalsNow()); }
+    if (!rulerDead()) { applyCircle(r.circle, prevClock, newClock); applyPurse(r.purse, prevClock, newClock); applyCharacter(r.character, r.nickname, newClock); if (!rulerOut()) applySelf(r.image, newClock); }
     if (typeof applyChronicle === 'function') applyChronicle(r, newClock);
     try { WarSim.reconcile(); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Перестройка фронта не удалась: ' + str(e && e.message, 120) }); }
     S.lastStep = null;
@@ -1301,7 +1301,7 @@ function showNextEvent() {
       if (o.act === 'new') { S = newGame(); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
       else if (!o.act && (opts.length > 1 || o.order)) { const t = 'Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label); if (S.pending.length < 12) S.pending.push({ text: str(t, 240) }); }
       if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40);
-      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); renderStaffTabs(); if (/^(goals|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; renderLand(); } } showNextEvent(); }, 260);
+      const w = $('#evwin'); w.classList.remove('in'); setTimeout(() => { w.hidden = true; save(); renderBoard(); renderStaffTabs(); if (/^(goals|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; renderLand(); } else if (o.goal != null) openGoal(o.goal); } showNextEvent(); }, 260);
     };
     r.append(bt);
   });
