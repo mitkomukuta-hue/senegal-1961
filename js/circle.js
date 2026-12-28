@@ -31,6 +31,69 @@ const SEATS = [
     jobs: ['Послушать, о чём говорят в порту и на рынках.', 'Передать Диа записку, о которой никто не узнает.', 'Отвезти моё личное письмо Модибо Кейте.'],
     folk: [['ndiongue', 3, 4, 'Продаёт газеты и проходит везде, его не замечают.'], ['faty', 4, 3, 'Возит грузы на фронт и знает все посты.'], ['sy_n', 5, 2, 'Хозяйка клуба. У неё бывают все, и она со всеми дружит.'], ['thine', 3, 4, 'Рыбацкий капитан. Ходит в Гамбию ночью и без огней.']] }
 ];
+/* ---------- чей это круг ----------
+   У каждого есть лагерь. Один человек меняет показатели своим делом и своей свободой, а лагерь — тем, сколько его людей рядом с вами.
+   Поэтому лучшего кандидата нет: смотря кто уже в круге. */
+const CAMPS = {
+  army: { t: 'Военные', ic: 'mil', m: 'army', two: [{ army: 4 }, 'Офицеры чувствуют себя хозяевами.'], many: [{ army: 7, support: -6 }, 'Страна видит вокруг вас одни погоны.'] },
+  net: { t: "Люди L'Unité", ic: 'unite', m: 'stability', two: [{ stability: 3, army: -2 }, 'Сеть узнаёт о ваших планах раньше министров.'], many: [{ stability: 5, army: -7 }, 'Офицеры говорят, что страной правит сеть.'] },
+  street: { t: 'Люди с улицы', ic: 'speak', m: 'support', two: [{ support: 4, stability: -1 }, 'Город знает, что у вас есть его люди.'], many: [{ support: 7, stability: -6 }, 'Чиновники не понимают, кто теперь отдаёт приказы.'] },
+  old: { t: 'Старая элита', ic: 'arch', m: 'stability', two: [{ stability: 3, support: -2 }, 'Министерства работают спокойнее.'], many: [{ stability: 6, support: -7 }, 'На рынках говорят, что ничего не изменилось.'] },
+  kin: { t: 'Семья и друзья', ic: 'support', m: 'support', two: [{ support: -2, army: 1 }, 'Они не предадут, но о кумовстве уже шепчутся.'], many: [{ support: -7, stability: 2 }, 'Все места достаются своим.'] }
+};
+const CAMP_MIX = [{ support: 3, stability: 2 }, 'В круге нет хозяев: собрались люди из четырёх лагерей. Спорить они будут чаще.'];
+/* лагерь, что меняет и каким образом. Плюс и минус есть у каждого */
+const TRAITS = {
+  sylla: ['army', { stability: 3, support: -2 }, 'Закрывает вас от всех. Простые люди больше не могут к вам подойти.'], dabo: ['army', { army: 4, stability: -2 }, 'Фронт им гордится. Его пост у Гулумбу останется без командира.'], diedhiou: ['street', { support: 4, army: -2 }, 'С ним вас встречают песнями. Офицеры смеются над охраной из борцов.'], kone: ['army', { army: 2, support: 2, stability: -3 }, 'За ним придут ветераны. Молодая охрана его не слушается.'],
+  comrade: ['kin', { support: 3, stability: -2 }, 'Говорит с людьми на их языке. Министры не хотят слушать механика.'], kamara: ['old', { stability: 5, support: -4 }, 'Заговоры находит раньше, чем они начнутся. Его папок боятся и невиновные.'], mariam: ['net', { stability: 3, army: -2 }, 'Держит в порядке все ваши дела. Обо всём важном узнаёт и сеть.'], drame: ['army', { army: 4, support: -3 }, 'Достанет армии всё, что нужно. Пропадать со складов будет ещё больше.'],
+  cisse: ['old', { stability: 4, army: -3 }, 'Не даст вам нарушить закон. Офицеров это злит.'], thiaw: ['old', { stability: 3, support: -2 }, 'Приведёт к вам старые семьи. Их не любят в бедных кварталах.'], awa: ['kin', { support: 4, stability: -3 }, 'Напоминает вам о простых людях. Министры жалуются, что ими командует сестра.'], barry: ['old', { support: 2, stability: 2, army: -4 }, 'Послы говорят с вами мягче. В казармах его зовут человеком Парижа.'],
+  khoury: ['old', { stability: 1, support: -3 }, 'Умножит деньги быстрее всех. Рынок скажет, что вы продались оптовикам.'], sokhna: ['street', { support: 3, stability: -1 }, 'Торговки будут за вас горой. В больших делах ошибается.'], toure: ['old', { stability: 2, support: -1 }, 'Проведёт любую бумагу. Его начальство тоже умеет их читать.'], mbow: ['street', { support: 3, army: -1 }, 'Её любит вся Медина. Счета приходится проверять за ней вдвоём.'],
+  ndiongue: ['street', { support: 2, stability: -1 }, 'Слышит, о чём говорит город. Болтает и сам.'], faty: ['army', { army: 3, stability: -2 }, 'Солдаты рады письмам и табаку. Он возит и то, что возить нельзя.'], sy_n: ['old', { stability: 3, support: -2 }, 'За её столиками говорят лишнее. О ваших вечерах там тоже говорят.'], thine: ['street', { support: 2, army: -1 }, 'Ночью пройдёт в Гамбию и обратно. Морские патрули он не любит.']
+};
+const CAMP_B = { army: { army: 3, support: -2 }, net: { stability: 3, army: -2 }, street: { support: 3, stability: -2 }, old: { stability: 3, support: -2 }, kin: { support: 2, army: -1 } };
+const campOf = id => { if (TRAITS[id]) return TRAITS[id][0]; const g = grpOf(id), u = typeof unitOf === 'function' ? unitOf(id) : ''; return g === 'net' ? 'net' : u === 'kin' ? 'kin' : u === 'def' ? 'army' : ['work', 'trade', 'town', 'faith', 'land', 'edu'].includes(u) ? 'street' : 'old'; };
+const traitB = id => TRAITS[id] ? TRAITS[id][1] : CAMP_B[campOf(id)];
+/* свобода: k — насколько сильно он меняет страну, g — как быстро растёт его влияние за неделю */
+const FREE = [null, { t: 'Держать близко', k: .5, g: 1, x: 'О каждом шаге спрашивает вас. Пользы вдвое меньше, и ему это обидно.' }, { t: 'Доверять', k: 1, g: 4, x: 'Делает своё дело и докладывает о важном.' }, { t: 'Развязать руки', k: 1.5, g: 9, x: 'Действует сам, иногда без вашего ведома. Быстро становится сильным.' }];
+const LOYAL = ['', 'Опасен', 'Недоволен', 'Выжидает', 'Верен', 'Предан'];
+const MIGHT = [[0, 'Без вас он никто'], [25, 'К нему прислушиваются'], [50, 'С ним считаются министры'], [70, 'Его боятся']];
+const mightWord = n => MIGHT.reduce((w, m) => n >= m[0] ? m[1] : w, '');
+/* всё, что даёт круг: люди с их свободой и расклад лагерей. L — [[кто, свобода]] */
+function circleSum(L) {
+  const o = {}, add = (b, k) => Object.keys(b).forEach(m => { o[m] = (o[m] || 0) + b[m] * k; }), N = {}; L.forEach(([id, f]) => { add(traitB(id), FREE[f || 2].k); const q = campOf(id); N[q] = (N[q] || 0) + 1; });
+  const why = []; Object.keys(N).forEach(q => { const T = N[q] >= 3 ? CAMPS[q].many : N[q] === 2 ? CAMPS[q].two : null; if (T) { add(T[0], 1); why.push([q, T[1], T[0]]); } }); if (Object.keys(N).length >= 4) { add(CAMP_MIX[0], 1); why.push(['', CAMP_MIX[1], CAMP_MIX[0]]); }
+  Object.keys(o).forEach(m => { o[m] = Math.round(o[m]); if (!o[m]) delete o[m]; }); return { b: o, N, why };
+}
+const circleL = skip => SEATS.filter(s => s.id !== skip && seatMan(s.id)).map(s => [seatMan(s.id).id, seatMan(s.id).free || 2]);
+function diffB(a, b) { const d = {}; Object.keys(Object.assign({}, a, b)).forEach(k => { const n = (a[k] || 0) - (b[k] || 0); if (n) d[k] = n; }); return d; }
+function circlePay() { const C = circleNow(), now = rulerOut() ? {} : circleSum(circleL()).b; goalBonus(diffB(now, C.on || {})); C.on = now; }
+function setFree(k, f) { const c = seatMan(k); if (!c || busy || rulerOut() || !FREE[f]) return; c.free = f; circlePay(); }
+/* двое не поделили власть: спор приходит к Сарру */
+const CLASH = { 'army+street': 'Один хочет разгонять толпу, другой говорит, что в толпе его соседи.', 'army+net': 'Военный требует закрыть каналы сети. Человек сети отвечает, что без них армия останется без оружия.', 'army+old': 'Один просит больше денег на армию, другой показывает пустые счета.', 'kin+old': 'Один вас знает с детства, другой знает, как устроены министерства. Каждый считает чужого лишним.', 'net+old': 'Один говорит, что сеть подменяет государство. Другой отвечает, что государство без сети уже упало бы.', 'net+street': 'Сеть любит тишину, а улица хочет знать всё.', 'kin+net': 'Ваш близкий просит держаться от сети подальше.', 'army+kin': 'Военный не хочет обсуждать приказы при человеке без звания.', 'old+street': 'Один зовёт бедные кварталы на приём, другой закрывает перед ними дверь.', 'kin+street': 'Каждый уверен, что лучше знает, чего хотят люди.' };
+function courtEvent(C, at) {
+  const L = SEATS.map(s => s.id).filter(k => seatMan(k)), P = []; L.forEach((a, i) => L.slice(i + 1).forEach(b => { const x = seatMan(a).id, y = seatMan(b).id, F = (C.feuds || []).concat(FEUDS).find(f => f.includes(x) && f.includes(y)), cl = CLASH[[campOf(x), campOf(y)].sort().join('+')], key = x + y; if ((F || cl) && !(C.courts || []).slice(-3).includes(key)) P.push([a, b, F ? F[2] : cl, key]); }));
+  const p = P[Math.floor(Math.random() * P.length)]; if (!p) return false; const A = seatMan(p[0]), B = seatMan(p[1]), an = npcOf(A.id).name, bn = npcOf(B.id).name, fx = (w, l) => { const o = {}; o[CAMPS[campOf(w)].m] = 2; const m = CAMPS[campOf(l)].m; o[m] = (o[m] || 0) - 2; if (!o[m]) { delete o[m]; o.stability = (o.stability || 0) - 1; } return o; };
+  C.courts = (C.courts || []).concat([p[3]]).slice(-12); C.courtAt = at;
+  const side = (w, l, s, r, wn, ln) => ({ label: 'Поддержать: ' + wn, act: 'court', k: 'side', w: s, l: r, x: wn + ' получит больше власти рядом с вами. ' + ln + ' этого не забудет.', fx: fx(w.id, l.id), tags: [[wn.split(' ').pop() + ': верность и влияние растут', 1], [ln.split(' ').pop() + ': верность падает', -1]] });
+  queueEvent({ t: at, pic: 'e21_003', title: 'Ссора в вашем круге', text: an + ' (' + seatOf(p[0]).t.toLowerCase() + ') и ' + bn + ' (' + seatOf(p[1]).t.toLowerCase() + ') пришли к вам порознь и просят убрать другого от дел. ' + p[2] + ' Если промолчать, они решат это без вас.', options: [side(A, B, p[0], p[1], an, bn), side(B, A, p[1], p[0], bn, an),
+    { label: 'Заставить работать вместе', act: 'court', k: 'peace', w: p[0], l: p[1], x: 'Месяц они будут терпеть друг друга. Оба решат, что вы их не поняли.', fx: { stability: 1 }, tags: [['Влияние обоих падает', -1]] },
+    { label: 'Пусть соперничают', act: 'court', k: 'rival', w: p[0], l: p[1], x: 'Каждый будет следить за другим и рассказывать вам. Ни один не станет слишком сильным, но общие дела встанут.', fx: { stability: -2 }, tags: [['Влияние обоих сильно падает', -1]] }] }); return true;
+}
+/* человек стал слишком сильным и просит своё */
+function mightEvent(k, c, at) {
+  const n = npcOf(c.id), m = CAMPS[campOf(c.id)].m, goal = cut((n.goals || [])[0] || 'больше власти', 110).replace(/[.]+$/, ''); c.asked = at;
+  queueEvent({ t: at, pic: 'e21_003', title: n.name + ' просит своё', text: 'К вашему человеку (' + seatOf(k).t.toLowerCase() + ') теперь ходят министры и офицеры. Он пришёл к вам и напомнил, сколько сделал. Он хочет вот чего: ' + goal + '. Отказать ему уже не так просто, как раньше.', options: [
+    { label: 'Дать, что он просит', act: 'court', k: 'give', w: k, order: 'Помочь моему человеку, его имя ' + n.name + '. Он хочет: ' + goal + '.', x: 'Он будет вам благодарен и станет ещё сильнее. Другие лагеря увидят, кому вы уступаете.', fx: { [m]: 3, [m === 'support' ? 'stability' : 'support']: -3 }, tags: [['Верность растёт', 1]] },
+    { label: 'Пообещать и тянуть время', act: 'court', k: 'wait', w: k, x: 'Сейчас ничего не изменится. Через месяц он спросит снова, уже злее.', tags: [['Верность падает', -1]] },
+    { label: 'Урезать его власть', act: 'court', k: 'clip', w: k, x: 'Министры снова пойдут к вам, а не к нему. Он потеряет почти всё влияние и затаит обиду.', fx: { [m]: -3 }, tags: [['Верность сильно падает', -1]] }] });
+}
+function courtAct(o) {
+  const C = circleNow(), W = seatMan(o.w), L = o.l && seatMan(o.l), t = (c, d) => { if (c) c.trust = clamp(c.trust + d, 1, 5); }, i = (c, d) => { if (c) c.inf = clamp((c.inf || 0) + d, 0, 100); }; if (!W) return;
+  if (o.k === 'side') { t(W, 1); i(W, 12); t(L, -1); if (L) { remember(L.id, 'В споре Сарр встал не на мою сторону, а на сторону другого: ' + npcOf(W.id).name + '.'); } remember(W.id, 'Сарр поддержал меня в споре.'); }
+  else if (o.k === 'peace') { i(W, -6); i(L, -6); } else if (o.k === 'rival') { i(W, -20); i(L, -20); if (L) C.feuds = [[W.id, L.id, 'Сарр сам позволил им соперничать.']].concat(C.feuds || []).slice(0, 5); }
+  else if (o.k === 'give') { t(W, 1); i(W, 10); addOrder(o.order); remember(W.id, 'Сарр дал мне то, о чём я просил.'); } else if (o.k === 'wait') { t(W, -1); remember(W.id, 'Сарр пообещал, но тянет время.'); } else if (o.k === 'clip') { t(W, -2); W.inf = 15; W.free = 1; remember(W.id, 'Сарр урезал мою власть.'); circlePay(); }
+  if (o.fx) goalBonus(o.fx); S.done_now = (S.done_now || []).concat([{ text: 'Решение по событию «Ближний круг»: ' + o.label, status: 'сделано', note: o.x, cls: 'ok', fx: o.fx }]).slice(-6);
+}
 /* мелочи о каждом: привычка и личная просьба [что просит, цена из тайных денег, млн]. Просьба звучит, когда человек пробыл рядом две недели */
 const QUIRKS = {
   sylla: ['Спит в кресле у вашей двери, даже когда его сменили.', 'Просит устроить младшего брата в военную школу.', .1], dabo: ['Садится только лицом к двери.', 'Просит памятный камень своим солдатам, погибшим на посту.', .1], diedhiou: ['Перед каждым выходом надевает амулет, с которым выигрывал бои.', 'Просит построить борцам арену в его квартале.', .4], kone: ['Рассказывает одну и ту же историю про прошлую войну, каждый раз с новым концом.', 'Просит вернуть ветеранам пенсию за прошлый год.', .5],
@@ -55,10 +118,12 @@ function seatFolk(k) {
 const remember = (id, t) => { const n = npcOf(id); if (n) n.memory = (n.memory || []).concat([{ t: S.clock, text: t }]).slice(-40); };
 function seatPut(seat, id) {
   const C = circleNow(), s = seatOf(seat); if (busy || rulerOut() || !s || !aliveNpc(id)) return;
-  const f = seatFolk(seat).find(x => x[0] === id); seatFree(seat, true); C.seats[seat] = { id, since: S.clock, turn: S.turn, log: [], skill: f ? f[1] : 3, trust: f ? f[2] : 3 }; remember(id, 'Сарр взял меня в свой ближний круг: ' + s.t.toLowerCase() + '.');
+  const f = seatFolk(seat).find(x => x[0] === id); seatFree(seat, true); C.seats[seat] = { id, since: S.clock, turn: S.turn, log: [], skill: f ? f[1] : 3, trust: f ? f[2] : 3, free: 2, inf: 10 }; circlePay(); remember(id, 'Сарр взял меня в свой ближний круг: ' + s.t.toLowerCase() + '.');
 }
+/* сильного человека так просто не убрать */
+const outCost = c => { const o = { stability: -2 }, m = CAMPS[campOf(c.id)].m; o[m] = (o[m] || 0) - 2; return o; };
 function seatFree(seat, silent) {
-  const C = circleNow(), c = C.seats[seat]; if (!c || busy) return; delete C.seats[seat];
+  const C = circleNow(), c = C.seats[seat]; if (!c || busy) return; if ((c.inf || 0) >= 50 && c.turn !== S.turn) goalBonus(outCost(c)); delete C.seats[seat]; circlePay();
   /* взяли и передумали до хода: человек об этом ещё не знал */
   const n = npcOf(c.id); if (c.turn === S.turn) { if (n && n.memory) n.memory = n.memory.filter(m => !(m.t === c.since && /ближний круг/.test(m.text))); }
   else { remember(c.id, 'Сарр убрал меня из ближнего круга, а я был: ' + seatOf(seat).t.toLowerCase() + '.'); if (!silent) C.past = C.past.concat([{ id: c.id, seat, at: S.clock, why: 'Вы убрали' }]).slice(-20); }
@@ -84,6 +149,8 @@ function testMan(k) { const c = seatMan(k); if (!c || busy || rulerOut() || c.te
 function applyCircle(L, from, at) {
   const C = circleNow(), one = n => clamp(Math.round(+n) || 0, -1, 1);
   Object.keys(C.seats).forEach(k => { const c = C.seats[k]; if (!aliveNpc(c.id)) { C.past = C.past.concat([{ id: c.id, seat: k, at, why: 'Больше не с вами' }]).slice(-20); delete C.seats[k]; } else delete c.did; });
+  /* влияние растёт от свободы; кого держат близко, тот понемногу обижается */
+  const w = Math.min(31, Math.max(0, goalDays(from, at))) / 7; Object.keys(C.seats).forEach(k => { const c = C.seats[k], f = c.free || 2; c.inf = clamp((c.inf == null ? 10 : c.inf) + FREE[f].g * w, 0, 100); if (f === 1) { c.sour = (c.sour || 0) + w; if (c.sour >= 4) { c.sour = 0; c.trust = clamp(c.trust - 1, 1, 5); } } });
   (Array.isArray(L) ? L : []).slice(0, 8).forEach(x => {
     if (!x || !seatOf(x.seat)) return; const c = C.seats[x.seat], F = x.cand;
     if (F && aliveNpc(F.id) && cut(F.why, 140)) C.cands = (C.cands || []).filter(q => q.id !== F.id).concat([{ seat: x.seat, id: F.id, skill: clamp(Math.round(+F.skill) || 3, 1, 5), trust: clamp(Math.round(+F.trust) || 3, 1, 5), why: cut(F.why, 140) }]).slice(-6);
@@ -93,13 +160,17 @@ function applyCircle(L, from, at) {
     if (x.wish && cut(x.wish.t, 140) && !wishOf(c)) c.wish = { t: cut(x.wish.t, 140), sum: Math.round(clamp(+x.wish.sum || 0, 0, 5) * 100) / 100 }; if (cut(x.quirk, 120)) c.quirk = cut(x.quirk, 120);
     if (x.feud && aliveNpc(x.feud.id) && cut(x.feud.why, 140) && x.feud.id !== c.id) C.feuds = [[c.id, x.feud.id, cut(x.feud.why, 140)]].concat((C.feuds || []).filter(f => !(f.includes(c.id) && f.includes(x.feud.id)))).slice(0, 5);
     if (x.feud === null) { const f = feudOf(c.id); if (f) C.calm = (C.calm || []).concat([f.key]).slice(-20); }
-    if (x.trust) c.trust = clamp(c.trust + one(x.trust), 1, 5); const J = (Array.isArray(x.jobs) ? x.jobs : []).map(t => cut(t, 160)).filter(Boolean).slice(0, 3); if (J.length) c.jobs = J;
+    if (end === 'done') c.inf = clamp((c.inf || 0) + 8, 0, 100); if (x.trust) c.trust = clamp(c.trust + one(x.trust), 1, 5); const J = (Array.isArray(x.jobs) ? x.jobs : []).map(t => cut(t, 160)).filter(Boolean).slice(0, 3); if (J.length) c.jobs = J;
     if (end) { if (note) queueEvent({ t: at, pic: 'e21_003', title: (end === 'done' ? 'Поручение выполнено: ' : 'Поручение сорвалось: ') + n.name, text: note, options: [{ label: 'Открыть: ' + n.name, act: 'circle', seat: x.seat, x: 'Дать новое поручение, поговорить или заменить.' }, { label: 'Закрыть', act: 'look' }] }); delete c.job; }
     if (x.out) { const why = cut(x.out, 300); delete C.seats[x.seat]; C.past = C.past.concat([{ id: c.id, seat: x.seat, at, why }]).slice(-20); queueEvent({ t: at, pic: 'e21_003', title: 'Ближний круг: ' + n.name, text: why, options: [{ label: 'Понятно', act: 'look' }] }); }
   });
+  if (rulerOut()) return circlePay(); circlePay();
+  /* не больше одного большого разговора за раз */
+  const big = Object.keys(C.seats).find(k => (C.seats[k].inf || 0) >= 60 && !(C.seats[k].asked && goalDays(C.seats[k].asked, at) < 35)); if (big) mightEvent(big, C.seats[big], at);
+  else if ((!C.courtAt || goalDays(C.courtAt, at) >= 9) && Object.keys(C.seats).length > 1 && Math.random() < Math.min(1, .3 + w * (Object.keys(circleSum(circleL()).N).length >= 4 ? .9 : .5))) courtEvent(C, at);
 }
 function circleCtx() {
-  const C = circleNow(), o = {}; SEATS.forEach(s => { const c = seatMan(s.id); if (c) o[s.id] = { место: s.t, кто: c.id + ' ' + npcOf(c.id).name, с: c.since.slice(0, 10), умение_1_5: c.skill, верность_на_вид_1_5: c.trust, даёт: s.get, опасность: s.risk, поручение: c.job ? c.job.text + ' (дано ' + c.job.at.slice(0, 10) + ')' : undefined, нужны_поручения: !c.job && !(c.jobs || []).length || undefined, привычка: c.quirk || (QUIRKS[c.id] || [])[0], в_ссоре_с: feudOf(c.id) ? feudOf(c.id).id + ': ' + feudOf(c.id).why : undefined, просит: wishOf(c) ? wishOf(c).t : undefined, на_этом_ходу: c.did, тайная_проверка: c.test !== undefined || undefined, последнее: (c.log || []).slice(-2).map(x => x.note) }; });
+  const C = circleNow(), o = {}; SEATS.forEach(s => { const c = seatMan(s.id); if (c) o[s.id] = { место: s.t, кто: c.id + ' ' + npcOf(c.id).name, с: c.since.slice(0, 10), умение_1_5: c.skill, верность_на_вид_1_5: c.trust, лагерь: CAMPS[campOf(c.id)].t, свобода: FREE[c.free || 2].t.toLowerCase(), влияние_0_100: Math.round(c.inf || 0), даёт: s.get, опасность: s.risk, поручение: c.job ? c.job.text + ' (дано ' + c.job.at.slice(0, 10) + ')' : undefined, нужны_поручения: !c.job && !(c.jobs || []).length || undefined, привычка: c.quirk || (QUIRKS[c.id] || [])[0], в_ссоре_с: feudOf(c.id) ? feudOf(c.id).id + ': ' + feudOf(c.id).why : undefined, просит: wishOf(c) ? wishOf(c).t : undefined, на_этом_ходу: c.did, тайная_проверка: c.test !== undefined || undefined, последнее: (c.log || []).slice(-2).map(x => x.note) }; });
   return Object.keys(o).length ? o : null;
 }
 
@@ -114,23 +185,34 @@ function viewCircle(v) {
     if (c) b.append(framed(c.id, n.name, 'xl')); else { const f = el('span', 'frame xl'), m = el('span', 'mat'); m.innerHTML = Ic(q.ic); f.append(m); b.append(f); }
     const t = el('span', 'c-st'); t.append(el('em', '', q.t), el('b', '', c ? n.name : 'Никого')); if (c && c.job) t.append(el('small', '', 'Занят поручением')); if (seatNews(c) && q !== s) b.classList.add('new'); b.append(t); g.append(b);
   });
+  campBox(v);
   const c = seatMan(s.id); if (c) { (S.ui.seatSeen = S.ui.seatSeen || {})[c.id + c.since] = S.clock; } if (c && !seatSwap) seatView(v, s, c); else seatPick(v, s, c);
   const P = circleNow().past.slice().reverse().filter(p => p.seat === s.id && npcOf(p.id)); if (P.length) { const h = meHead(v, 'Кто был раньше'), d = el('div', 'c-news'); P.slice(0, 4).forEach(x => { const r = el('div', 'c-nr'), t = el('div'); t.append(el('small', '', 'До ' + fmtDate(x.at)), el('b', '', npcOf(x.id).name), el('p', '', x.why)); r.append(framed(x.id, npcOf(x.id).name, 'sm'), t); d.append(r); }); h.append(d); }
 }
-/* пустое место: кого можно взять. У каждого видно, что он умеет и насколько ему можно верить */
+/* расклад: кого вокруг вас больше и чем это оборачивается */
+const campTag = id => { const k = CAMPS[campOf(id)], b = el('span', 'c-camp'); b.innerHTML = Ic(k.ic); b.append(el('span', '', k.t)); return b; };
+function campBox(v) {
+  const L = circleL(), q = circleSum(L), s = el('section', 'c-bal'), g = el('div', 'c-camps'), r = el('div', 'c-why'); if (!L.length) return; v.append(s);
+  Object.keys(CAMPS).forEach(k => { const n = q.N[k] || 0, d = el('div', n > 1 ? 'on' : n ? '' : 'no'); d.innerHTML = Ic(CAMPS[k].ic); d.append(el('b', '', CAMPS[k].t), el('em', '', String(n))); g.append(d); });
+  q.why.forEach(([k, t, b]) => { const p = el('p'); p.append(el('span', '', t), effRow(b)); r.append(p); }); const h = el('div', 'c-tot'); h.append(el('span', '', 'Весь круг даёт стране'), Object.keys(q.b).length ? effRow(q.b) : el('b', '', 'ничего')); s.append(g); if (q.why.length) s.append(r); s.append(h);
+}
+/* кого можно взять. Числа показывают, что изменится вместе с теми, кто уже рядом */
 function seatPick(v, s, c) {
-  const h = meHead(v, c ? 'Кто заменит: ' + s.t.toLowerCase() : s.t, c ? '' : s.get + ' ' + s.risk), g = el('div', 'c-cands'); h.append(g); const F = seatFolk(s.id);
-  F.forEach(([id, skill, trust, why]) => { const n = npcOf(id), d = el('article', 'c-cand'), t = el('div', 'c-ct'), b = mBtn('me-go', 'Взять', () => { seatPut(s.id, id); seatOpen = s.id; seatSwap = false; rerender(); }); b.disabled = busy || rulerOut();
-    t.append(el('b', '', n.name), el('small', '', n.role || ''), dots5('Умение', skill), dots5('Верность', trust), el('p', '', why), el('span', 'c-does', s.does(skill)), b); d.append(framed(id, n.name, 'xl'), t); g.append(d); });
+  const h = meHead(v, c ? 'Кто заменит: ' + s.t.toLowerCase() : s.t, c ? '' : s.get + ' ' + s.risk), g = el('div', 'c-cands'), base = circleSum(circleL()).b, rest = circleL(s.id); h.append(g); const F = seatFolk(s.id);
+  F.forEach(([id, skill, trust, why]) => { const n = npcOf(id), d = el('article', 'c-cand'), t = el('div', 'c-ct'), b = mBtn('me-go', 'Взять', () => { seatPut(s.id, id); seatOpen = s.id; seatSwap = false; rerender(); }), D = diffB(circleSum(rest.concat([[id, 2]])).b, base); b.disabled = busy || rulerOut();
+    t.append(el('b', '', n.name), el('small', '', n.role || ''), campTag(id), el('p', '', why), el('p', 'c-way', TRAITS[id] ? TRAITS[id][2] : ''), el('span', 'c-does', s.does(skill)), Object.keys(D).length ? effRow(D) : el('span', 'me-eff', 'Показатели не изменятся'), b); d.append(framed(id, n.name, 'xl'), t); g.append(d); });
   if (!F.length) h.append(el('p', 'me-text', 'Сейчас рядом нет никого подходящего.')); if (c) { const a = el('div', 'me-act'); a.append(mBtn('me-no', 'Не менять', () => { seatSwap = false; renderLand(); })); h.append(a); }
 }
 const jobBtn = (k, c, text, label) => { const on = c.job && c.job.text === text, b = mBtn('o-link', on ? 'Поручено' : label, () => { seatJob(k, text); rerender(); }); b.disabled = !!c.job && c.job.turn !== S.turn; return b; };
 function seatView(v, s, c) {
   const n = npcOf(c.id), w = el('div', 'c-man2'), l = el('section'), r = el('section'), lock = busy || rulerOut(); w.append(l, r); v.append(w);
-  l.append(el('h3', 'me-h', n.name), el('p', 'me-sub', (n.role ? n.role + '. ' : '') + s.t + ' с ' + fmtDate(c.since))); const m = el('div', 'c-marks'); m.append(dots5('Умение', c.skill), dots5('Верность', c.trust)); l.append(m, el('p', 'c-does', s.does(c.skill)), el('p', 'me-text', s.risk)); const qk = c.quirk || (QUIRKS[c.id] || [])[0], F = feudOf(c.id), W = wishOf(c);
-  if (qk) l.append(el('p', 'c-quirk', qk)); if (c.tested) m.append(el('small', '', 'Проверено ' + fmtDate(c.tested)));
+  l.append(el('h3', 'me-h', n.name), el('p', 'me-sub', (n.role ? n.role + '. ' : '') + s.t + ' с ' + fmtDate(c.since))); const m = el('div', 'c-marks'), fr = c.free || 2, inf = c.inf || 0; m.append(campTag(c.id)); l.append(m, el('p', 'me-text', TRAITS[c.id] ? TRAITS[c.id][2] : s.risk), el('p', 'c-does', s.does(c.skill)));
+  /* верность, влияние и свобода */
+  const st = el('div', 'c-state'), cell = (k, t, cls) => { const d = el('div', cls || ''); d.append(el('small', '', k), el('b', '', t)); st.append(d); return d; }; cell(c.tested ? 'Верность проверена' : 'Верность на вид', LOYAL[c.trust], 't' + c.trust); const ib = cell('Влияние', mightWord(inf)), br = el('i', 'c-inf'), bi = el('i'); bi.style.width = Math.max(3, inf) + '%'; br.append(bi); ib.append(br); l.append(st);
+  const fw = el('div', 'c-free'), sw = el('div', 'p-sw'); fw.append(el('h4', '', 'Сколько воли ему дать')); [1, 2, 3].forEach(i => { const b = el('button', i === fr ? 'on' : '', FREE[i].t); b.type = 'button'; b.disabled = lock; b.setAttribute('aria-pressed', i === fr); b.onclick = () => { setFree(s.id, i); rerender(); }; sw.append(b); }); const own = {}; Object.keys(traitB(c.id)).forEach(k => { const n = Math.round(traitB(c.id)[k] * FREE[fr].k); if (n) own[k] = n; }); fw.append(sw, el('p', '', FREE[fr].x), effRow(own)); l.append(fw); const qk = c.quirk || (QUIRKS[c.id] || [])[0], F = feudOf(c.id), W = wishOf(c);
+  if (qk) l.append(el('p', 'c-quirk', qk)); 
   if (F) { const d = el('div', 'c-feud'), t = el('div'); t.append(el('b', '', 'Не ладит: ' + npcOf(F.id).name), el('p', '', F.why)); d.append(framed(F.id, npcOf(F.id).name, 'sm'), t); if (!lock) d.append(jobBtn(s.id, c, 'Помириться: ' + npcOf(F.id).name + '.', 'Помирить')); l.append(d); }
-  if (!lock) { const a = el('div', 'me-act'); a.append(mBtn('me-go', 'Поговорить', () => talkTo(c.id)), mBtn('me-no' + (c.test != null ? ' on' : ''), c.test != null ? 'Проверяете' : 'Проверить верность', () => { testMan(s.id); rerender(); }), mBtn('me-no', 'Заменить', () => { seatSwap = true; renderLand(); }), mBtn('me-no', 'Убрать', () => { seatFree(s.id); rerender(); })); l.append(a); }
+  if (!lock) { const a = el('div', 'me-act'); a.append(mBtn('me-go', 'Поговорить', () => talkTo(c.id)), mBtn('me-no' + (c.test != null ? ' on' : ''), c.test != null ? 'Проверяете' : 'Проверить верность', () => { testMan(s.id); rerender(); }), mBtn('me-no', 'Заменить', () => { seatSwap = true; renderLand(); }), mBtn('me-no', 'Убрать', () => { seatFree(s.id); rerender(); })); l.append(a); if (inf >= 50 && c.turn !== S.turn) { const o = el('p', 'c-cost'); o.append(el('span', '', 'Он слишком силён. Если его убрать:'), effRow(outCost(c))); l.append(o); } }
   if (W && !lock) { const d = el('div', 'c-wish'), a = el('div', 'me-act'), y = mBtn('me-go', W.sum ? 'Дать ' + mln(W.sum) : 'Разрешить', () => { answerWish(s.id, true); rerender(); }); y.disabled = purseNow().sum < (W.sum || 0); a.append(y, mBtn('me-no', 'Отказать', () => { answerWish(s.id, false); rerender(); })); if (y.disabled) a.append(el('span', '', 'В тайнике ' + mln(purseNow().sum))); d.append(el('p', '', W.t), a); r.append(d); }
   const o = el('section', 'g-ord'); r.append(o); const J = c.job, old = J && J.turn !== S.turn; o.append(el('h3', 'me-h', old ? 'Выполняет' : 'Лично поручить'));
   if (old) o.append(el('p', 'c-job', J.text), el('p', 'me-sub', 'С ' + fmtDate(J.at)));
