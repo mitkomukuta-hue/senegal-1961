@@ -8,7 +8,7 @@
    Сначала берётся снимок той же страны; если его нет — снимок
    из другой страны Африки, на подписи видно, откуда он.
    ============================================================ */
-const PHOTO_BY = { tna: 'Национальный архив Великобритании, OGL v1.0', cou: 'Рул Коутиньо / ASC Leiden, CC BY-SA 4.0', bn: 'ВМС Великобритании, общественное достояние', sko: 'Данило Шкофич, общественное достояние', v: 'Маартен ван Дис / ASC Leiden, CC BY-SA 4.0', cia: 'ЦРУ США, общественное достояние', nnsa: 'NNSA, общественное достояние', aec: 'Комиссия по атомной энергии США, общественное достояние', usarmy: 'Армия США, общественное достояние', pb: 'Pressens Bild, общественное достояние', pot: 'Харри Пот / Anefo, CC0', usn: 'ВМС США, общественное достояние', wh: 'Белый дом, общественное достояние', usgov: 'Правительство США, общественное достояние', nasa: 'NASA, общественное достояние', mil: 'Минобороны РФ, CC BY 4.0', un: 'автор неизвестен, общественное достояние', faa: 'Авиация ВМС Великобритании, общественное достояние', tci: 'Touring Club Italiano, CC BY-SA 4.0', pec: 'Здравко Печар, CC BY-SA 4.0', kin: '«Жэньминь хуабао», общественное достояние', cor: 'Рауль Корралес, общественное достояние', une: 'Ричард Гриноу / ЮНЕСКО, CC BY-SA 3.0 IGO' };
+const PHOTO_BY = { tna: 'Национальный архив Великобритании, OGL v1.0', cou: 'Рул Коутиньо / ASC Leiden, CC BY-SA 4.0', bn: 'ВМС Великобритании, общественное достояние', sko: 'Данило Шкофич, общественное достояние', es: 'Лендерт ван Эс / ASC Leiden, CC BY-SA 4.0', v: 'Маартен ван Дис / ASC Leiden, CC BY-SA 4.0', cia: 'ЦРУ США, общественное достояние', nnsa: 'NNSA, общественное достояние', aec: 'Комиссия по атомной энергии США, общественное достояние', usarmy: 'Армия США, общественное достояние', pb: 'Pressens Bild, общественное достояние', pot: 'Харри Пот / Anefo, CC0', usn: 'ВМС США, общественное достояние', wh: 'Белый дом, общественное достояние', usgov: 'Правительство США, общественное достояние', nasa: 'NASA, общественное достояние', mil: 'Минобороны РФ, CC BY 4.0', un: 'автор неизвестен, общественное достояние', faa: 'Авиация ВМС Великобритании, общественное достояние', tci: 'Touring Club Italiano, CC BY-SA 4.0', pec: 'Здравко Печар, CC BY-SA 4.0', kin: '«Жэньминь хуабао», общественное достояние', cor: 'Рауль Корралес, общественное достояние', une: 'Ричард Гриноу / ЮНЕСКО, CC BY-SA 3.0 IGO' };
 /* номер → [подпись, точка кадра, страны («!» — только для них, «*» — для любой), автор, с какого дня годится] */
 const PHOTOS = {
   '076': ['Паром на Вольте, Гана, февраль 1962', '50% 80%', 'GHA', 'v'],
@@ -202,7 +202,23 @@ const PHOTOS = {
   'c_school': ['Лесная школа из прутьев и соломы, Гвинея-Бисау, 1974', '50% 50%', 'GNB', 'cou'],
   'c_adult': ['Женщина учится писать на курсах для взрослых, Гвинея-Бисау, 1974', '50% 50%', 'GNB', 'cou'],
   'c_guer': ['Солдаты пишут в тетрадях, Гвинея-Бисау, 1974', '50% 50%', 'GNB', 'cou'],
-  'c_open': ['Танец на открытии школы, Зигиншор, Сенегал, 1974', '50% 50%', 'SEN', 'cou']
+  'c_open': ['Танец на открытии школы, Зигиншор, Сенегал, 1974', '50% 50%', 'SEN', 'cou'],
+  'e19b_003': ['Французы на мопедах, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e19b_007': ['Строят лодку, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e19b_010': ['Рыбацкая деревня, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e19b_014': ['Собор в Дакаре, март 1962', '50% 50%', 'SEN', 'es'],
+  'e19b_015': ['Памятник солдатам, Дакар, март 1962', '50% 40%', 'SEN', 'es'],
+  'e20_017': ['Улица без мостовой, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e20_018': ['Служебное здание, люди у входа, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e20_020': ['Торговцы горшками, Дакар, март 1962', '50% 55%', 'SEN', 'es'],
+  'e20_021': ['Молодой уличный торговец, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e20_025': ['Новый дом университета, Дакар, март 1962', '50% 50%', 'SEN', 'es'],
+  'e20_031': ['Университет, Дакар, март 1962', '50% 60%', 'SEN', 'es'],
+  'e21_001': ['Приём во дворе, мужчины в костюмах, Дакар, 1962', '50% 60%', 'SEN', 'es'],
+  'e21_003': ['Мужчины в костюмах беседуют, Дакар, 1962', '50% 40%', 'SEN', 'es'],
+  'e21_015': ['Порт Дакара с воды, 31 марта 1962', '50% 60%', 'SEN', 'es'],
+  'e_sen': ['Леопольд Сенгор на трибуне, Дакар, 4 апреля 1962', '50% 40%', 'SEN', 'v'],
+  'e_128': ['Поле под Дакаром, март 1962', '50% 50%', 'SEN', 'v']
 };
 /* тема → снимки */
 const PHOTO_TOPICS = {
@@ -210,23 +226,23 @@ const PHOTO_TOPICS = {
   front: '161 wall2 cong2 cong7 cong8 cong6 suez1 suez2 suez3 cong9 cong10 c_cmd c_4_03 c_trench c_escort c_carry',
   army: '150 149 154 162 145 wall2 cong1 cong4 cong8 cong6 suez1 mar1 mar2 cong9 cong10 cong11 cong12 mar3 c_cards c_tea c_weap c_4_03',
   police: '141 158 cong1 cong4 v3011 v5097 alg7',
-  port: '185 cuba4 alg6 v3010',
+  port: 'e21_015 185 cuba4 alg6 v3010',
   mine: '192 137 134 v4046',
   crowd: '143 179 151 vd34 vd35 vd525 vd557 vd5107 wall5 cong2 cong7 demo nga2 kenya fidel v3002 v3003 v4084 v4110 v4117 v4139 v4153 v4194 v5089 v5130 v5163 v5173 gin2 alg7 c_dance c_1_14',
-  harvest: '133 vd48 vd474 vd4132 v2021 v4001 v4072 v5123 c_cook',
-  market: '190 141 vd525 v4110 v4111 v4114 v4180 v5021 v5089 v5130 alg7',
-  build: '131 133 081 118 vd48 vd4150 v3017 v3038 v4147 v4159 v5022 v5099',
+  harvest: 'e_128 133 vd48 vd474 vd4132 v2021 v4001 v4072 v5123 c_cook',
+  market: 'e20_020 e20_021 190 141 vd525 v4110 v4111 v4114 v4180 v5021 v5089 v5130 alg7',
+  build: 'e20_025 131 133 081 118 vd48 vd4150 v3017 v3038 v4147 v4159 v5022 v5099',
   summit: '147 116 cong6 cuba2 cuba3 toure v1001 v3002 v4202 cong12 egy1 gin2 cuba5',
   freedom: '151 156 140 093 116 vd34 vd5107 mar1 nga2 kenya fidel v3002 v3003 v5163 v5201 mar3 c_dance c_open',
   river: '182 118 076 vd48 vd459 vd4184 vd545 v2021 v4001 v4009 v4157 v4180 v5032 v5040 v5059 v5101 v5120 v5123 c_ferry c_canoe',
-  village: '142 119 vd445 vd474 vd545 nga1 v2021 v2032 v4013 v4019 v4025 v4048 v4072 v4084 v4089 v4144 v4078 v4139 v5040 v5120 v5201 nga3 c_village c_vacc c_dance c_1_14 c_vill2 c_cook c_doos1_25',
+  village: 'e19b_010 142 119 vd445 vd474 vd545 nga1 v2021 v2032 v4013 v4019 v4025 v4048 v4072 v4084 v4089 v4144 v4078 v4139 v5040 v5120 v5201 nga3 c_village c_vacc c_dance c_1_14 c_vill2 c_cook c_doos1_25',
   plane: '113 114 evac1 evac2 suez4',
   palace: '143 156 125 116 vd34 vd524 cuba2 alg6 mar2 v1001 v3002 v4136 v4202 v5177 egy1',
   mosque: '119 v4136 v4144 v5130',
   rail: 'vd31',
   refugees: 'vd35 wall5 cong6 evac1 evac2 v3017 v4025 v5097 c_camp c_carry c_11_07 c_ferry c_doos1_25',
   strike: 'vd35 strk demo v4117 v5163',
-  school: 'vd328 vd569 nga2 unesco1 v3029 v4019 v4099 v4123 v4147 v3028 v4153 v4159 v4161 v4194 v4199 v5177 c_teach c_school c_adult c_guer c_open',
+  school: 'e20_031 e20_025 vd328 vd569 nga2 unesco1 v3029 v4019 v4099 v4123 v4147 v3028 v4153 v4159 v4161 v4194 v4199 v5177 c_teach c_school c_adult c_guer c_open',
   drought: 'vd445 vd459 vd474 vd480 v4001 v4072 v5120 v5123 c_cook',
   desert: 'vd445 vd459 v2007 v2032 v3017 v4026 v4089 v4078',
   forest: 'vd480 v4048 v5099 v5100 v5101 c_tea c_trench c_escort c_canoe c_school',
@@ -335,13 +351,24 @@ function pictureFor(c) {
   return list[i];
 }
 const AFRICA = 'SEN MLI GHA CIV MRT GMB GNB GIN SLE LBR BFA NER BEN TGO NGA CMR TCD CAF GAB COG COD GNQ SDN SSD ETH ERI SOM DJI UGA KEN TZA RWA BDI AGO ZMB MWI MOZ ZWE BWA NAM ZAF LSO SWZ MDG DZA MAR TUN LBY EGY ESH'.split(' ');
+/* снимки пачкой: img/pack/<пачка>.js кладёт в PACKS[пачка] готовые картинки {id: 'data:image/webp;base64,…'};
+   загружается один раз, когда понадобился первый снимок из неё */
+const PACK_OF = {}, packWait = {};
+const packIds = (name, ids) => ids.split(' ').forEach(id => { PACK_OF[id] = name; });
+function packLoad(name) {
+  return packWait[name] = packWait[name] || new Promise((ok, no) => { const s = document.createElement('script'), v = (document.querySelector('script[src*="pictures.js"]') || {}).src || ''; s.src = 'img/pack/' + name + '.js' + (v.match(/\?v=\d+/) || [''])[0]; s.onload = () => ok((window.PACKS || {})[name] || {}); s.onerror = () => { delete packWait[name]; no(); }; document.head.append(s); });
+}
+packIds('pol', 'e19b_003 e19b_007 e19b_010 e19b_014 e19b_015 e20_017 e20_018 e20_020 e20_021 e20_025 e20_031 e21_001 e21_003 e21_015 e_sen e_128');
+/* ставит картинку: из пачки, если она там, иначе обычным файлом; место и ошибки — забота того, кто вызвал */
+function imgSrc(im, id, file) { const p = PACK_OF[id]; if (!p) { im.src = file; return; } packLoad(p).then(P => { if (P[id]) im.src = P[id]; else if (im.onerror) im.onerror(); }, () => { if (im.onerror) im.onerror(); }); }
 /* сама картинка: снимок или сцена; снимок не загрузился — на его месте рисунок */
 function picEl(name, cls) {
   const d = document.createElement('div'); d.className = 'pic ' + (cls || '');
   const ph = PHOTOS[name];
   if (ph) {
-    const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.style.objectPosition = ph[1]; im.src = 'img/photo/' + name + '.webp';
+    const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.style.objectPosition = ph[1];
     im.onerror = () => { d.classList.remove('ph'); d.removeAttribute('title'); d.innerHTML = Sc.svg('city'); };
+    imgSrc(im, name, 'img/photo/' + name + '.webp');
     d.classList.add('ph'); d.title = ph[0] + ' · фото: ' + (PHOTO_BY[ph[3]] || ''); d.append(im);
   } else d.innerHTML = Sc.svg(Sc.has(name) ? name : 'desk');
   return d;

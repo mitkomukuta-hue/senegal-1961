@@ -66,6 +66,8 @@ function renderOrders(v) {
   const G = el('div', 'obuild'); v.append(G);
   /* что сделать */
   const L = el('div', 'oacts'); G.append(L); D.acts.forEach((a, i) => { const b = el('button', i === OB.act ? 'on' : '', a[0]); b.type = 'button'; b.onclick = () => { const t = OB.term; OB = Object.assign(newOB(D.id), { act: i, term: t }); redraw(); const f = $('.obl .slot.empty'); if (f) f.click(); else $('#ordin').focus(); }; L.append(b); });
+  /* особые приказы от ведущего: только пока к месту */
+  ((S.player_known.special || []).filter(x => x.dep === D.id)).forEach(x => { const b = el('button', 'spec' + (OB.own && OB.text === D.pre + x.text ? ' on' : ''), x.t); b.type = 'button'; b.onclick = () => { OB = Object.assign(newOB(D.id), { text: D.pre + x.text, own: true }); redraw(); $('#ordin').focus(); }; L.append(b); });
   /* бланк */
   const P = el('div', 'obl'); G.append(P);
   const who = D.who || (D.post && (postHolder(D.post) || (D.id === 'order' && postHolder('int')))), h = el('div', 'obh'); P.append(h);

@@ -296,8 +296,6 @@ function dossierHead(title, sub, o) {
   const x = el('button', 'wx', '×'); x.type = 'button'; x.onclick = closeWin; x.setAttribute('aria-label', 'Закрыть окно');
   h.append(t, x); return h;
 }
-const courseIcon = c => ({ panafrica: 'world', army: 'mil', admin: 'stability', treasury: 'treasury', lunite: 'unite', southeast: 'front' }[c.id]) || ({ front: 'front', army: 'mil', money: 'treasury', summit: 'dip', network: 'unite', police: 'police' }[pictureTopic(c.title + ' ' + (c.note || ''))]) || 'order';
-const COURSE_PIC = { panafrica: 'summit', army: '149', admin: 'palace', treasury: 'money', lunite: 'network', southeast: 'savanna' };
 function openCountry() { closeWin(); openLand(true); }
 
 function openEnemy() {
@@ -736,15 +734,6 @@ function renderLand() {
   const v = $('#landv'), top = v.scrollTop; v.textContent = ''; $('#land h2').textContent = rulerOut() ? 'Страна без вас' : 'Страна';
   renderCountry(v); v.scrollTop = top;
 }
-/* ===== «Политика»: большие вопросы страны, по которым Сарр выбирает линию ===== */
-function renderSit(v) {
-  const g = el('div', 'cgrid'); v.append(g);
-  (S.player_known.courses || []).forEach(x => {
-    const d = el('button', 'ccard'); d.type = 'button'; d.onclick = () => writeOrder(x.order || x.title); const p = picEl(COURSE_PIC[x.id] || pictureFor({ title: x.title, text: x.note })), t = el('div', 'cct');
-    t.append(el('b', '', x.title), el('em', '', x.status), el('p', '', x.note || '')); const go = el('span', 'cgo', 'Решить'); d.append(p, t, go); g.append(d);
-  });
-}
-
 /* ---- мир: лента по месяцам, фильтр по типу событий, страна — ссылка на карту ---- */
 let worldKind = '', worldN = 40;
 function renderWorld(v) {
@@ -808,7 +797,7 @@ function unreadOf(t) {
   if (t === 'world') return S.news_unread || 0;
   if (t === 'desk') return chatUnread('disp');
   if (t === 'main') return chatList().reduce((a, c) => a + (c.id === 'disp' ? 0 : chatUnread(c.id)), 0);
-  if (t === 'sit') return 0;
+  if (t === 'sit') return (S.ui.polNew || []).length;
   if (t === 'me') return goalsBadge();
   return S.chat.filter(m => tabOf(m) === t && m.kind !== 'me' && m.kind !== 'meooc' && (m.seq || 0) > seen).length;
 }
@@ -822,7 +811,7 @@ function renderStaffTabs() {
 }
 const PLACEHOLDER = { talk: () => 'Сказать: ' + curChat().name + '…', gm: () => 'Вопрос ведущему вне игры…' };
 function renderStaff(keepScroll) {
-  const v = $('#sview'), top = v.scrollTop, tab = curTab(), key = staffView + '|' + (staffView === 'main' ? curChat().id : staffView === 'people' ? peopleTab : ''); v.textContent = ''; v.className = 'sv-' + (tab === 'desk' ? 'desk' : staffView);
+  const v = $('#sview'), top = v.scrollTop, tab = curTab(), key = staffView + '|' + (staffView === 'main' ? curChat().id : staffView === 'people' ? peopleTab : staffView === 'sit' ? polTab + polOpen : ''); v.textContent = ''; v.className = 'sv-' + (tab === 'desk' ? 'desk' : staffView);
   /* другой раздел — содержимое мягко въезжает; перерисовка того же — без движения */
   if (renderStaff.key !== key) { renderStaff.key = key; v.classList.add('enter'); clearTimeout(renderStaff.t); renderStaff.t = setTimeout(() => v.classList.remove('enter'), 600); }
   const conv = staffView === 'main' && tab !== 'desk'; if (conv) S.ui.lastTalk = curChat().id;
@@ -851,6 +840,7 @@ function setStaffTab(t) {
 /* кнопка раздела: открывает окно; повторное нажатие закрывает его */
 function openTab(t, toggle) {
   if (t === 'me') { goalView = ''; goalAsk = false; }
+  if (t === 'sit') polOpen = '';
   const open = document.body.classList.contains('chat-open');
   if (toggle && open && curTab() === t && !(t === 'main' && staffView === 'main')) return openChat(false);
   setStaffTab(t); openChat(true);
@@ -1045,7 +1035,7 @@ async function advance() {
     const ost = Array.isArray(r.orders_status) ? r.orders_status : [];
     const CLS = s => /сорван|не выполн|отказ|провал/.test(s) ? 'bad' : /выполн|исполн/.test(s) ? 'ok' : 'mid';
     S.orders_log = (S.orders_log || []).concat(S.pending.map((o, i) => { const x = ost[i] || {}; const st = str(x.status || 'отдан; итог не доложен', 40); return { text: o.text, t: newClock, status: st, note: str(x.note, 160), cls: CLS(st) }; })).slice(-60);
-    countryFromOrders(S.pending, ost, newClock);
+    countryFromOrders(S.pending, ost, newClock); politicsFromOrders(S.pending, ost, newClock);
     S.pending = [];
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };

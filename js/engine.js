@@ -44,14 +44,7 @@ function applyKnownPatch(p) {
       .map(x => ({ t: x.t.slice(0, 320), rel: String(x.rel || '').slice(0, 60) }));
     if (lines.length) K.situation = lines;
   }
-  if (Array.isArray(p.courses)) {
-    for (const c of p.courses) {
-      if (!c || !c.id) continue;
-      const t = K.courses.find(x => x.id === c.id);
-      if (t) { if (c.status) t.status = String(c.status).slice(0, 60); if (c.note) t.note = String(c.note).slice(0, 240); }
-      else if (c.title && safeKey(String(c.id))) K.courses.push({ id: c.id, title: String(c.title).slice(0, 60), status: String(c.status || 'новое').slice(0, 60), note: String(c.note || '').slice(0, 240), order: String(c.order || c.title) });
-    }
-  }
+  if (Array.isArray(p.courses)) applyCourses(p.courses, S.clock);
   if (p.enemy && typeof p.enemy === 'object') {
     const E = K.enemy, e = p.enemy;
     if (e.leader && typeof e.leader === 'object') {
@@ -111,6 +104,7 @@ function applyCommon(r, stampISO) {
   }
   if (r.appointments) applyAppointments(r.appointments, stampISO || S.clock);
   if (r.country && typeof applyCountry === 'function') applyCountry(r.country, stampISO || S.clock);
+  if (r.politics && typeof r.politics === 'object') { applyBlocs(r.politics.blocs, stampISO || S.clock); applyPromises(r.politics.promises, stampISO || S.clock); applySpecial(r.politics.orders, stampISO || S.clock); }
   if (Array.isArray(r.hidden_log_add)) {
     r.hidden_log_add.forEach(x => {
       const what = typeof x === 'string' ? x : (x && x.what);
