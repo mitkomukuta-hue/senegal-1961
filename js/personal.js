@@ -51,6 +51,18 @@ const ASKS = [
   { id: 'joke', t: 'Что делать с театром?', x: 'Вчера на сцене был смешной генерал, очень похожий на вас. Зал смеялся до слёз.', pic: 'unesco2', o: [['Прийти и смеяться со всеми', 'unesco1', 'Смеялся в театре над самим собой', ['friend', 'judge'], ['iron']], ['Закрыть театр', 'v3011', 'Закрыл театр за шутку', ['iron'], ['friend', 'father', 'judge']], ['Сделать вид, что не знаете', '143', 'Промолчал о шутке в театре', ['king'], ['friend']]] },
   { id: 'lang', t: 'На каком языке говорить?', x: 'До прямого эфира десять минут. На столе два текста одной и той же речи.', pic: 'unesco2', o: [['На французском', 'v5177', 'Говорит со страной на французском', ['king', 'judge'], ['friend']], ['На волоф', 'v5201', 'Говорит со страной на волоф', ['friend', 'father'], []], ['Без бумажки', '145', 'Говорит со страной без бумажки', ['soldier', 'friend'], ['king']]] }
 ];
+/* что выйдет из ответа: простыми словами и сразу в показателях. Порядок тот же, что у ответов в ASKS */
+const ASK_END = {
+  home: [['Во дворце удобно принимать послов, и чиновники снова знают, где власть. Беднякам не понравится, что вы живёте как прежний президент.', { stability: 3, support: -2 }], ['Солдаты увидят, что вы остались с ними. Чиновникам придётся ходить за подписью в казарму, и бумаги пойдут медленнее.', { army: 3, stability: -1 }], ['Соседи смогут остановить вас у ворот и рассказать о своих бедах. Охранять вас на узкой улице будет трудно.', { support: 3, stability: -2 }]],
+  ride: [['Проезд будет быстрым и безопасным, и все увидят силу власти. Торговцев разгонят с дороги, и они этого не забудут.', { stability: 2, support: -2 }], ['Солдаты будут довольны, что вы ездите как они. Горожанам военная машина на рынке напомнит о перевороте.', { army: 2, support: -1 }], ['Люди пожмут вам руку и расскажут, что подорожало. Охрана не сможет закрыть вас от толпы.', { support: 3, stability: -1 }]],
+  pay: [['Богатые семьи и чиновники решат, что порядки не меняются, и успокоятся. Учителя сравнят ваше жалованье со своим.', { stability: 2, support: -3, treasury: -.1 }], ['Офицеры оценят, что вы не ставите себя выше их. Министрам придётся урезать своё жалованье, и они будут ворчать.', { army: 2, stability: -1 }], ['О вашем отказе заговорят на каждом рынке. Чиновники испугаются, что без жалованья оставят и их.', { support: 3, stability: -2 }]],
+  face: [['Каждый будет знать вас в лицо, и власть станет заметнее. Расклейка стоит денег, а многие скажут, что вы любуетесь собой.', { stability: 3, support: -2, treasury: -.2 }], ['Чиновники увидят, кому они служат, и станут внимательнее. На улицах ничего не изменится.', { stability: 1 }], ['Людям понравится, что вы не хотите поклонения. Но в дальних деревнях так и не узнают, кто теперь правит.', { support: 2, stability: -1 }]],
+  mother: [['О вашем разговоре узнает весь город, и люди решат, что вас можно просить о милости. Офицеры испугаются, что солдаты начнут убегать.', { support: 3, army: -2 }], ['Судьи увидят, что вы не вмешиваетесь в их дела. Женщина останется у ворот, и прохожие будут её жалеть.', { stability: 2, support: -1 }], ['Солдаты поймут, что дезертиров не прощают. Город будет долго рассказывать, как мать увели от ворот.', { army: 2, support: -3 }]],
+  car: [['Купцы будут ждать от вас ответной услуги и поддержат порядок. Город увидит, что вы берёте подарки.', { stability: 1, support: -2 }], ['Больница получит машину для больных, и об этом напишут в газете. Купцы обидятся, что подарком распорядились без них.', { support: 3, stability: -1 }], ['Чиновники поймут, что вас нельзя купить, и сами станут осторожнее. Купцы придержат деньги, которые хотели дать казне.', { stability: 2, treasury: -.3 }]],
+  coffin: [['Солдаты увидят вас рядом с собой в самый тяжёлый день. Дела в Дакаре на это время встанут.', { army: 3, stability: -1 }], ['Речь услышат по радио по всей стране, и она многих успокоит. Семьям погибших покажется, что вы говорили о себе.', { stability: 2, support: 1, army: -1 }], ['Вы останетесь в Дакаре и не прервёте работу. В Тиесе скажут, что вы побоялись посмотреть семьям в глаза.', { stability: 1, army: -3 }]],
+  joke: [['Зал будет аплодировать, и весь город расскажет, что вы умеете смеяться над собой. Офицеры решат, что над армией теперь можно шутить.', { support: 3, army: -2 }], ['Больше никто не посмеет шутить над вами вслух. Студенты и актёры станут вашими противниками.', { stability: 2, support: -3 }], ['Шутку скоро забудут, и шума не будет. Другие театры решат, что смеяться над властью можно.', { support: 1, stability: -1 }]],
+  lang: [['Вас поймут чиновники, послы и Париж. Большинство крестьян не разберёт ни слова.', { stability: 2, support: -2 }], ['Вас поймут почти на каждом рынке, и люди это оценят. Те, кто говорит на других языках, почувствуют себя чужими.', { support: 3, stability: -1 }], ['Живую речь запомнят и солдаты, и горожане. Вы можете сказать лишнее, и министрам придётся это объяснять.', { support: 1, army: 1, stability: -1 }]]
+};
 const ASK_DAYS = 12;
 const imageOf = id => IMAGES.find(x => x.id === id);
 const imageNow = () => { const K = S.player_known; if (!K.image) { K.image = { turns: 0, bond: 0, on: {}, facts: [], asked: [], log: [] }; imageMigrate(K); } return K.image; };
@@ -77,19 +89,27 @@ function chooseImage(id) {
   S.player_known.self = { title: { v: g.call } }; imagePay();
 }
 /* ответ на вопрос жизни: становится правдой о Сарре, а верят после этого больше или меньше */
+/* ответ целиком: что выйдет и как изменятся показатели вместе с прибавкой от образа. Что показано, то и начислится */
+function imageOpt(i) {
+  const I = imageNow(), a = I.ask, o = a && a.o[i]; if (!o) return null; const g = imageOf(I.id), d = g && o.fit ? o.fit[g.id] || 0 : 0, E = !o.x && a.id && ASK_END[a.id] && ASK_END[a.id][i], fx = Object.assign({}, o.fx || (E ? E[1] : { support: d || 1 }));
+  const bond = clamp((I.bond || 0) + d * 8, -45, 45), was = I.on || {}, now = g && !rulerOut() ? imageGives(g, imageFaith(g, Object.assign({}, I, { bond }))) : {}, all = Object.assign({}, fx);
+  Object.keys(Object.assign({}, was, now)).forEach(k => { const n = Math.round(((all[k] || 0) + (now[k] || 0) - (was[k] || 0)) * 10) / 10; if (n) all[k] = n; else delete all[k]; });
+  return { label: o.l, act: 'image', i, x: o.x || (E ? E[0] : 'Люди запомнят этот поступок: ' + o.fact.charAt(0).toLowerCase() + o.fact.slice(1) + '.'), fx: all, own: fx, d, bond, tags: Object.keys(all).length ? undefined : [['Показатели не изменятся', 1]] };
+}
 function imageAnswer(i) {
-  const I = imageNow(), a = I.ask, o = a && a.o[i]; if (!o || busy || rulerOut()) return; const g = imageOf(I.id), d = g ? o.fit ? o.fit[g.id] || 0 : 0 : 0;
-  I.ask = null; I.facts = I.facts.concat([{ t: o.fact, pic: o.pic, at: S.clock, turn: S.turn, d }]).slice(-24); I.bond = clamp((I.bond || 0) + d * 8, -45, 45); imagePay();
+  const I = imageNow(), a = I.ask, o = a && a.o[i]; if (!o || busy || rulerOut()) return; const q = imageOpt(i), d = q.d;
+  I.ask = null; I.facts = I.facts.concat([{ t: o.fact, pic: o.pic, at: S.clock, turn: S.turn, d }]).slice(-24); I.bond = q.bond; goalBonus(q.own); imagePay();
+  S.done_now = (S.done_now || []).concat([{ text: 'Решение по событию «' + a.t + '»: ' + o.l, status: 'сделано', note: q.x, cls: 'ok', fx: q.fx }]).slice(-6);
 }
 const askFrom = q => ({ id: q.id, t: q.t, x: q.x, pic: q.pic, o: q.o.map(([l, pic, fact, yes, no]) => { const fit = {}; yes.forEach(k => { fit[k] = 1; }); no.forEach(k => { fit[k] = -1; }); return { l, pic, fact, fit }; }) });
-function askPut(I, a, at) { I.ask = Object.assign(a, { at }); I.askAt = at; if (a.id) I.asked.push(a.id); queueEvent({ t: at, pic: a.pic, title: a.t, text: a.x, options: a.o.map((o, i) => { const g = imageOf(I.id), d = g && o.fit ? o.fit[g.id] || 0 : 0; return { label: o.l, act: 'image', i, x: 'О вас будут говорить: «' + o.fact + '».', tags: d ? [['Вера в образ «' + g.t + '» ' + (d > 0 ? '+' : '−') + '8%', d]] : undefined }; }) }); }
+function askPut(I, a, at) { I.ask = Object.assign(a, { at }); I.askAt = at; if (a.id) I.asked.push(a.id); queueEvent({ t: at, pic: a.pic, title: a.t, text: a.x, options: a.o.map((o, i) => ({ label: o.l, act: 'image', i })) }); }
 /* ход: слова людей, вера, новый вопрос */
 function applySelf(u, at) {
   const I = imageNow(); u = u && typeof u === 'object' ? u : {}; delete I.was; const q = u.said, a = u.ask, g = imageOf(I.id);
   if (q && cut(q.text, 200)) I.said = { who: cut(q.who, 60), text: cut(q.text, 200), at }; if (!g) { imagePay(); return; }
   if (+u.faith && cut(u.why, 160)) { const d = clamp(Math.round(+u.faith), -15, 15); I.bond = clamp((I.bond || 0) + d, -45, 45); I.log = (I.log || []).concat([{ at, d, why: cut(u.why, 160) }]).slice(-8); } imagePay();
   if (I.ask) { if (goalDays(I.ask.at, at) > 30) I.ask = null; return; } if (I.askAt && goalDays(I.askAt, at) < ASK_DAYS) return;
-  const o = a && Array.isArray(a.options) ? a.options.slice(0, 3).map(x => x && cut(x.t, 60) && cut(x.fact, 80) ? { l: cut(x.t, 60), fact: cut(x.fact, 80), fit: { [g.id]: clamp(Math.round(+x.fit) || 0, -1, 1) } } : null).filter(Boolean) : [];
+  const o = a && Array.isArray(a.options) ? a.options.slice(0, 3).map(x => x && cut(x.t, 60) && cut(x.fact, 80) ? { l: cut(x.t, 60), fact: cut(x.fact, 80), x: str(x.x, 260) || undefined, fx: Object.keys(normFx(x.fx)).length ? normFx(x.fx) : undefined, fit: { [g.id]: clamp(Math.round(+x.fit) || 0, -1, 1) } } : null).filter(Boolean) : [];
   if (o.length > 1 && cut(a.t, 80) && cut(a.x, 260)) { const pid = pictureId(a.pic), pic = wantPic(a.find, PHOTOS[pid] ? pid : goalPhoto({ title: a.t, text: a.x, at }, [])); o.forEach(x => { x.pic = goalPhoto({ title: x.l, text: x.fact, at }, [{ pic }]); }); return askPut(I, { t: cut(a.t, 80), x: cut(a.x, 260), pic, o }, at); }
   const L = ASKS.filter(q => !I.asked.includes(q.id)); if (L.length) askPut(I, askFrom(L[Math.floor(Math.random() * L.length)]), at);
 }
@@ -111,7 +131,7 @@ function viewSelf(v) {
 }
 /* вопрос, который ждёт ответа */
 function askBox(I) {
-  const a = I.ask, d = el('section', 'i-ask'), t = el('div'), g = el('div', 'i-opts'); t.append(el('b', '', a.t), el('p', '', a.x), g); a.o.forEach((o, i) => { const b = mBtn('me-go', o.l, () => { imageAnswer(i); dropAsk(); rerender(); }); b.disabled = busy || rulerOut(); g.append(b); }); d.append(picEl(a.pic), t); return d;
+  const a = I.ask, d = el('section', 'i-ask'), t = el('div'), g = el('div', 'i-opts'); t.append(el('b', '', a.t), el('p', '', a.x), g); a.o.forEach((o, i) => { const b = choiceBtn(imageOpt(i), i + 1, () => { imageAnswer(i); dropAsk(); rerender(); }); b.disabled = busy || rulerOut(); g.append(b); }); d.append(picEl(a.pic), t); return d;
 }
 const dropAsk = () => { S.ev_queue = (S.ev_queue || []).filter(e => !(e.options || []).some(o => o.act === 'image')); };
 /* шесть плакатов. Сколько людей поверит сразу, зависит от того, каким Сарр уже себя показал */

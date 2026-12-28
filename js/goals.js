@@ -270,6 +270,7 @@ function undoGoal(id) {
 const GOAL_CAP = { treasury: 300, support: 85, stability: 85, army: 85 };
 /* недельная прибавка не поднимает выше потолка: дальше только делами */
 function goalBonus(b, soft) {
+  Object.keys(b || {}).forEach(k => ledAdd(k, b[k]));
   Object.keys(b || {}).forEach(k => [S.world_truth.metrics, S.player_known.metrics].forEach(m => {
     if (!m || typeof m[k] !== 'number') return;
     const top = soft ? GOAL_CAP[k] : METRIC_RANGE[k][1]; if (b[k] > 0 && m[k] >= top) return;

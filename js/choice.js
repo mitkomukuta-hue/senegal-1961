@@ -76,7 +76,7 @@ function normLetter(x) { if (!x || typeof x !== 'object') return null; const tex
 /* есть что прочитать: текст уже пришёл или его можно запросить у ведущего */
 const canRead = m => !!(m.letter || AI && m.kind !== 'sum' && LETTER_RX.test(m.text || ''));
 function letterBtn(m, cls) {
-  const b = el('button', cls || 'dreply lt-open', m.letterRead ? 'Перечитать письмо' : 'Прочитать письмо'); b.type = 'button';
+  const b = el('button', cls || 'dreply lt-open', m.letterRead ? 'Перечитать письмо' : 'Прочитать письмо' + (m.letter ? ': ' + m.letter.from : '')); b.type = 'button';
   b.onclick = async () => {
     if (m.letter) return openLetter(m); if (busy) return; b.disabled = true; b.textContent = 'Письмо вскрывают…';
     try { const L = normLetter(await aiLetter(m)); if (!L) throw new Error('текста письма нет'); m.letter = L; save(); renderStaff(true); openLetter(m); }
@@ -87,14 +87,18 @@ function letterBtn(m, cls) {
 function letterFor(ask) {
   if (!LETTER_RX.test(ask.text || '') && !/парламент[её]р|посланник|гонец|курьер|человек от|переговор/i.test(ask.text || '')) return null; let i = S.chat.indexOf(ask), first = null;
   for (i--; i >= 0 && S.chat[i].kind !== 'sum'; i--) { const m = S.chat[i]; if (m.kind === 'disp' && m.letter) return m; if (m.kind === 'disp' && !first && canRead(m)) first = m; }
-  return first || (canRead(ask) ? ask : null);
+  return aboutFirst(ask) || first || (canRead(ask) ? ask : null);
 }
 function openLetter(m) {
   const L = m.letter; m.letterRead = m.letterRead || S.clock; save();
   openWin(box => {
-    box.classList.add('unfold'); setTimeout(() => box.classList.remove('unfold'), 900); box.append(winHead('Письмо', L.from)); const b = el('div', 'wb lt'), r = el('div', 'brow'), a = el('button', 'act main', 'Ответить'); a.type = 'button';
-    L.text.split(/\n+/).filter(Boolean).forEach(p => b.append(richText('p', p))); a.onclick = () => { closeWin(); writeOrder('Ответить на письмо (' + L.from + '): '); }; r.append(a); b.append(r); box.append(b);
+    box.classList.add('unfold'); setTimeout(() => box.classList.remove('unfold'), 900); const id = m.npc || npcIdByName(L.from), h = winHead(L.from, 'Письмо, ' + fmtDate(m.time)), b = el('div', 'wb lt'); box.append(h);
+    if (id && portraitFor(id)) h.prepend(framed(id, L.from, 'sm')); L.text.split(/\n+/).filter(Boolean).forEach(p => b.append(richText('p', p))); box.append(b);
+    /* ответ уходит со следующим ходом; что решит адресат, станет видно в новых письмах и донесениях */
+    const f = el('div', 'lt-ans'); b.append(f); if (m.answer) { f.append(el('small', '', 'Ваш ответ'), el('p', '', m.answer)); return; } if (rulerDead()) return;
+    const i = el('textarea'), a = el('button', 'act main', 'Отправить ответ'); i.rows = 3; i.maxLength = 180; i.placeholder = 'Ваш ответ…'; i.setAttribute('aria-label', 'Ваш ответ'); a.type = 'button'; a.onclick = () => { const t = i.value.trim(); if (!t) return i.focus(); if (busy || !addOrder('Ответ на письмо (' + str(L.from, 40) + '): ' + t)) return; m.answer = t; save(); closeWin(); renderStaff(true); };
+    f.append(i, a);
   });
   renderStaff(true);
 }
-const lettersCtx = () => { const L = S.chat.filter(m => m.letter).slice(-4).map(m => ({ от_кого: m.letter.from, текст: m.letter.text.slice(0, 900), Сарр_прочитал: !!m.letterRead })); return L.length ? L : undefined; };
+const lettersCtx = () => { const L = allMail().slice(0, 6).map(m => ({ от_кого: m.letter.from, когда: m.time.slice(0, 10), текст: m.letter.text.slice(0, 700), Сарр_прочитал: !!m.letterRead, ответ_Сарра: m.answer || undefined })); return L.length ? L : undefined; };

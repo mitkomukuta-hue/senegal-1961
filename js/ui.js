@@ -585,7 +585,7 @@ function dispRow(m) {
   const f = framed(nid || '', c > 0 ? from.slice(0, c) : from), body = el('div', 'db'), h = el('div', 'dh'), w = el('div', 'dw');
   w.append(el('b', 'dfrom', c > 0 ? from.slice(0, c) : from)); const role = el('span', 'drole', c > 0 ? from.slice(c + 1).trim() : ''), sd = sideTag(nid); if (sd) { if (role.textContent) role.append(' · '); role.append(sd); } if (role.textContent) w.append(role);
   h.append(w); if (m.rel) h.append(relMeter(m.rel)); body.append(h, richText('p', m.text));
-  const ft = el('div', 'dfoot'), ch = el('span', 'chn'); ch.innerHTML = Ic(channelIcon(m.channel)); ch.append(document.createTextNode(String(m.channel || 'донесение').replace(/,.*$/, '') + ', ' + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time)))); ft.append(ch, askBtn(m)); if (canRead(m)) ft.append(letterBtn(m));
+  const ft = el('div', 'dfoot'), ch = el('span', 'chn'); ch.innerHTML = Ic(channelIcon(m.channel)); ch.append(document.createTextNode(String(m.channel || 'донесение').replace(/,.*$/, '') + ', ' + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time)))); ft.append(ch, askBtn(m)); if (!m.letter && !aboutFirst(m) && canRead(m)) ft.append(letterBtn(m));
   if (nid && rosterList().some(x => x.id === nid)) { const a = el('button', 'dreply', 'Ответить'); a.type = 'button'; a.onclick = () => talkTo(nid); ft.append(a); }
   body.append(ft); if (nid) { f.classList.add('click', 'g-' + g); f.onclick = e => { e.stopPropagation(); miniProfile(nid, f); }; }
   r.append(f, body); return r;
@@ -718,8 +718,9 @@ function renderDesk(v) {
   const top = list[ti], fresh = list.slice(ti + 1).filter(m => m.kind === 'disp'), ask = lastAsk();
   const g = el('div', 'desk'), a = el('div', 'dk-a'), b = el('div', 'dk-b'); g.append(a, b); v.append(g);
   if (aiErr) a.append(errCard());
-  a.append(el('h6', 'dkh', S.turn ? 'Что произошло' : 'Что происходит')); if (top) a.append(sumSheet(top));
+  a.append(el('h6', 'dkh', S.turn ? 'Что произошло' : 'Что происходит')); if (top) { a.append(sumSheet(top)); if (top.rep) a.append(repBox(top.rep, true)); }
   if (ask) b.append(el('h6', 'dkh ask', 'Нужно ваше решение'), askCard(ask));
+  const mb = mailBox(ask); if (mb) b.append(mb);
   /* что пришло извне и что сдвинулось: списки открываются на карте */
   const mc = curChanges(), ini = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired'), nw = ini.filter(i => i.status === 'new').length;
   const L = el('div', 'dlinks'), lk = (ic, t, n, fn) => { const x = el('button', 'dlink'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('span', '', t), el('b', '', String(n))); x.onclick = fn; L.append(x); };
@@ -738,7 +739,7 @@ function renderDesk(v) {
   /* прежние итоги: картинка, дата, заголовок; нажатие раскрывает текст */
   const o = el('section', 'olddays'); o.append(el('h6', 'dkh', 'Раньше')); g.append(o);
   old.forEach(x => { const D = el('details'), s = el('summary'); s.append(picEl(x.m.pic || pictureFor({ title: x.m.headline, text: x.m.text, topic: x.m.topic })), el('time', '', day(x.m.time)), el('b', '', x.m.headline || 'Без перемен')); D.append(s);
-    D.ontoggle = () => { if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); D.append(w); }; o.append(D); });
+    D.ontoggle = () => { if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); if (x.m.rep) w.append(repBox(x.m.rep)); D.append(w); }; o.append(D); });
 }
 function renderMain(v) {
   const c = curChat(), H = $('#convhead'); H.textContent = ''; H.className = '';
@@ -1061,17 +1062,16 @@ async function advance() {
     applyCommon(r, newClock);
     /* свержение, гибель или возвращение Сарра */
     const turned = applyRuler(r.ruler, newClock, before, r);
-    applyGoals(r.goals, prevClock, newClock);
-    if (!rulerDead()) { applyCircle(r.circle, prevClock, newClock); applyPurse(r.purse, prevClock, newClock); applyCharacter(r.character, r.nickname, newClock); if (!rulerOut()) applySelf(r.image, newClock); }
+    bonusLed = {}; ledger('цели', () => applyGoals(r.goals, prevClock, newClock));
+    if (!rulerDead()) { ledger('ближний круг', () => applyCircle(r.circle, prevClock, newClock)); ledger('тайные деньги', () => applyPurse(r.purse, prevClock, newClock)); ledger('ваш характер', () => applyCharacter(r.character, r.nickname, newClock)); if (!rulerOut()) ledger('ваш образ', () => applySelf(r.image, newClock)); }
     if (typeof applyChronicle === 'function') applyChronicle(r, newClock);
     try { WarSim.reconcile(); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Перестройка фронта не удалась: ' + str(e && e.message, 120) }); }
     S.lastStep = null;
     /* журнал приказов: что стало с каждым приказом этого хода */
     const ost = Array.isArray(r.orders_status) ? r.orders_status : [];
-    const CLS = s => /сорван|не выполн|отказ|провал/.test(s) ? 'bad' : /выполн|исполн/.test(s) ? 'ok' : 'mid';
-    S.orders_log = (S.orders_log || []).concat(S.pending.map((o, i) => { const x = ost[i] || {}; const st = str(x.status || 'отдан; итог не доложен', 40); return { text: o.text, t: newClock, status: st, note: str(x.note, 160), cls: CLS(st) }; })).slice(-60);
+    const ord = ordersReport(ost, r.orders_update, newClock);
     countryFromOrders(S.pending, ost, newClock); politicsFromOrders(S.pending, ost, newClock);
-    pendingFx(); S.pending = [];
+    ledger('ваши решения', pendingFx); S.pending = [];
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };
     /* картинка запоминается за итогом и не повторяет картинки восьми прошлых */
@@ -1110,7 +1110,7 @@ async function advance() {
       X[x.id] = { state: c.state === 'repaired' ? 'ok' : 'destroyed', at: newClock, by: str(c.by, 60) };
     });
     /* конференция по ходу событий: ведущий собрал людей — в штабе появляется групповой чат */
-    applyGroupChat(r);
+    applyGroupChat(r); mailTake(r.letters, prevClock, newClock);
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200), options: normOpts(r.prompt_options) });
     /* война кончилась — событие на экране */
     try {
@@ -1124,6 +1124,7 @@ async function advance() {
     } catch (e) { }
     if (turned) rulerEvent(newClock, r.event);
     else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: normOpts(r.event.options) });
+    try { sm.rep = turnReport(JSON.parse(snap), r, ord, newClock); } catch (e) { sm.rep = { from: prevClock, orders: ord.now, old: ord.old, met: [], items: [] }; S.hidden_log.push({ t: newClock, what: 'Полный итог не собрался: ' + str(e && e.message, 160) }); } bonusLed = null;
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
     staffView = 'main'; S.ui.talkTo = 'disp';
@@ -1320,6 +1321,7 @@ function showNextEvent() {
   const opts = Array.isArray(ev.options) && ev.options.length ? ev.options : [{ label: 'Понятно' }];
   const r = el('div', 'evopts');
   opts.slice(0, 4).forEach(o => {
+    if (o.act === 'image') o = imageOpt(o.i) || o;
     const bt = choiceBtn(o, opts.length > 1 ? r.children.length + 1 : 0);
     bt.onclick = () => {
       if (box.classList.contains('done')) return; box.classList.add('done'); bt.classList.add('picked');
@@ -1354,7 +1356,7 @@ function boot(data) {
   if (st && st.v && st.v < STATE_VERSION) { try { localStorage.setItem(SAVE_KEY + '_old_v' + st.v, JSON.stringify(st)); } catch (e) { } }
   /* убранная метка «Подор: дружины и гарнизон…» — удаляется и из старых сохранений */
   [S.world_truth && S.world_truth.map, S.player_known && S.player_known.map].forEach(m => { if (m && m.friction) delete m.friction.podor; });
-  WorldSim.restore();
+  WorldSim.restore(); mailMigrate();
 
   buildTop(); buildTime(); initMap();
   /* игра открывается на донесениях */
