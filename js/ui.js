@@ -712,34 +712,38 @@ function sumSheet(m) {
   tx.append(el('b', 'shl', m.headline || 'Без перемен'), richText('p', m.text));
   const f = askBtn(m); d.append(picEl(m.pic || pictureFor({ title: m.headline, text: m.text, topic: m.topic })), tx, f); return d;
 }
+/* «Донесения» складываются из частей. На широком экране части расходятся по двум столбцам так, чтобы те кончались почти вровень;
+   на узком идут подряд по важности. Прошлые ходы — внизу, во всю ширину, каждый со своими донесениями. */
 function renderDesk(v) {
-  const list = chatMsgs('disp').slice(-120), seq = m => m.seq || 0;
+  const list = chatMsgs('disp').slice(-120), seq = m => m.seq || 0, sec = (t, cls) => { const s = el('section', cls || ''); if (t) s.append(el('h6', 'dkh', t)); return s; };
   let ti = -1; list.forEach((m, i) => { if (m.kind === 'sum') ti = i; });
-  const top = list[ti], fresh = list.slice(ti + 1).filter(m => m.kind === 'disp'), ask = lastAsk();
+  const top = list[ti], byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y), fresh = list.slice(ti + 1).filter(m => m.kind === 'disp').sort(byTime), ask = lastAsk();
   const g = el('div', 'desk'), a = el('div', 'dk-a'), b = el('div', 'dk-b'); g.append(a, b); v.append(g);
-  if (aiErr) a.append(errCard());
-  a.append(el('h6', 'dkh', S.turn ? 'Что произошло' : 'Что происходит')); if (top) { a.append(sumSheet(top)); if (top.rep) a.append(repBox(top.rep, true)); }
-  if (ask) b.append(el('h6', 'dkh ask', 'Нужно ваше решение'), askCard(ask));
-  const mb = mailBox(ask); if (mb) b.append(mb);
+  const L = [], put = (s, side) => { if (s) L.push({ s, side }); };
+  if (aiErr) put(errCard(), 'a');
+  const h = sec(S.turn ? 'Что произошло' : 'Что происходит'); if (top) h.append(sumSheet(top)); put(h, 'a');
+  if (ask) { const s = sec('Нужно ваше решение', 'asks'); s.append(askCard(ask)); put(s, 'b'); }
+  put(mailBox(ask), 'b'); if (top && top.rep) repParts(top.rep, true).forEach(s => put(s));
   /* что пришло извне и что сдвинулось: списки открываются на карте */
   const mc = curChanges(), ini = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired'), nw = ini.filter(i => i.status === 'new').length;
-  const L = el('div', 'dlinks'), lk = (ic, t, n, fn) => { const x = el('button', 'dlink'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('span', '', t), el('b', '', String(n))); x.onclick = fn; L.append(x); };
+  const K = el('div', 'dlinks'), lk = (ic, t, n, fn) => { const x = el('button', 'dlink'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('span', '', t), el('b', '', String(n))); x.onclick = fn; K.append(x); };
   if (ini.length) lk('dip', 'Чего хотят другие страны', nw || ini.length, () => openInspector('inbox'));
   if (mc && mc.items.length) lk('front', 'Изменения на карте', mc.items.length, () => openInspector('diff'));
-  if (L.children.length) a.append(L);
-  b.append(el('h6', 'dkh', 'Вам докладывают'));
-  const byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y);
-  if (!fresh.length) b.append(el('p', 'oempty', 'За этот ход никто не докладывал.'));
-  fresh.sort(byTime).forEach(m => b.append(dispRow(m)));
+  if (K.children.length) put(K);
+  const cut = fresh.length > 3 ? Math.ceil(fresh.length / 2) : fresh.length; [fresh.slice(0, cut), fresh.slice(cut)].forEach((F, i) => { if (!F.length && (i || S.turn === 0)) return; const s = sec(i ? 'Другие донесения' : 'Вам докладывают', 'disps'); if (!F.length) s.append(el('p', 'oempty', 'За этот ход никто не докладывал.')); F.forEach(m => s.append(dispRow(m))); put(s); });
+  /* высоту меряем в столбце: оба одной ширины, поэтому она не зависит от стороны */
+  L.forEach(x => a.append(x.s));
+  if (!matchMedia('(max-width:1300px)').matches) {
+    const H = L.map(x => x.s.offsetHeight + 26), M = L.map((x, i) => i).filter(i => !L[i].side); let best = null, bd = 1e9;
+    for (let k = 0; k < 1 << M.length; k++) { let d = 0; L.forEach((x, i) => { const q = M.indexOf(i), B = x.side ? x.side === 'b' : !!(k >> q & 1); d += B ? H[i] : -H[i]; }); if (Math.abs(d) < bd - 12) { bd = Math.abs(d); best = k; } }
+    L.forEach((x, i) => { const q = M.indexOf(i); if (x.side ? x.side === 'b' : best >> q & 1) b.append(x.s); });
+  }
+  b.hidden = !b.children.length;
+  /* прошлые ходы: нажатие раскрывает полный итог и донесения того хода */
   const old = []; list.slice(0, Math.max(0, ti)).forEach(m => { if (m.kind === 'sum') old.push({ m, d: [] }); else if (old.length && m.kind === 'disp') old[old.length - 1].d.push(m); });
-  if (!old.length) return;
-  old.reverse();
-  const day = t => fmtDate(t).replace(/ \d{4}$/, '');
-  old.filter(x => x.d.length).forEach(x => { b.append(el('h6', 'dday', day(x.m.time))); x.d.sort(byTime).forEach(m => b.append(dispRow(m))); });
-  /* прежние итоги: картинка, дата, заголовок; нажатие раскрывает текст */
-  const o = el('section', 'olddays'); o.append(el('h6', 'dkh', 'Раньше')); g.append(o);
+  if (!old.length) return; old.reverse(); const day = t => fmtDate(t).replace(/ \d{4}$/, ''), o = el('section', 'olddays'); o.append(el('h6', 'dkh', 'Прошлые ходы')); g.append(o);
   old.forEach(x => { const D = el('details'), s = el('summary'); s.append(picEl(x.m.pic || pictureFor({ title: x.m.headline, text: x.m.text, topic: x.m.topic })), el('time', '', day(x.m.time)), el('b', '', x.m.headline || 'Без перемен')); D.append(s);
-    D.ontoggle = () => { if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); if (x.m.rep) w.append(repBox(x.m.rep)); D.append(w); }; o.append(D); });
+    D.ontoggle = () => { D.classList.toggle('wide', D.open); if (!D.open || D.children.length > 1) return; const w = el('div', 'odin'); w.append(richText('p', x.m.text)); if (x.m.rep) w.append(repBox(x.m.rep)); if (x.d.length) { const q = sec('Донесения'); x.d.sort(byTime).forEach(m => q.append(dispRow(m))); w.append(q); } D.append(w); }; o.append(D); });
 }
 function renderMain(v) {
   const c = curChat(), H = $('#convhead'); H.textContent = ''; H.className = '';

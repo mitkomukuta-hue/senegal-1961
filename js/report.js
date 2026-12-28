@@ -14,7 +14,7 @@ function ordersReport(ost, upd, at) {
   const now = S.pending.map((o, i) => { const x = ost[i] || {}, st = str(x.status, 40) || 'известий пока нет'; return { id: 'o' + S.turn + '_' + i, text: o.text, t: at, status: st, note: str(x.note, 320), cls: orderCls(st), fx: o.fx }; });
   /* решения, которые сработали сразу, до хода */
   const done = S.done_now || []; S.done_now = [];
-  const old = []; (Array.isArray(upd) ? upd : []).slice(0, 12).forEach(u => { const o = u && openOrders().find(q => q.id === u.id), st = u && str(u.status, 40); if (!o || !st || !str(u.note, 320)) return; o.status = st; o.note = str(u.note, 320); o.cls = orderCls(st); old.push({ text: o.text, status: st, note: o.note, cls: o.cls, since: o.t }); });
+  const old = []; (Array.isArray(upd) ? upd : []).slice(0, 12).forEach(u => { const o = u && openOrders().find(q => q.id === u.id), st = u && str(u.status, 40); if (!o || !st || !str(u.note, 320)) return; o.status = st; o.note = str(u.note, 320); o.cls = orderCls(st); o.seen = 0; old.push({ text: o.text, status: st, note: o.note, cls: o.cls, since: o.t }); });
   S.orders_log = (S.orders_log || []).concat(now).slice(-60); return { now: done.concat(now), old };
 }
 function turnReport(B, r, ord, at) {
@@ -57,20 +57,21 @@ function repOrder(o) {
   const m = /^Решение по (?:событию|вопросу) «(.+?)»: ([\s\S]+)$/.exec(o.text), d = el('article', 'rp-o ' + o.cls), h = el('div', 'rp-h'); h.append(el('b', '', m ? m[2] : o.text), el('em', '', o.status)); d.append(h);
   if (m) d.append(el('small', '', m[1])); if (o.since) d.append(el('small', '', 'Приказ от ' + fmtDate(o.since).replace(/ \d{4}$/, ''))); d.append(richText('p', o.note || 'Об этом ещё не доложили. Как только станет известно, здесь появится ответ.')); if (o.fx) d.append(effRow(o.fx)); return d;
 }
-function repBox(R, live) {
-  const s = el('div', 'rp'); if (!R) return s;
-  if (R.orders.length || R.old.length) { s.append(repHead('Что вышло из ваших приказов')); R.orders.concat(R.old).forEach(o => s.append(repOrder(o))); }
+function repParts(R, live) {
+  const P = [], part = () => { const s = el('section', 'rp'); P.push(s); return s; }; if (!R) return P;
+  if (R.orders.length || R.old.length) { const s = part(); s.append(repHead('Что вышло из ваших приказов')); R.orders.concat(R.old).forEach(o => s.append(repOrder(o))); }
   if (R.met.length) {
-    s.append(repHead('Что изменилось в стране')); const g = el('div', 'rp-m'); R.met.forEach(m => {
+    const s = part(); s.append(repHead('Что изменилось в стране')); const g = el('div', 'rp-m'); R.met.forEach(m => {
       const M = METRICS.find(x => x.k === m.k), d = el('div'), i = el('span', 'rp-i'), t = el('div'), n = m.b - m.a, u = M.u.trim() === '%' ? '%' : ' млн'; i.innerHTML = Ic(m.k); const h = el('div', 'rp-h'); h.append(el('b', '', M.l), el('span', 'rp-n', m.a + ' → ' + m.b + u)); if (n) h.append(el('em', n > 0 ? 'up' : 'dn', (n > 0 ? '+' : '−') + Math.abs(n))); t.append(h);
       if (m.why) t.append(el('p', '', m.why.charAt(0).toUpperCase() + m.why.slice(1).replace(/([^.!?])$/, '$1.'))); if (m.led) t.append(el('small', '', 'В том числе: ' + m.led.map(q => q[0] + ' ' + (q[1] > 0 ? '+' : '−') + String(Math.abs(q[1])).replace('.', ',')).join(', '))); d.append(i, t); g.append(d);
     }); s.append(g);
   }
   if (R.items.length) {
-    s.append(repHead('Ваши дела')); R.items.forEach(x => { const b = el(live ? 'button' : 'div', 'rp-x'), i = el('span', 'rp-i'), t = el('div'), h = el('div', 'rp-h'); if (live) { b.type = 'button'; b.onclick = () => repGo(x.go); } i.innerHTML = Ic(x.ic); h.append(el('b', '', x.t)); if (x.d) h.append(el('em', /^\+|удалось|сделано|решено|продвинулись/.test(x.d) ? 'up' : /^−|сорвал|не вышло|отступили/.test(x.d) ? 'dn' : '', x.d)); t.append(h); if (x.x) t.append(el('p', '', x.x)); b.append(i, t); s.append(b); });
+    const s = part(); s.append(repHead('Ваши дела')); R.items.forEach(x => { const b = el(live ? 'button' : 'div', 'rp-x'), i = el('span', 'rp-i'), t = el('div'), h = el('div', 'rp-h'); if (live) { b.type = 'button'; b.onclick = () => repGo(x.go); } i.innerHTML = Ic(x.ic); h.append(el('b', '', x.t)); if (x.d) h.append(el('em', /^\+|удалось|сделано|решено|продвинулись/.test(x.d) ? 'up' : /^−|сорвал|не вышло|отступили/.test(x.d) ? 'dn' : '', x.d)); t.append(h); if (x.x) t.append(el('p', '', x.x)); b.append(i, t); s.append(b); });
   }
-  return s;
+  return P;
 }
+function repBox(R, live) { const d = el('div'); repParts(R, live).forEach(s => d.append(s)); return d; }
 
 /* ---------- почта: всё, что написали Сарру ---------- */
 const allMail = () => S.chat.filter(m => m.letter).concat(S.mail || []).sort((a, b) => Date.parse(b.time) - Date.parse(a.time));

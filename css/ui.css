@@ -624,3 +624,15 @@ body.kbd :is(input,textarea){scroll-margin:12px 0 66px}
 .tcard>*{grid-column:2}.tcard>.frame,.tcard>.faces{grid-column:1!important;grid-row:1/8;margin:0!important}.tcard>.tk{margin-top:4px;padding-top:0;border:0}.tcard .faces{gap:4px}.tcard .faces>:nth-child(n+5){display:none}
 }
 @media (min-width:1400px) and (max-width:1700px){#chat:is([data-view=people],[data-view=talk]){width:min(calc(100vw - 60px),calc(var(--dockw) + 340px))}#chat:is([data-view=people],[data-view=talk]) #sconv{grid-template-columns:268px minmax(0,1fr)}}
+
+/* ===== «Донесения»: ровные столбцы, прошлые ходы во всю ширину ===== */
+.desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}.desk>.dk-b{grid-row:auto}.desk>div>*+*{margin-top:26px!important}.desk>div .rp{margin-top:0}#sview .dk-a .dkh{margin-top:0}#sview .rp>.dkh:first-child{margin-top:0}#sview .asks>.dkh{color:var(--ochre)}.desk>div>.dlinks{margin-bottom:0}
+.olddays{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}.olddays>.dkh{grid-column:1/-1;margin-bottom:2px!important}.olddays details{margin:0}.olddays details.wide{grid-column:1/-1}.odin>*+*{margin-top:22px}
+@media (max-width:1300px){.desk,.olddays{grid-template-columns:minmax(0,1fr)}.desk>.dk-b[hidden]{display:none}}
+/* ===== «Приказы»: бланк, подписанные, готовые ===== */
+.sv-orders{padding-top:0!important}.obw{display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}.obw>span:nth-of-type(2){flex:1}.obw em{padding:7px 13px;border:1px solid var(--line3);font:500 14.5px/1.2 var(--lab);font-style:normal}.obw:hover em{background:rgba(90,66,36,.14)}
+.oq,.ordy{margin-top:26px}.ordy .odeps{margin-bottom:12px}.ordy .oacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.ordy .oacts button{border:1px solid var(--line);padding:12px 14px}.ordy .oacts button:hover{padding-left:14px}.ordy .oacts button.on{border-color:var(--ochre);box-shadow:none}
+.sv-orders>.rp-o{margin-bottom:9px}.sv-orders>.rp-o+.dkh{margin-top:24px!important}.rp-o.isnew{background:rgba(219,169,79,.15)}
+@media (max-width:700px){.ordy .odeps{grid-template-columns:repeat(4,minmax(0,1fr))}.ordy .oacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sv-orders>.rp-o p{margin:5px 0 0;font:15.5px/1.5 var(--read);color:#e9e0cd}.sv-orders>.rp-o small{display:block;margin-top:3px;font:400 13.5px/1.35 var(--lab);color:#b8b1a2}
+@media (max-width:700px){.sv-orders .ptabs button{font-size:14.5px}.sv-orders .ptabs .ub{right:2px}}
