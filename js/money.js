@@ -132,7 +132,7 @@ function applyPurse(u, from, at) {
   /* сделки: ждут ответа, потом уходят */
   P.deals = P.deals.filter(d => goalDays(d.at, at) <= 30 && !(d.until && at.slice(0, 10) > d.until));
   const d = u.deal && typeof u.deal === 'object' ? u.deal : null;
-  if (d && P.deals.length < 3 && cut(d.t, 60) && cut(d.text, 300) && +d.sum > 0) { const pid = pictureId(d.pic), t = cut(d.t, 60), text = cut(d.text, 300); P.deals.push({ id: 'd' + S.turn + '_' + P.deals.length, t, text, who: cut(d.who, 80), kind: d.kind === 'buy' ? 'buy' : 'take', sum: Math.round(clamp(+d.sum, .1, 40) * 10) / 10, until: /^\d{4}-\d\d-\d\d$/.test(d.until || '') && d.until > at.slice(0, 10) ? d.until : undefined, pic: wantPic(d.find, PHOTOS[pid] ? pid : P.deals.some(q => libPic(q.pic) === 'e21_003') ? 'e21_001' : 'e21_003', at) }); }
+  if (d && P.deals.length < 3 && cut(d.t, 60) && cut(d.text, 300) && +d.sum > 0) { const pid = pictureId(d.pic), t = cut(d.t, 60), text = cut(d.text, 300); P.deals.push({ id: 'd' + S.turn + '_' + P.deals.length, t, text, who: cut(d.who, 80), kind: d.kind === 'buy' ? 'buy' : 'take', sum: Math.round(clamp(+d.sum, .1, 40) * 10) / 10, until: /^\d{4}-\d\d-\d\d$/.test(d.until || '') && d.until > at.slice(0, 10) ? d.until : undefined, pic: wantPic(d.find, PHOTOS[pid] ? pid : P.deals.some(q => libPic(q.pic) === 'e21_003') ? 'e21_001' : 'e21_003'), at }); }
   P.log = P.log.slice(-30); doorCheck(P, u.doors, at);
   /* раскрыть можно только то, у чего уже есть след */
   if (u.exposed && u.exposed.how) { if (P.trace >= TRACE_RISK && P.stolen > 0) purseScandal(P, cut(u.exposed.how, 500), at); else trail(P, 10, 'Кто-то задавал вопросы', at); }

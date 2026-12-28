@@ -11,7 +11,7 @@
    id вида «f:12» хранится там же, где обычный id картинки, и его понимает picEl.
    ===================================================================== */
 'use strict';
-const FIND_API = 'https://commons.wikimedia.org/w/api.php', FIND_KEEP = 400, FIND_TRIES = 3;
+const FIND_API = 'https://commons.wikimedia.org/w/api.php', FIND_KEEP = 400, FIND_TRIES = 3, FIND_BUSY = 10;
 const isFound = id => /^f:\d+$/.test(id || '') && typeof S !== 'undefined' && !!S && !!(S.found || {})[id];
 /* настоящий снимок: из библиотеки или найденный */
 const isShot = id => !!PHOTOS[id] || isFound(id) && (S.found[id].st === 'ok' || !!PHOTOS[S.found[id].fb]);
@@ -65,10 +65,12 @@ function findSteps(q, year) {
   if (a) { const w = findTokens(a).find(x => !FIND_AFRICA.test(x)); if (w) L.push([w + ' africa', 'ASC Leiden ' + a.split(/[ -]/).find(x => x.toLowerCase().startsWith(w)) + ' ' + d + '*']); }
   return L;
 }
+class FindBusy extends Error { }
+const findPause = ms => new Promise(r => setTimeout(r, ms));
 async function findAsk(q) {
   const u = FIND_API + '?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search', gsrsearch: 'filetype:bitmap ' + q, gsrnamespace: '6', gsrlimit: '50', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '960', iiextmetadatafilter: 'ImageDescription|LicenseShortName|Artist|DateTimeOriginal' });
   const c = new AbortController(), stop = setTimeout(() => c.abort(), 20000);
-  try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(String(r.status)); const j = await r.json(); if (j.error) throw new Error(j.error.code); return (j.query || {}).pages || []; } finally { clearTimeout(stop); }
+  try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (r.status === 429) throw new FindBusy(); if (!r.ok) throw new Error(String(r.status)); const j = await r.json(); if (j.error) throw new Error(j.error.code); return (j.query || {}).pages || []; } finally { clearTimeout(stop); }
 }
 function findNext(wait) {
   if (findBusy) return; clearTimeout(findTimer); findTimer = 0;
@@ -77,12 +79,18 @@ function findNext(wait) {
   const x = F[id]; findBusy = true; x.n++;
   (async () => {
     const used = new Set(Object.values(F).map(f => f.f).filter(Boolean)), year = +String(st.clock || '1961').slice(0, 4);
-    for (const [q, ask] of findSteps(x.q, year)) { const b = findPick(await findAsk(ask), q, used, year); if (b) return b; }
+    /* x.k — с какого запроса продолжить, если Викисклад попросил подождать */
+    const L = findSteps(x.q, year);
+    for (let k = x.k || 0; k < L.length; k++) { x.k = k; if (k) await findPause(700); const b = findPick(await findAsk(L[k][1]), L[k][0], used, year); if (b) return b; }
     return null;
   })().then(b => {
     if (b) Object.assign(x, { st: 'ok', f: b.title, u: b.u, pg: b.pg, y: b.y, lic: b.lic, by: b.by, t: b.t }); else x.st = 'no';
-    delete x.q; if (st === S) { findShow(id); findTrim(); try { save(); } catch (e) { } } return 300;
-  }, () => { if (x.n >= FIND_TRIES) { x.st = 'no'; delete x.q; } return 15000; }).then(w => { findBusy = false; findNext(w); });
+    delete x.q; delete x.k; delete x.w; if (st === S) { findShow(id); findTrim(); try { save(); } catch (e) { } } return 300;
+  }, e => {
+    /* «слишком часто» — не ошибка: ждём подольше и продолжаем с того же места */
+    if (e instanceof FindBusy && (x.w = (x.w || 0) + 1) <= FIND_BUSY) { x.n--; return 20000; }
+    if (x.n >= FIND_TRIES) { x.st = 'no'; delete x.q; delete x.k; delete x.w; } return 15000;
+  }).then(w => { findBusy = false; findNext(w); });
 }
 /* в партии остаются последние снимки; у старых — библиотечные */
 function findTrim() { const F = S.found, k = Object.keys(F); k.slice(0, Math.max(0, k.length - FIND_KEEP)).forEach(i => { F[i] = { fb: F[i].fb, st: 'no' }; }); }
