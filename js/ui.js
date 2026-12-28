@@ -863,7 +863,7 @@ function renderStaff(keepScroll) {
   renderChips();
   S.ui.seen = S.ui.seen || {}; S.ui.seen[staffView] = S.msgSeq || 0;
   if (staffView === 'main' && document.body.classList.contains('chat-open')) markChatSeen(curChat().id);
-  renderBoard(); renderStaffTabs(); if (landOpen()) renderLand();
+  renderClist(); renderBoard(); renderStaffTabs(); if (landOpen()) renderLand();
 }
 function setStaffTab(t) {
   if (t === 'desk') { staffView = 'main'; S.ui.talkTo = 'disp'; }
@@ -888,7 +888,7 @@ function pushMsg(m) {
   if (S.chat.length > 400) S.chat.splice(0, S.chat.length - 400);
   const t = tabOf(m);
   if (staffView === 'main' ? t !== 'gm' : t === staffView) renderStaff(staffView === 'main' && m.kind !== 'me' && !chatMsgs(curChat().id).includes(m));
-  else { if (staffView === 'people') renderStaff(true); renderBoard(); renderStaffTabs(); }
+  else { if (staffView === 'people') renderStaff(true); renderClist(); renderBoard(); renderStaffTabs(); }
 }
 function renderPending() { if (staffView === 'orders') renderStaff(true); else { renderBoard(); renderStaffTabs(); } }
 function renderChips() {

@@ -54,13 +54,40 @@ function pickList(anchor, title, items, cb) {
 const personItem = id => ({ v: id, t: npcOf(id).name, s: npcOf(id).role, pic: () => avatar({ id, name: npcOf(id).name }) });
 function pickPerson(anchor, title, ids, cb) { pickList(anchor, title, ids.map(personItem), cb); }
 
-let peopleTab = 'power';
+/* ---------- чаты: все разговоры, новые сверху ----------
+   На широком экране список всегда стоит слева, а справа — ветки людей или открытый разговор. На узком это первая вкладка. */
+const wideChats = matchMedia('(min-width:1400px)');
+let peopleTab = 'chats', chatFind = '';
+const lastMsg = id => { const L = chatMsgs(id).filter(m => m.kind !== 'sys'); return L[L.length - 1]; };
+function chatFace(c) {
+  if (c.p) return framed(c.p.id, c.name, 'sm'); const f = el('span', 'cf'); if (c.grp === 'state') { const g = flagEl(c.id.slice(2)); if (g) { f.append(g); return f; } } f.innerHTML = Ic(c.grp === 'state' ? 'dip' : c.ic); return f;
+}
+function chatRow(c) {
+  const m = lastMsg(c.id), n = chatUnread(c.id), on = staffView === 'main' && curChat().id === c.id, b = el('button', 'cr' + (n && !on ? ' new' : '') + (on ? ' on' : '')), t = el('span', 'crt'), h = el('span', 'crh'); b.type = 'button';
+  h.append(el('b', '', c.name)); if (m) h.append(el('em', '', String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDate(m.time).replace(/ \d{4}$/, '')));
+  t.append(h, el('small', '', m ? (m.kind === 'me' ? 'Вы: ' : c.p ? '' : String(m.who || '').split(' ').pop() + ': ') + m.text : c.sub)); b.append(chatFace(c), t); if (n && !on) b.append(el('span', 'ub', String(n))); b.onclick = () => talkTo(c.id); return b;
+}
+function chatsBox(v) {
+  const top = el('div', 'cl-top'), q = el('input', 'cl-q'), g = el('button', 'cl-new'), L = el('div', 'cl-l'); q.type = 'search'; q.placeholder = 'Кому написать?'; q.setAttribute('aria-label', 'Найти человека или страну'); q.value = chatFind;
+  g.type = 'button'; g.innerHTML = Ic('group'); g.append(el('span', '', 'Созвать совещание')); g.onclick = openNewGroup; top.append(q, g); v.append(top, L);
+  const draw = () => {
+    const w = chatFind.trim().toLowerCase().replace(/ё/g, 'е'), all = chatList().filter(c => c.id !== 'disp'); L.textContent = '';
+    const R = w ? all.filter(c => (c.name + ' ' + c.sub).toLowerCase().replace(/ё/g, 'е').includes(w)).slice(0, 30) : all.filter(c => c.id === '' || c.grp === 'group' || lastMsg(c.id)).sort((a, b) => ((lastMsg(b.id) || {}).seq || 0) - ((lastMsg(a.id) || {}).seq || 0));
+    R.forEach(c => L.append(chatRow(c))); if (!R.length) L.append(el('p', 'cl-no', 'Никого не нашлось'));
+  };
+  q.oninput = () => { chatFind = q.value; draw(); }; draw();
+}
+/* список слева перерисовывается отдельно, чтобы не сбивать прокрутку */
+function renderClist() {
+  const b = $('#clist'), show = wideChats.matches && (staffView === 'people' || staffView === 'main' && curChat().id !== 'disp'), l = b.querySelector('.cl-l'), top = l ? l.scrollTop : 0, foc = document.activeElement && document.activeElement.className === 'cl-q'; b.hidden = !show; if (!show) { b.textContent = ''; return; }
+  if (foc) return; b.textContent = ''; chatsBox(b); b.querySelector('.cl-l').scrollTop = top;
+}
+wideChats.addEventListener('change', () => { if (S) renderStaff(true); });
 function renderPeople(v) {
-  const T = [['power', rulerOut() ? 'Ваши люди' : 'Власть', 'stability'], ['net', "Сеть L'Unité", 'unite'], ['enemy', 'Противник', 'war'], ['world', 'Заграница', 'world'], ['meet', 'Совещания', 'group']];
+  const wide = wideChats.matches, T = [['chats', 'Чаты', 'talk'], ['power', rulerOut() ? 'Ваши люди' : 'Власть', 'stability'], ['net', "Сеть L'Unité", 'unite'], ['enemy', 'Противник', 'war'], ['world', 'Заграница', 'world']].slice(wide ? 1 : 0), cur = T.some(t => t[0] === peopleTab) ? peopleTab : T[0][0];
   const nav = el('nav', 'ptabs'); v.append(nav);
-  const un = k => chatList().reduce((a, c) => a + ((k === 'power' ? c.grp === 'own' : k === 'net' ? c.grp === 'net' : k === 'enemy' ? c.grp === 'enemy' : k === 'world' ? c.grp === 'foreign' || c.grp === 'state' : c.id === '' || c.grp === 'group') ? chatUnread(c.id) : 0), 0);
-  T.forEach(([k, l, ic]) => { const b = el('button', k === peopleTab ? 'on' : ''); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', l)); const n = un(k); if (n) b.append(el('span', 'ub', String(n))); b.onclick = () => { peopleTab = k; renderStaff(); }; nav.append(b); });
-  ({ power: rulerOut() ? viewLoyal : viewPower, net: viewNet, enemy: viewEnemy, world: viewAbroad, meet: viewMeet })[peopleTab](v);
+  T.forEach(([k, l, ic]) => { const b = el('button', k === cur ? 'on' : ''); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', l)); const n = k === 'chats' ? unreadOf('main') : 0; if (n) b.append(el('span', 'ub', String(n))); b.onclick = () => { peopleTab = k; renderStaff(); }; nav.append(b); });
+  ({ chats: chatsBox, power: rulerOut() ? viewLoyal : viewPower, net: viewNet, enemy: viewEnemy, world: viewAbroad })[cur](v);
 }
 const tier = (v, cls, title, cap) => { if (title) v.append(el('h6', 'pgh', title)); const d = el('div', 'tier ' + (cls || '')); if (cap) d.append(el('span', 'cap', cap)); v.append(d); return d; };
 const roleShort = id => String((npcOf(id) || {}).role || '').replace(/^.*?;\s*/, '');
@@ -131,11 +158,6 @@ function viewEnemy(v) {
   low.filter(id => !top.includes(id)).forEach(id => { const u = FU[id] || (/командир|майор|капитан|лейтенант|сержант/i.test(npcOf(id).role) ? 'gaye' : /вожд|старейшин|подрыв/i.test(npcOf(id).role) ? 'dieng' : ''); const k = top.includes(u) ? u : ''; (R[k] = R[k] || []).push(id); });
   branchRow(tier(py, 't1'), 'enemy', top.map(id => [id, pTile(id, { sub: roleShort(id) }), R[id] || []]).concat(R[''] ? [['staff', headTile('При штабе Диа', 'mil'), R['']]] : []));
   const E = S.player_known.enemy || {}, K = el('div', 'know'); (E.assessments || []).forEach(x => { const d = el('div', 'kn'); d.append(el('b', '', x.k), richText('p', x.v), relMeter(x.rel)); K.append(d); }); if (K.children.length) { v.append(el('h6', 'pgh', 'Что о них известно'), K); }
-}
-function viewMeet(v) {
-  const d = el('div', 'pmeet'); v.append(d);
-  chatList().filter(c => c.id === '' || c.grp === 'group').forEach(c => { const b = el('button', 'pm'); b.type = 'button'; b.onclick = () => talkTo(c.id); const t = el('span'); t.append(el('b', '', c.name), el('small', '', c.sub)); b.innerHTML = Ic(c.ic); b.append(t); const n = chatUnread(c.id); if (n) b.append(el('span', 'ub', String(n))); d.append(b); });
-  const ng = el('button', 'pm new'); ng.type = 'button'; ng.innerHTML = Ic('group'); ng.append(el('span', '', 'Созвать совещание')); ng.onclick = openNewGroup; d.append(ng);
 }
 /* карточка собеседника слева от разговора */
 function talkCard(H, c) {
