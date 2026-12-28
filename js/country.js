@@ -74,6 +74,7 @@ const FORCE_PIC = { army: '149', street: 'v5163', faith: 'mosque', clerks: 'desk
 function forcesBox(v, C) {
   const sum = C.forces.reduce((n, x) => n + x.share, 0) || 1, pct = x => Math.round(x / sum * 100), s = countryHead(v, 'Кто за вас, а кто против', 'group');
   const by = SIDES.map(([m, t, col]) => { const L = C.forces.filter(x => x.mood === m).sort((a, b) => b.share - a.share); return { m, t, col, L, n: L.reduce((a, x) => a + x.share, 0) }; }).filter(x => x.L.length);
+  s.append(el('p', 'fnote', 'Здесь те, от кого зависит власть. Процент показывает, насколько они сильны.'));
   const bar = el('div', 'fside'); by.forEach(x => { const d = el('span', 'm-' + x.m); d.style.flexGrow = x.n; d.style.background = x.col; bar.append(d); }); s.append(bar);
   by.forEach(x => {
     const h = el('div', 'fsh m-' + x.m); h.append(el('b', '', x.t), el('span', '', pct(x.n) + '%')); s.append(h);
@@ -87,7 +88,6 @@ function forcesBox(v, C) {
       s.append(w);
     });
   });
-  s.append(el('p', 'fnote', 'Процент показывает, насколько эти люди влиятельны в стране.'));
 }
 function lawGrid(s) {
   const g = el('div', 'claws'); s.append(g);
