@@ -170,7 +170,7 @@ function applyCharacter(L, nick, at) {
     const A = x && axisOf(x.axis), d = Math.round(clamp(+(x && x.d) || 0, -30, 30)), why = cut(x && x.why, 160); if (!A || !d || !why) return;
     const was = charV(C, A.id), now = clamp(was + d, -100, 100), p = poleOf(was), q = poleOf(now);
     C.v[A.id] = now; C.log = C.log.concat([{ at, axis: A.id, d, why }]).slice(-60);
-    axisPay(C, A); if (p === q) return;
+    axisPay(C, A); imagePay(); if (p === q) return;
     if (q) { const t = A[q]; queueEvent({ t: at, pic: t[1], title: 'О вас говорят: ' + t[0].toLowerCase(), text: why.replace(/([^.!?])$/, '$1.') + ' ' + t[3] + '. ' + t[4] + '.', options: [{ label: 'К характеру', act: 'char' }, { label: 'Продолжить', act: 'look' }] }); }
   });
   if (nick && nick.name) { const n = { name: cut(nick.name, 40), by: cut(nick.by, 60), why: cut(nick.why, 160), at }; C.nick = C.nick.filter(x => x.name.toLowerCase() !== n.name.toLowerCase()).concat([n]).slice(-3); }
