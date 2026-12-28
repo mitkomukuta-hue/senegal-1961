@@ -11,7 +11,7 @@ const PORTRAIT_HEROES = ['sarr', 'diallo', 'mariam', 'sekou_ba', 'fatouma', 'kam
   'ndao', 'sane', 'sylla', 'badiane', 'fall', 'gomis', 'barry', 'cisse', 'ndiaye', 'mendy', 'thiam', 'mbaye', 'lu_traore', 'lu_mensah', 'lu_diop', 'lu_okafor', 'lu_ako', 'lu_soumare', 'kande', 'keita',
   'diouf', 'niang', 'drame', 'carvalho', 'sambou', 'seck_d', 'diagne', 'coly', 'sokhna', 'loum', 'coulibaly', 'faye_m', 'diatta', 'gueye', 'sidibe', 'khoury', 'salle', 'lam', 'danfa', 'talla', 'bertrand', 'whitaker', 'orlov', 'morel', 'jallow', 'lu_oued', 'lu_sidi', 'lu_ngoie', 'lu_tucker', 'lu_hamisi',
   'kebe', 'wane', 'ndoye', 'mane', 'badji', 'bocoum', 'cissokho', 'dabo', 'kane_t', 'gning', 'faty', 'diakhate', 'sy_n', 'samb', 'mboup', 'thine', 'dieye', 'mbow', 'kone', 'ndiongue', 'diedhiou', 'thiaw', 'tamba', 'danio'];
-/* org: wa — Западная и Чёрная Африка, na — Северная Африка и Сахара, eu — Европа и Америка */
+/* org: wa — Западная и Чёрная Африка, na — Северная Африка и Сахара, eu — Европа и Северная Америка, as — Азия, la — Латинская Америка */
 const PORTRAIT_POOL = [
   {"id": "p001", "sex": "m", "age": 24, "org": "wa", "dress": "army"},
   {"id": "p002", "sex": "m", "age": 36, "org": "wa", "dress": "army"},
@@ -54,7 +54,21 @@ const PORTRAIT_POOL = [
   {"id": "p039", "sex": "m", "age": 62, "org": "eu", "dress": "suit"},
   {"id": "p040", "sex": "m", "age": 44, "org": "eu", "dress": "suit"},
   {"id": "p041", "sex": "f", "age": 29, "org": "eu", "dress": "work"},
-  {"id": "p042", "sex": "m", "age": 28, "org": "eu", "dress": "army"}
+  {"id": "p042", "sex": "m", "age": 28, "org": "eu", "dress": "army"},
+  {"id": "p043", "sex": "m", "age": 56, "org": "as", "dress": "suit"},
+  {"id": "p044", "sex": "m", "age": 44, "org": "as", "dress": "army"},
+  {"id": "p045", "sex": "m", "age": 61, "org": "as", "dress": "suit"},
+  {"id": "p046", "sex": "m", "age": 42, "org": "as", "dress": "army"},
+  {"id": "p047", "sex": "m", "age": 50, "org": "as", "dress": "trad"},
+  {"id": "p048", "sex": "f", "age": 47, "org": "as", "dress": "suit"},
+  {"id": "p049", "sex": "m", "age": 52, "org": "la", "dress": "suit"},
+  {"id": "p050", "sex": "m", "age": 47, "org": "la", "dress": "army"},
+  {"id": "p051", "sex": "m", "age": 34, "org": "la", "dress": "work"},
+  {"id": "p052", "sex": "m", "age": 63, "org": "la", "dress": "suit"},
+  {"id": "p053", "sex": "f", "age": 45, "org": "la", "dress": "suit"},
+  {"id": "p054", "sex": "m", "age": 50, "org": "na", "dress": "army"},
+  {"id": "p055", "sex": "m", "age": 33, "org": "na", "dress": "army"},
+  {"id": "p056", "sex": "m", "age": 45, "org": "wa", "dress": "army"}
 ];
 
 const PORTRAIT_WORDS = {
@@ -68,7 +82,7 @@ const PORTRAIT_WORDS = {
 /* что известно о внешности: сначала поля карточки (sex, age, origin, dress), потом догадка по словам */
 function portraitTraits(n) {
   const t = [n.role, n.faction].filter(Boolean).join(' '), W = PORTRAIT_WORDS;
-  const org = /^(wa|na|eu)$/.test(n.origin || '') ? n.origin : W.eu.test(t) ? 'eu' : W.na.test(t) ? 'na' : 'wa';
+  const org = /^(wa|na|eu|as|la)$/.test(n.origin || '') ? n.origin : W.eu.test(t) ? 'eu' : W.na.test(t) ? 'na' : 'wa';
   const dress = /^(army|suit|trad|work)$/.test(n.dress || '') ? n.dress : ['army', 'trad', 'work'].find(k => W[k].test(t)) || 'suit';
   const sex = n.sex === 'f' || n.sex === 'm' ? n.sex : W.f.test(t) ? 'f' : 'm';
   return { org, dress, sex, age: parseInt(n.age, 10) || 45 };
@@ -88,7 +102,7 @@ function pickPortrait(n, used) {
 function portraitFor(id) {
   if (!id) return null;
   if (PORTRAIT_HEROES.includes(id)) return PORTRAIT_DIR + id + '.webp';
-  const N = (S.world_truth && S.world_truth.npcs) || {}, n = Object.prototype.hasOwnProperty.call(N, id) ? N[id] : null;
+  const N = (S.world_truth && S.world_truth.npcs) || {}, n = Object.prototype.hasOwnProperty.call(N, id) ? N[id] : /^hd_/.test(id) ? hwFindNpc(id) : null;   /* hd_ — вымышленные главы стран */
   if (!n || !n.name || n.real || id === 'conakry') return null;
   const P = S.portraits = S.portraits || {};
   if (!P[id]) {
@@ -96,7 +110,7 @@ function portraitFor(id) {
     if (!f) return null;
     P[id] = f; save();
   }
-  return PORTRAIT_DIR + P[id] + '.webp';
+  return packFace(P[id]) || PORTRAIT_DIR + P[id] + '.webp';
 }
 /* в донесениях отправитель записан словами: «Мариам Н’Дяй, секретариат», «Подполковник Конате» */
 function npcIdByName(name) {

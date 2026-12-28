@@ -57,11 +57,12 @@ const WorldSim = (() => {
       if (ids.length > 120) ids.slice(0, ids.length - 120).forEach(k => delete kp.events[k]);
     }
   }
-  function setCountry(iso, v) {
+  function setCountry(iso, v, named) {   /* named — главу страны назовут отдельно */
     const Wt = W(), K = S.player_known; Wt.countries = Wt.countries || {}; K.countries = K.countries || {};
     const cur = countryStatus(iso) || ['independent', null, ''];
     const n = Object.assign({ status: cur[0], metropole: cur[1] || null, note: cur[2] || '' }, (K.countries[iso] || {}), v);
     Wt.countries[iso] = n; K.countries[iso] = Object.assign({}, n);
+    if (v.status === 'independent' && DEP.includes(cur[0]) && !named) pickHead(iso, /после войны/.test(v.note || '') ? 'rebels' : 'independence', evDate() || S.clock);
     const F = K.foreign && K.foreign[iso];
     if (F && typeof F === 'object' && n.status === 'independent' && /колони|протекторат|губернатор|провинци/.test((F.regime || '') + (F.leader || ''))) { F.regime = 'независимое государство'; F.leader = 'новое правительство'; }
   }
@@ -212,6 +213,7 @@ const WorldSim = (() => {
   }
   function restore() {
     ensureTags();
+    headsRestore();
     for (let i = REGION_SITUATIONS.length - 1; i >= 0; i--) if (REGION_SITUATIONS[i].dyn) REGION_SITUATIONS.splice(i, 1);
     REGION_SITUATIONS.forEach(R => { if (R.__toSim) { delete R.to; delete R.__toSim; } });
     ((S && S.world_truth && S.world_truth.dyn_sits) || []).forEach(addDynSituation);
@@ -285,7 +287,8 @@ const WorldSim = (() => {
     const Wt = W(); Wt.ws = Wt.ws || { coup: {}, regime: {} }; Wt.ws.ideo = Wt.ws.ideo || {};
     const i = ideo(); Wt.ws.ideo[iso] = i; Wt.ws.coup[iso] = toISO;
     setCountry(iso, { note: how + ' ' + year(toISO) + '; ' + i.split(':')[0] });
-    return i;
+    const id = pickHead(iso, /повстанц/.test(how) ? 'rebels' : how === 'революция' ? 'revolution' : 'coup', toISO), h = id && headOf(iso);
+    return h ? h.name + '; ' + i : i;
   }
   /* война между государствами (interwar.js): две армии, фронт по общей границе, занятое — цветом захватчика со штриховкой.
      На карте это две «оккупации»: A в стране B и B в стране A; обе считаются одной сеткой. */
@@ -518,8 +521,9 @@ const WorldSim = (() => {
         if (e.metropole !== undefined && kind !== 'independence') v.metropole = s0(e.metropole) || null;
         if (s0(e.name)) v.name = s0(e.name).slice(0, 60);
         if (['coup', 'government'].includes(kind)) v.note = text.slice(0, 120);
-        setCountry(iso, v);
+        setCountry(iso, v, !!e.ruler);
       } else if (iso && ['coup', 'government'].includes(kind)) setCountry(iso, { note: text.slice(0, 120) });
+      if (iso && e.ruler && typeof e.ruler === 'object') setHead(iso, e.ruler, date, text);
       const mk = KIND_MARK[kind] || KIND_MARK.other;
       let pos = null;
       if (typeof e.lon === 'number' && typeof e.lat === 'number' && Math.abs(e.lon) <= 180 && Math.abs(e.lat) <= 85 && (e.lon !== 0 || e.lat !== 0)) pos = [e.lon, e.lat];

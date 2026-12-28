@@ -80,6 +80,7 @@ const landName = iso => LAND_NAME[iso] || ctyName(iso);
 const LAND_FACE = { GIN: ['conakry'], FRA: ['leroy', 'bertrand', 'morel', 'senghor'], MLI: ['bamako'], USA: ['whitaker'], RUS: ['orlov'], GMB: ['jallow'] };
 const envId = iso => 'en_' + iso.toLowerCase();
 function landRuler(iso) {
+  const h = headOf(iso); if (h) return h;   /* глава сменился по ходу игры (leaders.js) */
   const g = LANDS.find(x => x[1][iso]), r = g && g[1][iso]; if (!r) return null; if (Array.isArray(r)) return { id: iso, name: r[0], title: r[1] };
   const n = (((S.hidden_world || {}).rulers || {}).npcs || {})[r]; return n ? { id: r, name: String(n.name).replace(/\s*\(.*$/, ''), title: n.title } : null;
 }

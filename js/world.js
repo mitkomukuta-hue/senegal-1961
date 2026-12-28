@@ -120,6 +120,7 @@ function applyWorldPatch(wp, stampISO) {
       if (u.status && !(typeof AFRICA_STATUS_TXT !== 'undefined' && AFRICA_STATUS_TXT[u.status])) continue;
       const v = { status: u.status || (countryStatus(iso) || [])[0] || 'independent', metropole: u.metropole ? str(u.metropole, 60) : null, note: str(u.note, 200), name: u.name ? str(u.name, 60) : undefined, since: stampISO || S.clock };
       W.countries[iso] = v; K.countries[iso] = Object.assign({}, v);
+      if (u.ruler && typeof u.ruler === 'object') setHead(iso, u.ruler, stampISO, v.note);
     }
   }
   if (wp.lunite && typeof wp.lunite === 'object') {
