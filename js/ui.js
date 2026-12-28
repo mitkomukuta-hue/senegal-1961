@@ -731,7 +731,7 @@ const landOpen = () => document.body.classList.contains('land-open');
 /* landView: '' — страна, 'cab' — кабинет Сарра (personal.js) */
 let landView = '';
 function openLand(on, view) {
-  if (on) { landView = view || ''; goalView = albumOpen = ''; goalAsk = false; cabTab = 'goals'; closeWin(); closeInspector(); if (innerWidth < 1700 || view) openChat(false); renderLand(); }
+  if (on) { landView = view || ''; goalView = goalSec = ''; cabTab = 'goals'; closeWin(); closeInspector(); if (innerWidth < 1700 || view) openChat(false); renderLand(); }
   document.body.classList.toggle('land-open', !!on); document.body.classList.toggle('cab-open', !!on && !!landView);
 }
 function renderLand() {
@@ -739,7 +739,7 @@ function renderLand() {
   $('#land h2').textContent = cab ? 'Кабинет' : title; back.hidden = !cab;
   (cab ? renderCab : renderCountry)(v); v.className = cab ? 'sv-me' : ''; back.textContent = cabInside() || title;
   /* другая страница — сверху и с мягким въездом; перерисовка той же — без движения */
-  const key = [landView, cab && cabTab, goalView, albumOpen].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
+  const key = [landView, cab && cabTab, goalSec, goalView].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
   if (!same && landOpen()) { v.classList.add('enter'); clearTimeout(renderLand.t); renderLand.t = setTimeout(() => v.classList.remove('enter'), 600); }
   goalMark();
 }
@@ -1333,7 +1333,7 @@ function boot(data) {
   renderAll(); renderChat();
 
   $('#ctryBtn').onclick = () => openLand(!landOpen()); $('#landClose').onclick = () => openLand(false);
-  $('#landBack').onclick = () => { if (cabInside()) { goalView = albumOpen = ''; goalAsk = false; } else { landView = ''; document.body.classList.remove('cab-open'); } renderLand(); };
+  $('#landBack').onclick = () => { if (cabInside()) { goalView = ''; } else { landView = ''; document.body.classList.remove('cab-open'); } renderLand(); };
   $('#ctryBtn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLand(!landOpen()); } };
   $('#aibadge').onclick = openAISettings;
   $('#askchip').onclick = () => { openTab('desk'); const i = $('#askin'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } };
