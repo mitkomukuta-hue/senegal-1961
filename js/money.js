@@ -73,7 +73,7 @@ function purseAdd(P, d, why, at) {
   /* подряд идущие одинаковые записи — одной строкой */
   const l = P.log[P.log.length - 1]; if (l && l.why === why && d * l.d > 0) { l.d = Math.round((l.d + d) * 100) / 100; l.at = at; } else P.log = P.log.concat([{ at, d: Math.round(d * 100) / 100, why: cut(why, 160) }]).slice(-30);
 }
-const weekIn = P => P.schemes.reduce((n, x) => n + schemeOf(x.id).in * SWING[x.lvl].k, 0) * (seatMan('purse') ? 1.25 : 1) + P.own.reduce((n, o) => n + (o.up || 0), 0);
+const weekIn = P => P.schemes.reduce((n, x) => n + schemeOf(x.id).in * SWING[x.lvl].k, 0) * (1 + .08 * seatSkill('purse')) + P.own.reduce((n, o) => n + (o.up || 0), 0);
 
 /* ---------- действия игрока ---------- */
 /* взять из казны (n > 0) или вернуть (n < 0), млн */
@@ -121,7 +121,7 @@ function applyPurse(u, from, at) {
   if (rulerOut()) return purseOusted(P, at);
   let got = 0; const hit = {};
   P.schemes = P.schemes.filter(x => { if (!x.who || aliveNpc(x.who)) return true; P.log.push({ at, d: 0, why: 'Схема встала, исполнителя больше нет: ' + schemeOf(x.id).t }); return false; });
-  P.schemes.forEach(x => { const s = schemeOf(x.id), k = SWING[x.lvl], g = s.in * k.k * w * (help ? 1.25 : 1); got += g; x.got = Math.round(((x.got || 0) + g) * 100) / 100; trail(P, s.tr * k.tr * w * (help ? .7 : 1), s.t, at); Object.keys(s.hit).forEach(m => { hit[m] = (hit[m] || 0) + s.hit[m] * k.k * w; }); });
+  P.schemes.forEach(x => { const s = schemeOf(x.id), k = SWING[x.lvl], g = s.in * k.k * w * (1 + .08 * seatSkill('purse')); got += g; x.got = Math.round(((x.got || 0) + g) * 100) / 100; trail(P, s.tr * k.tr * w * (help ? .7 : 1), s.t, at); Object.keys(s.hit).forEach(m => { hit[m] = (hit[m] || 0) + s.hit[m] * k.k * w; }); });
   if (!P.schemes.length) trail(P, -2 * w, 'Время прошло, схем нет', at); P.own.forEach(o => { const b = buyOf(o.id); if (b && b.clean) trail(P, -b.clean * w, 'Книги торгового дома', at); });
   P.acc = P.acc || {}; const give = {}; Object.keys(hit).forEach(k => { const a = (P.acc[k] || 0) + hit[k], n = Math.floor(a * 10 + 1e-6) / 10; P.acc[k] = a - n; if (n > 0) give[k] = -n; }); goalBonus(give);
   if (got) { P.stolen += got; purseAdd(P, got, 'Доход со схем', at); }

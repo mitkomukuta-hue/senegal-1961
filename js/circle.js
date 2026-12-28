@@ -11,26 +11,51 @@ const stateOf = (k, make) => { const W = S.world_truth; W.state = W.state || {};
 const cut = (x, n) => String(x == null ? '' : x).trim().slice(0, n);
 
 /* ---------- ближний круг ---------- */
-/* week — каждую неделю, пока место занято; get и risk видят и игрок, и ведущий */
+/* get и risk видят и игрок, и ведущий; does — что именно меняется при таком умении (1–5); jobs — поручения, пока ведущий не дал своих;
+   folk — кто подходит: [id, умение, верность на вид, что о нём известно]. Настоящую верность знает только ведущий */
+const HARD = ['', 'чуть труднее', 'немного труднее', 'труднее', 'намного труднее', 'почти невозможно'];
 const SEATS = [
-  { id: 'guard', t: 'Телохранитель', ic: 'police', week: { stability: .3 }, get: 'Всегда в двух шагах. Покушение подготовить труднее.', risk: 'Стоит за вашей спиной с оружием.' },
-  { id: 'right', t: 'Правая рука', ic: 'key', week: { army: .3 }, get: 'Берётся за дела, которые нельзя поручить открыто.', risk: 'Знает все ваши тайны.' },
-  { id: 'adviser', t: 'Советник', ic: 'talk', week: { support: .3 }, get: 'Каждый ход говорит, что бы сделал на вашем месте.', risk: 'Советует и в свою пользу.' },
-  { id: 'purse', t: 'Личный казначей', ic: 'treasury', week: {}, get: 'Личные деньги растут быстрее, а следов остаётся меньше.', risk: 'Может брать себе.' },
-  { id: 'courier', t: 'Связной', ic: 'courier', week: {}, get: 'Носит тайные письма врагам и за границу.', risk: 'Может показать письма другим.' }
+  { id: 'guard', t: 'Телохранитель', ic: 'police', get: 'Всегда в двух шагах от вас и первым встречает убийцу.', risk: 'Стоит за вашей спиной с оружием.', does: n => 'Подобраться к вам ' + HARD[n],
+    jobs: ['Проверить всех, кто в последние дни приходил во дворец.', 'Менять мои дороги и часы выездов, никому не объясняя.', 'Узнать, кто из охраны берёт деньги у чужих.'],
+    folk: [['sylla', 4, 4, 'Уже командует вашей охраной и знает каждый вход во дворец.'], ['dabo', 5, 3, 'Держал пост под огнём. Вас видел только издалека.'], ['diedhiou', 2, 4, 'Чемпион по борьбе. Толпа расступается перед ним, но стрелять он не учился.'], ['kone', 3, 3, 'Старый солдат, за ним стоят все ветераны.']] },
+  { id: 'right', t: 'Правая рука', ic: 'dip', get: 'Делает то, что нельзя поручить открыто, и берёт на себя часть ваших дел.', risk: 'Знает почти все ваши тайны.', does: () => 'Можно вести на одну цель больше',
+    jobs: ['Встретиться с недовольным офицером и узнать, чего он хочет.', 'Найти того, кто передаёт наши планы Диа.', 'Тихо уговорить одного из министров встать на мою сторону.'],
+    folk: [['comrade', 2, 5, 'Прошёл с вами французскую армию. В политике новичок.'], ['kamara', 5, 2, 'Руководит разведкой и помнит всё. О себе не рассказывает.'], ['mariam', 4, 3, 'Ведёт ваш секретариат. Служит и вам, и сети.'], ['drame', 3, 3, 'Умеет достать что угодно и не спрашивает зачем.']] },
+  { id: 'adviser', t: 'Советник', ic: 'talk', get: 'Каждый ход говорит, что сделал бы на вашем месте.', risk: 'Советует и в свою пользу.', does: n => 'Советы ' + ['', 'случайные', 'простые', 'дельные', 'сильные', 'лучшие в стране'][n],
+    jobs: ['Назвать трёх человек, которым я зря доверяю, и объяснить почему.', 'Понять, чего на самом деле хочет от меня L\'Unité.', 'Написать, чем закончится война, если ничего не менять.'],
+    folk: [['cisse', 4, 3, 'Судья. Говорит неприятное в лицо и держится закона.'], ['thiaw', 4, 2, 'Знает все семьи столицы. И все они знают её.'], ['awa', 2, 5, 'Ваша сестра. Скажет правду, но мир знает по книгам.'], ['barry', 5, 2, 'Лучший дипломат в Дакаре. Долго служил прежней власти.']] },
+  { id: 'purse', t: 'Личный казначей', ic: 'treasury', get: 'Ведёт ваши тайные деньги и прячет их от чужих глаз.', risk: 'Может брать себе.', does: n => 'Тайные доходы больше на ' + n * 8 + '%',
+    jobs: ['Проверить, кто ещё берёт из казны.', 'Спрятать мои деньги надёжнее.', 'Узнать, кто из торговцев столицы богаче, чем говорит.'],
+    folk: [['khoury', 5, 2, 'Оптовый торговец. Считает быстрее всех и о себе не забывает.'], ['sokhna', 3, 4, 'Держит в порядке целый рынок. Больших сумм в руках не держала.'], ['toure', 4, 2, 'Знает, где в казне двери. Начальство в министерстве тоже знает его.'], ['mbow', 2, 5, 'Акушерка из Медины. Её никто не заподозрит, но бухгалтерии она не знает.']] },
+  { id: 'courier', t: 'Связной', ic: 'courier', get: 'Носит письма врагам, за линию фронта и за границу.', risk: 'Может показать письма другим.', does: n => 'Письмо перехватить ' + HARD[n],
+    jobs: ['Послушать, о чём говорят в порту и на рынках.', 'Передать Диа записку, о которой никто не узнает.', 'Отвезти моё личное письмо Модибо Кейте.'],
+    folk: [['ndiongue', 3, 4, 'Продаёт газеты и проходит везде, его не замечают.'], ['faty', 4, 3, 'Возит грузы на фронт и знает все посты.'], ['sy_n', 5, 2, 'Хозяйка клуба. У неё бывают все, и она со всеми дружит.'], ['thine', 3, 4, 'Рыбацкий капитан. Ходит в Гамбию ночью и без огней.']] }
 ];
+/* мелочи о каждом: привычка и личная просьба [что просит, цена из тайных денег, млн]. Просьба звучит, когда человек пробыл рядом две недели */
+const QUIRKS = {
+  sylla: ['Спит в кресле у вашей двери, даже когда его сменили.', 'Просит устроить младшего брата в военную школу.', .1], dabo: ['Садится только лицом к двери.', 'Просит памятный камень своим солдатам, погибшим на посту.', .1], diedhiou: ['Перед каждым выходом надевает амулет, с которым выигрывал бои.', 'Просит построить борцам арену в его квартале.', .4], kone: ['Рассказывает одну и ту же историю про прошлую войну, каждый раз с новым концом.', 'Просит вернуть ветеранам пенсию за прошлый год.', .5],
+  comrade: ['Чинит всё, что видит. Ваши часы он уже разобрал.', 'Просит денег на свою мастерскую в порту.', .2], kamara: ['Всегда приходит на пять минут раньше и ждёт за углом.', 'Просит убрать одну папку из архива и не спрашивать какую.', 0], mariam: ['Помнит наизусть все ваши обещания.', 'Просит отдельный кабинет с ключом, который есть только у неё.', .05], drame: ['Торгуется даже за чашку чая.', 'Просит закрыть глаза на один грузовик.', 0],
+  cisse: ['Записывает каждый спор в тетрадь, даже проигранный.', 'Просит выпустить старого клиента, которого он не смог спасти.', 0], thiaw: ['Знает, кто с кем не разговаривает и с какого года.', 'Просит вернуть портрет мужа в зал заседаний.', .05], awa: ['Поправляет вам речь прямо на полях.', 'Просит отпустить её на неделю к морю без охраны.', 0], barry: ['Пьёт кофе только из парижской чашки.', 'Просит разрешить переписку с друзьями в Париже.', 0],
+  khoury: ['Считает на чётках, но не молитвы, а деньги.', 'Просит разрешения на второй склад в порту.', 0], sokhna: ['Приносит на совещания орехи и следит, кто сколько взял.', 'Просит навес от дождя для всего рынка.', .3], toure: ['Проверяет сдачу дважды, даже в столовой.', 'Просит место за границей для сына.', .3], mbow: ['Половина детей в Медине носит имена, которые выбрала она.', 'Просит две кровати и лампу для своей палаты.', .05],
+  ndiongue: ['Свистит, когда за ним идут.', 'Просит новый велосипед.', .02], faty: ['Даёт имена своим грузовикам. Нынешний зовут Фату.', 'Просит шины и ни слова начальству.', .05], sy_n: ['Ни разу не ответила прямо на прямой вопрос.', 'Просит, чтобы полиция не заходила в её клуб.', 0], thine: ['Не выходит в море по пятницам, даже по вашему приказу.', 'Просит мотор для своей пироги.', .05]
+};
+/* кто кого не терпит с самого начала; остальные ссоры приносит ведущий */
+const FEUDS = [['kamara', 'mariam', 'Он год пытается узнать, кому она пишет по ночам.'], ['kamara', 'sy_n', 'Она знает о нём больше, чем он о ней.'], ['cisse', 'drame', 'Судья помнит дело о пропавшем бензине.'], ['toure', 'khoury', 'Спорят о пошлинах третий год.'], ['sylla', 'diedhiou', 'Капитан не верит в амулеты.'], ['thiaw', 'awa', 'Обе считают, что вас надо воспитывать.'], ['barry', 'comrade', 'Дипломат просит механика вытирать ноги.'], ['sokhna', 'khoury', 'Он сбивает ей цены на рынке.'], ['kone', 'dabo', 'Старый солдат не слушает молодых офицеров.']];
 const seatOf = id => SEATS.find(s => s.id === id);
-const circleNow = () => stateOf('circle', () => ({ seats: {}, past: [] }));
+const circleNow = () => { const C = stateOf('circle', () => ({ seats: {}, past: [] })); delete C.acc; Object.keys(C.seats).forEach(k => { const c = C.seats[k]; if (!c.skill) Object.assign(c, seatMark(k, c.id)); }); return C; };
+/* умение и верность на вид: из списка подходящих, иначе средние */
+const seatMark = (k, id) => { const f = seatOf(k).folk.find(x => x[0] === id); return f ? { skill: f[1], trust: f[2] } : { skill: 3, trust: 3 }; };
 const seatMan = id => { const c = circleNow().seats[id]; return c && aliveNpc(c.id) ? c : null; };
-/* личное место можно дать и родным, и друзьям: это не должность в государстве. Тётя живёт за линией фронта */
-function circleFolk() {
-  const busyId = SEATS.map(s => (seatMan(s.id) || {}).id);
-  return Object.keys(S.world_truth.npcs || {}).filter(id => id !== 'aunt' && aliveNpc(id) && !busyId.includes(id) && inCountry(id) && (['own', 'net'].includes(grpOf(id)) || npcOf(id).faction === 'семья'));
+const seatSkill = id => { const c = seatMan(id); return c ? c.skill : 0; };
+/* подходящие на место: те, кого привёл ведущий, и постоянные. Кто уже в круге, второго места не займёт */
+function seatFolk(k) {
+  const C = circleNow(), on = SEATS.map(s => (seatMan(s.id) || {}).id), seen = [];
+  return (C.cands || []).filter(x => x.seat === k).map(x => [x.id, x.skill, x.trust, x.why]).concat(seatOf(k).folk).filter(f => aliveNpc(f[0]) && inCountry(f[0]) && grpOf(f[0]) !== 'enemy' && !on.includes(f[0]) && !seen.includes(f[0]) && seen.push(f[0])).slice(0, 4);
 }
 const remember = (id, t) => { const n = npcOf(id); if (n) n.memory = (n.memory || []).concat([{ t: S.clock, text: t }]).slice(-40); };
 function seatPut(seat, id) {
   const C = circleNow(), s = seatOf(seat); if (busy || rulerOut() || !s || !aliveNpc(id)) return;
-  seatFree(seat, true); C.seats[seat] = { id, since: S.clock, turn: S.turn, log: [] }; remember(id, 'Сарр взял меня в свой ближний круг: ' + s.t.toLowerCase() + '.');
+  const f = seatFolk(seat).find(x => x[0] === id); seatFree(seat, true); C.seats[seat] = { id, since: S.clock, turn: S.turn, log: [], skill: f ? f[1] : 3, trust: f ? f[2] : 3 }; remember(id, 'Сарр взял меня в свой ближний круг: ' + s.t.toLowerCase() + '.');
 }
 function seatFree(seat, silent) {
   const C = circleNow(), c = C.seats[seat]; if (!c || busy) return; delete C.seats[seat];
@@ -38,45 +63,83 @@ function seatFree(seat, silent) {
   const n = npcOf(c.id); if (c.turn === S.turn) { if (n && n.memory) n.memory = n.memory.filter(m => !(m.t === c.since && /ближний круг/.test(m.text))); }
   else { remember(c.id, 'Сарр убрал меня из ближнего круга, а я был: ' + seatOf(seat).t.toLowerCase() + '.'); if (!silent) C.past = C.past.concat([{ id: c.id, seat, at: S.clock, why: 'Вы убрали' }]).slice(-20); }
 }
+/* поручение лично от Сарра: одно на человека, до хода его можно забрать назад */
+function seatJob(k, text) {
+  const c = seatMan(k), t = cut(text, 200); if (!c || busy || rulerOut()) return; if (c.job && c.job.turn !== S.turn) return;
+  if (!t || c.job && c.job.text === t) delete c.job; else c.job = { text: t, at: S.clock, turn: S.turn };
+}
+/* с кем из круга человек в ссоре */
+function feudOf(id) {
+  const on = SEATS.map(s => (seatMan(s.id) || {}).id).filter(Boolean), F = (circleNow().feuds || []).concat(FEUDS), f = F.find(x => x.includes(id) && x.slice(0, 2).every(q => on.includes(q)) && !(circleNow().calm || []).includes(x[0] + x[1]));
+  return f ? { id: f[0] === id ? f[1] : f[0], why: f[2], key: f[0] + f[1] } : null;
+}
+/* личная просьба: от ведущего или своя, один раз */
+const wishOf = c => c.wish || (!c.wished && QUIRKS[c.id] && goalDays(c.since, S.clock) >= 14 ? { t: QUIRKS[c.id][1], sum: QUIRKS[c.id][2] } : null);
+function answerWish(k, yes) {
+  const c = seatMan(k), w = c && wishOf(c), P = purseNow(); if (!w || busy || rulerOut() || yes && P.sum < (w.sum || 0)) return;
+  if (yes && w.sum) purseAdd(P, -w.sum, 'Просьба: ' + npcOf(c.id).name, S.clock); c.trust = clamp(c.trust + (yes ? 1 : -1), 1, 5); c.wished = true; delete c.wish; c.did = (yes ? 'Сарр выполнил просьбу: ' : 'Сарр отказал в просьбе: ') + w.t; remember(c.id, c.did);
+}
+/* тайная проверка: ведущий скажет, каков человек на самом деле. Он может её заметить и обидеться */
+function testMan(k) { const c = seatMan(k); if (!c || busy || rulerOut() || c.test != null && c.test !== S.turn) return; if (c.test != null) delete c.test; else c.test = S.turn; }
 function applyCircle(L, from, at) {
-  const C = circleNow(), w = {}, days = Math.min(31, Math.max(0, goalDays(from, at)));
-  Object.keys(C.seats).forEach(k => { const c = C.seats[k]; if (!aliveNpc(c.id)) { C.past = C.past.concat([{ id: c.id, seat: k, at, why: 'Больше не с вами' }]).slice(-20); delete C.seats[k]; return; } const s = seatOf(k); Object.keys(s.week).forEach(m => { w[m] = (w[m] || 0) + s.week[m] * days / 7; }); });
-  if (!rulerOut()) goalBonusFlow(C, w);
-  (Array.isArray(L) ? L : []).slice(0, 5).forEach(x => {
-    const c = x && C.seats[x.seat]; if (!c) return;
-    if (x.note) c.log = (c.log || []).concat([{ at, note: cut(x.note, 260) }]).slice(-10);
-    if (x.out) { const n = npcOf(c.id), why = cut(x.out, 300); delete C.seats[x.seat]; C.past = C.past.concat([{ id: c.id, seat: x.seat, at, why }]).slice(-20); queueEvent({ t: at, pic: 'e21_003', title: 'Ближний круг: ' + (n ? n.name : seatOf(x.seat).t), text: why, options: [{ label: 'Понятно', act: 'look' }] }); }
+  const C = circleNow(), one = n => clamp(Math.round(+n) || 0, -1, 1);
+  Object.keys(C.seats).forEach(k => { const c = C.seats[k]; if (!aliveNpc(c.id)) { C.past = C.past.concat([{ id: c.id, seat: k, at, why: 'Больше не с вами' }]).slice(-20); delete C.seats[k]; } else delete c.did; });
+  (Array.isArray(L) ? L : []).slice(0, 8).forEach(x => {
+    if (!x || !seatOf(x.seat)) return; const c = C.seats[x.seat], F = x.cand;
+    if (F && aliveNpc(F.id) && cut(F.why, 140)) C.cands = (C.cands || []).filter(q => q.id !== F.id).concat([{ seat: x.seat, id: F.id, skill: clamp(Math.round(+F.skill) || 3, 1, 5), trust: clamp(Math.round(+F.trust) || 3, 1, 5), why: cut(F.why, 140) }]).slice(-6);
+    if (!c) return; const n = npcOf(c.id), note = cut(x.note, 300), end = /^(done|fail)$/.test(x.job || '') && c.job ? x.job : '';
+    if (note) c.log = (c.log || []).concat([{ at, note, job: end ? c.job.text : undefined, ok: end ? end === 'done' : undefined }]).slice(-10);
+    if (c.test != null && /^[1-5]$/.test(String(x.real || ''))) { c.real = +x.real; c.trust = c.real; c.tested = at; delete c.test; if (note) queueEvent({ t: at, pic: 'c_cards', title: 'Проверка: ' + n.name, text: note, options: [{ label: 'К человеку', act: 'circle', seat: x.seat }, { label: 'Продолжить', act: 'look' }] }); }
+    if (x.wish && cut(x.wish.t, 140) && !wishOf(c)) c.wish = { t: cut(x.wish.t, 140), sum: Math.round(clamp(+x.wish.sum || 0, 0, 5) * 100) / 100 }; if (cut(x.quirk, 120)) c.quirk = cut(x.quirk, 120);
+    if (x.feud && aliveNpc(x.feud.id) && cut(x.feud.why, 140) && x.feud.id !== c.id) C.feuds = [[c.id, x.feud.id, cut(x.feud.why, 140)]].concat((C.feuds || []).filter(f => !(f.includes(c.id) && f.includes(x.feud.id)))).slice(0, 5);
+    if (x.feud === null) { const f = feudOf(c.id); if (f) C.calm = (C.calm || []).concat([f.key]).slice(-20); }
+    if (x.trust) c.trust = clamp(c.trust + one(x.trust), 1, 5); const J = (Array.isArray(x.jobs) ? x.jobs : []).map(t => cut(t, 160)).filter(Boolean).slice(0, 3); if (J.length) c.jobs = J;
+    if (end) { if (note) queueEvent({ t: at, pic: 'e21_003', title: (end === 'done' ? 'Поручение выполнено: ' : 'Поручение сорвалось: ') + n.name, text: note, options: [{ label: 'К человеку', act: 'circle', seat: x.seat }, { label: 'Продолжить', act: 'look' }] }); delete c.job; }
+    if (x.out) { const why = cut(x.out, 300); delete C.seats[x.seat]; C.past = C.past.concat([{ id: c.id, seat: x.seat, at, why }]).slice(-20); queueEvent({ t: at, pic: 'e21_003', title: 'Ближний круг: ' + n.name, text: why, options: [{ label: 'Понятно', act: 'look' }] }); }
   });
 }
 function circleCtx() {
-  const C = circleNow(), o = {}; SEATS.forEach(s => { const c = seatMan(s.id); if (c) o[s.id] = { место: s.t, кто: c.id + ' ' + npcOf(c.id).name, с: c.since.slice(0, 10), даёт: s.get, опасность: s.risk, последнее: (c.log || []).slice(-2).map(x => x.note) }; });
+  const C = circleNow(), o = {}; SEATS.forEach(s => { const c = seatMan(s.id); if (c) o[s.id] = { место: s.t, кто: c.id + ' ' + npcOf(c.id).name, с: c.since.slice(0, 10), умение_1_5: c.skill, верность_на_вид_1_5: c.trust, даёт: s.get, опасность: s.risk, поручение: c.job ? c.job.text + ' (дано ' + c.job.at.slice(0, 10) + ')' : undefined, нужны_поручения: !c.job && !(c.jobs || []).length || undefined, привычка: c.quirk || (QUIRKS[c.id] || [])[0], в_ссоре_с: feudOf(c.id) ? feudOf(c.id).id + ': ' + feudOf(c.id).why : undefined, просит: wishOf(c) ? wishOf(c).t : undefined, на_этом_ходу: c.did, тайная_проверка: c.test !== undefined || undefined, последнее: (c.log || []).slice(-2).map(x => x.note) }; });
   return Object.keys(o).length ? o : null;
 }
 
-let seatOpen = '';
+/* экран: пять мест сверху, под ними выбранное. seatOpen — какое место открыто, seatSwap — выбираем замену */
+let seatOpen = '', seatSwap = false;
+const dots5 = (k, n) => { const d = el('span', 'c-dots'), i = el('span'); d.append(el('em', '', k), i); for (let q = 1; q <= 5; q++) i.append(el('i', q <= n ? 'f' : '')); d.setAttribute('aria-label', k + ': ' + n + ' из 5'); return d; };
+const seatNews = c => !!c && (c.log || []).some(x => x.at > (S.ui.seatSeen || {})[c.id + c.since] || !(S.ui.seatSeen || {})[c.id + c.since]) && !!(c.log || []).length;
 function viewCircle(v) {
-  if (seatOpen) return seatView(v, seatOf(seatOpen));
-  const g = el('div', 'c-seats'); v.append(g);
-  SEATS.forEach(s => {
-    const c = seatMan(s.id), n = c && npcOf(c.id), b = el('button', 'c-seat' + (c ? '' : ' free')); b.type = 'button'; b.onclick = () => { seatOpen = s.id; renderLand(); };
-    if (c) b.append(framed(c.id, n.name, 'xl')); else { const f = el('span', 'frame xl'), m = el('span', 'mat'); m.innerHTML = Ic('seat'); f.append(m); b.append(f); }
-    const t = el('span', 'c-st'); t.append(el('em', '', s.t), el('b', '', c ? n.name : 'Выбрать')); if (!c) t.append(el('small', '', s.get)); b.append(t); g.append(b);
+  const s = seatOf(seatOpen) || SEATS.find(s => !seatMan(s.id)) || SEATS[0], g = el('div', 'c-seats'); v.append(g);
+  SEATS.forEach(q => {
+    const c = seatMan(q.id), n = c && npcOf(c.id), b = el('button', 'c-seat' + (c ? '' : ' free') + (q === s ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', q === s); b.onclick = () => { seatOpen = q.id; seatSwap = false; renderLand(); };
+    if (c) b.append(framed(c.id, n.name, 'xl')); else { const f = el('span', 'frame xl'), m = el('span', 'mat'); m.innerHTML = Ic(q.ic); f.append(m); b.append(f); }
+    const t = el('span', 'c-st'); t.append(el('em', '', q.t), el('b', '', c ? n.name : 'Никого')); if (c && c.job) t.append(el('small', '', 'Занят поручением')); if (seatNews(c) && q !== s) b.classList.add('new'); b.append(t); g.append(b);
   });
-  const L = SEATS.flatMap(s => { const c = seatMan(s.id); return c ? (c.log || []).map(x => ({ at: x.at, note: x.note, id: c.id, seat: s.t })) : []; }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 10);
-  if (L.length) { const s = meHead(v, 'Что они делают'), d = el('div', 'c-news'); L.forEach(x => { const r = el('div', 'c-nr'), t = el('div'); t.append(el('small', '', x.seat + ', ' + fmtDate(x.at)), el('p', '', x.note)); r.append(framed(x.id, npcOf(x.id).name, 'sm'), t); d.append(r); }); s.append(d); }
-  const P = circleNow().past.slice().reverse().filter(p => npcOf(p.id)); if (P.length) { const s = meHead(v, 'Кто был рядом раньше'), d = el('div', 'c-news'); P.slice(0, 6).forEach(x => { const r = el('div', 'c-nr'), t = el('div'); t.append(el('small', '', seatOf(x.seat).t + ', до ' + fmtDate(x.at)), el('b', '', npcOf(x.id).name), el('p', '', x.why)); r.append(framed(x.id, npcOf(x.id).name, 'sm'), t); d.append(r); }); s.append(d); }
+  const c = seatMan(s.id); if (c) { (S.ui.seatSeen = S.ui.seatSeen || {})[c.id + c.since] = S.clock; } if (c && !seatSwap) seatView(v, s, c); else seatPick(v, s, c);
+  const P = circleNow().past.slice().reverse().filter(p => p.seat === s.id && npcOf(p.id)); if (P.length) { const h = meHead(v, 'Кто был раньше'), d = el('div', 'c-news'); P.slice(0, 4).forEach(x => { const r = el('div', 'c-nr'), t = el('div'); t.append(el('small', '', 'До ' + fmtDate(x.at)), el('b', '', npcOf(x.id).name), el('p', '', x.why)); r.append(framed(x.id, npcOf(x.id).name, 'sm'), t); d.append(r); }); h.append(d); }
 }
-function seatView(v, s) {
-  const c = seatMan(s.id), n = c && npcOf(c.id), top = el('div', 'c-top'), r = el('div'), b = el('div', 'me-bs');
-  if (c) top.append(framed(c.id, n.name, 'xl')); top.append(r); v.append(top);
-  r.append(el('h3', 'me-h', c ? n.name : s.t)); if (c) r.append(el('p', 'me-sub', s.t + ' с ' + fmtDate(c.since))); r.append(b);
-  b.append(bonusRow('Что даёт', s.get + (bonusText(s.week) ? ' ' + bonusText(s.week) + ' в неделю.' : '')), bonusRow('Чем опасен', s.risk));
-  if (c) {
-    const a = el('div', 'me-act'); a.append(mBtn('me-go', 'Поговорить', () => talkTo(c.id)), mBtn('me-no', 'Убрать', () => { seatFree(s.id); rerender(); })); if (!busy) r.append(a);
-    if ((c.log || []).length) { const k = meHead(v, 'Что было'); k.append(goalStory(c.log.map(x => ({ at: x.at, note: x.note, d: 0 })))); }
+/* пустое место: кого можно взять. У каждого видно, что он умеет и насколько ему можно верить */
+function seatPick(v, s, c) {
+  const h = meHead(v, c ? 'Кто заменит: ' + s.t.toLowerCase() : s.t, c ? '' : s.get + ' ' + s.risk), g = el('div', 'c-cands'); h.append(g); const F = seatFolk(s.id);
+  F.forEach(([id, skill, trust, why]) => { const n = npcOf(id), d = el('article', 'c-cand'), t = el('div', 'c-ct'), b = mBtn('me-go', 'Взять', () => { seatPut(s.id, id); seatOpen = s.id; seatSwap = false; rerender(); }); b.disabled = busy || rulerOut();
+    t.append(el('b', '', n.name), el('small', '', n.role || ''), dots5('Умение', skill), dots5('Верность', trust), el('p', '', why), el('span', 'c-does', s.does(skill)), b); d.append(framed(id, n.name, 'xl'), t); g.append(d); });
+  if (!F.length) h.append(el('p', 'me-text', 'Сейчас рядом нет никого подходящего.')); if (c) { const a = el('div', 'me-act'); a.append(mBtn('me-no', 'Не менять', () => { seatSwap = false; renderLand(); })); h.append(a); }
+}
+const jobBtn = (k, c, text, label) => { const on = c.job && c.job.text === text, b = mBtn('o-link', on ? 'Поручено' : label, () => { seatJob(k, text); rerender(); }); b.disabled = !!c.job && c.job.turn !== S.turn; return b; };
+function seatView(v, s, c) {
+  const n = npcOf(c.id), w = el('div', 'c-man2'), l = el('section'), r = el('section'), lock = busy || rulerOut(); w.append(l, r); v.append(w);
+  l.append(el('h3', 'me-h', n.name), el('p', 'me-sub', (n.role ? n.role + '. ' : '') + s.t + ' с ' + fmtDate(c.since))); const m = el('div', 'c-marks'); m.append(dots5('Умение', c.skill), dots5('Верность', c.trust)); l.append(m, el('p', 'c-does', s.does(c.skill)), el('p', 'me-text', s.risk)); const qk = c.quirk || (QUIRKS[c.id] || [])[0], F = feudOf(c.id), W = wishOf(c);
+  if (qk) l.append(el('p', 'c-quirk', qk)); if (c.tested) m.append(el('small', '', 'Проверено ' + fmtDate(c.tested)));
+  if (F) { const d = el('div', 'c-feud'), t = el('div'); t.append(el('b', '', 'Не ладит: ' + npcOf(F.id).name), el('p', '', F.why)); d.append(framed(F.id, npcOf(F.id).name, 'sm'), t); if (!lock) d.append(jobBtn(s.id, c, 'Помириться: ' + npcOf(F.id).name + '.', 'Помирить')); l.append(d); }
+  if (!lock) { const a = el('div', 'me-act'); a.append(mBtn('me-go', 'Поговорить', () => talkTo(c.id)), mBtn('me-no' + (c.test != null ? ' on' : ''), c.test != null ? 'Проверяете' : 'Проверить верность', () => { testMan(s.id); rerender(); }), mBtn('me-no', 'Заменить', () => { seatSwap = true; renderLand(); }), mBtn('me-no', 'Убрать', () => { seatFree(s.id); rerender(); })); l.append(a); }
+  if (W && !lock) { const d = el('div', 'c-wish'), a = el('div', 'me-act'), y = mBtn('me-go', W.sum ? 'Дать ' + mln(W.sum) : 'Разрешить', () => { answerWish(s.id, true); rerender(); }); y.disabled = purseNow().sum < (W.sum || 0); a.append(y, mBtn('me-no', 'Отказать', () => { answerWish(s.id, false); rerender(); })); if (y.disabled) a.append(el('span', '', 'В тайнике ' + mln(purseNow().sum))); d.append(el('p', '', W.t), a); r.append(d); }
+  const o = el('section', 'g-ord'); r.append(o); const J = c.job, old = J && J.turn !== S.turn; o.append(el('h3', 'me-h', old ? 'Выполняет' : 'Лично поручить'));
+  if (old) o.append(el('p', 'c-job', J.text), el('p', 'me-sub', 'С ' + fmtDate(J.at)));
+  else if (!lock) {
+    const L = (c.jobs || []).length ? c.jobs : s.jobs, own = J && !L.includes(J.text) && !/^Помириться/.test(J.text) ? [J.text] : [];
+    L.concat(own).forEach(t => { const on = J && J.text === t, b = el('button', on ? 'on' : ''); b.type = 'button'; b.setAttribute('aria-pressed', !!on); b.append(el('span', '', t), el('em', '', on ? 'Поручено' : 'Поручить')); b.onclick = () => { seatJob(s.id, t); rerender(); }; o.append(b); });
+    const f = el('form', 'g-say'), i = el('input'), b = mBtn('me-no', 'Поручить'); b.type = 'submit'; b.onclick = null; i.type = 'text'; i.maxLength = 200; i.placeholder = 'Своё поручение'; i.setAttribute('aria-label', 'Своё поручение'); f.append(i, b); o.append(f); f.onsubmit = e => { e.preventDefault(); if (i.value.trim()) { seatJob(s.id, i.value); rerender(); } };
   }
-  if (busy || rulerOut()) return;
-  const k = meHead(v, c ? 'Поставить другого' : 'Кого поставить'); k.append(folkGrid(circleFolk(), id => { seatPut(s.id, id); seatOpen = ''; rerender(); }));
+  const L = (c.log || []).slice().reverse(); if (L.length) { r.append(el('h3', 'me-h c-lh', s.id === 'adviser' ? 'Что советует' : 'Что было'), goalStory(c.log.map(x => ({ at: x.at, note: x.note, d: x.ok === undefined ? 0 : x.ok ? 1 : -1, mark: '' })))); }
 }
 
 /* ---------- характер ---------- */

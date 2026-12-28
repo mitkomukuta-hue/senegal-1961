@@ -472,7 +472,7 @@ function goalHero(pic, title, p, x) {
 /* хроника цели: последние перемены сверху */
 function goalStory(L) {
   const o = el('ol', 'g-log');
-  L.slice().reverse().forEach(x => { const li = el('li', x.d < 0 ? 'bad' : x.d > 0 ? 'ok' : ''); li.append(el('time', '', fmtDate(x.at)), el('p', '', x.note || (x.d > 0 ? 'Цель стала ближе.' : 'Цель отдалилась.')), el('b', '', x.d ? (x.d > 0 ? '+' : '−') + Math.abs(x.d) + '%' : '')); o.append(li); });
+  L.slice().reverse().forEach(x => { const li = el('li', x.d < 0 ? 'bad' : x.d > 0 ? 'ok' : ''); li.append(el('time', '', fmtDate(x.at)), el('p', '', x.note || (x.d > 0 ? 'Цель стала ближе.' : 'Цель отдалилась.')), el('b', '', x.d && x.mark === undefined ? (x.d > 0 ? '+' : '−') + Math.abs(x.d) + '%' : '')); o.append(li); });
   return o;
 }
 function undoRow(id) { const a = el('div', 'me-act g-undo'); a.append(mBtn('me-no', 'Отменить выбор', () => goalAct(() => { undoGoal(id); goalView = ''; })), el('span', '', 'Можно до следующего хода')); return a; }
