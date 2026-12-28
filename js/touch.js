@@ -36,6 +36,11 @@
     const d = document.createElement('div'), r = m.getBoundingClientRect(); d.id = 'mtip'; d.dataset.k = m.id; d.textContent = m.title; document.body.append(d);
     d.style.left = Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left)) + 'px'; d.style.top = r.bottom + 10 + 'px';
   }, true);
+  /* экранная клавиатура открывается только тогда, когда игрок сам нажал на поле. Код ставит курсор в поле лишь для мыши и обычной клавиатуры:
+     иначе на планшете она выскакивает при выборе исполнителя, готового приказа, вопроса ведущему и закрывает пол-экрана */
+  let finger = coarse;
+  window.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; }, true);
+  [HTMLInputElement, HTMLTextAreaElement].forEach(C => { const f = HTMLElement.prototype.focus; C.prototype.focus = function (o) { if (finger && !/^(checkbox|radio|button|range)$/.test(this.type)) return; f.call(this, o); }; });
   document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   if (coarse) on(); else window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') on(); });
 })();
