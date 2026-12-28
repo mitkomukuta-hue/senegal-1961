@@ -156,7 +156,11 @@ const AXES = [
 ];
 const TRAIT_AT = 40, TRAIT_STRONG = 75;
 const axisOf = id => AXES.find(a => a.id === id);
-const charNow = () => stateOf('character', () => ({ v: {}, log: [], nick: [], on: {} }));
+/* прибавка растёт вместе с чертой: полная (вдвое больше записанной в AXES) — на самом краю, посередине её нет. C.on — что уже начислено */
+const poleMax = (A, q) => bScale(A[q][2], 2);
+function axisBonus(A, v) { const o = {}, M = v && A[v < 0 ? 'a' : 'b'][2]; Object.keys(M || {}).forEach(k => { const n = Math.round(M[k] * 2 * Math.abs(v) / 100); if (n) o[k] = n; }); return o; }
+function axisPay(C, A) { const was = C.on[A.id] || {}, now = axisBonus(A, C.v[A.id] || 0), d = {}; Object.keys(Object.assign({}, was, now)).forEach(k => { const n = (now[k] || 0) - (was[k] || 0); if (n) d[k] = n; }); goalBonus(d); C.on[A.id] = now; }
+const charNow = () => { const C = stateOf('character', () => ({ v: {}, log: [], nick: [], on: {}, grow: true })); if (!C.grow) { C.grow = true; AXES.forEach(A => axisPay(C, A)); } return C; };
 const charV = (C, id) => C.v[id] || 0;
 /* какой полюс уже стал чертой: 'a', 'b' или '' */
 const poleOf = n => n <= -TRAIT_AT ? 'a' : n >= TRAIT_AT ? 'b' : '';
@@ -166,9 +170,8 @@ function applyCharacter(L, nick, at) {
     const A = x && axisOf(x.axis), d = Math.round(clamp(+(x && x.d) || 0, -30, 30)), why = cut(x && x.why, 160); if (!A || !d || !why) return;
     const was = charV(C, A.id), now = clamp(was + d, -100, 100), p = poleOf(was), q = poleOf(now);
     C.v[A.id] = now; C.log = C.log.concat([{ at, axis: A.id, d, why }]).slice(-60);
-    if (p === q) return;
-    const back = {}; Object.keys(C.on[A.id] || {}).forEach(k => { back[k] = -C.on[A.id][k]; }); goalBonus(back); delete C.on[A.id];
-    if (q) { const t = A[q]; C.on[A.id] = clone(t[2]); goalBonus(t[2]); queueEvent({ t: at, pic: t[1], title: 'О вас говорят: ' + t[0].toLowerCase(), text: why.replace(/([^.!?])$/, '$1.') + ' ' + t[3] + '. ' + t[4] + '.', options: [{ label: 'К характеру', act: 'char' }, { label: 'Продолжить', act: 'look' }] }); }
+    axisPay(C, A); if (p === q) return;
+    if (q) { const t = A[q]; queueEvent({ t: at, pic: t[1], title: 'О вас говорят: ' + t[0].toLowerCase(), text: why.replace(/([^.!?])$/, '$1.') + ' ' + t[3] + '. ' + t[4] + '.', options: [{ label: 'К характеру', act: 'char' }, { label: 'Продолжить', act: 'look' }] }); }
   });
   if (nick && nick.name) { const n = { name: cut(nick.name, 40), by: cut(nick.by, 60), why: cut(nick.why, 160), at }; C.nick = C.nick.filter(x => x.name.toLowerCase() !== n.name.toLowerCase()).concat([n]).slice(-3); }
 }
@@ -176,23 +179,26 @@ function characterCtx() {
   const C = charNow();
   return { весы: AXES.map(a => a.id + ' ' + charV(C, a.id) + ' (−100 ' + a.a[0].toLowerCase() + ', +100 ' + a.b[0].toLowerCase() + ')').join('; '), черты: AXES.filter(a => poleOf(charV(C, a.id))).map(a => { const t = a[poleOf(charV(C, a.id))]; return t[0] + ': ' + t[3] + '; ' + t[4]; }), прозвища: C.nick.map(n => n.name + ' (' + n.by + ')'), последние_поступки: C.log.slice(-6).map(x => x.why) };
 }
-let axisOpen = '';
+/* окошко над весами: слева и справа — что будет на самом краю, посередине — что даёт черта сейчас и за какие поступки.
+   Мышью показывается при наведении, пальцем — касанием, с клавиатуры — при переходе на кнопку */
+function axisTip(C, a, side) {
+  const x = charV(C, a.id), q = side === 'm' ? x < 0 ? 'a' : x > 0 ? 'b' : '' : side, d = el('div', 'h-tip ' + side), t = q && a[q], n = side === 'm' ? Math.abs(x) : 100;
+  if (!q) { d.append(el('b', '', 'Пока ни то ни другое'), el('p', '', 'Ваши поступки ещё ничего не показали.')); return d; }
+  const e = side === 'm' ? axisBonus(a, x) : poleMax(a, q); d.append(el('b', '', t[0] + ', ' + n + '%'), Object.keys(e).length ? effRow(e) : el('p', '', 'Пока слишком слабо, чтобы что-то менять.'));
+  if (side !== 'm' || n >= TRAIT_AT) d.append(el('p', '', t[3] + '. ' + t[4] + '.'));
+  const L = side === 'm' ? C.log.filter(z => z.axis === a.id).slice(-3).reverse() : []; if (L.length) { const o = el('ul'); L.forEach(z => { const li = el('li'); li.append(el('span', '', z.why), el('em', '', (z.d < 0 ? '← ' : '') + Math.abs(z.d) + (z.d > 0 ? ' →' : ''))); o.append(li); }); d.append(o); } return d;
+}
 function viewChar(v) {
   const C = charNow(), w = el('div', 'h-wrap'), l = el('aside', 'h-man'), r = el('div'); w.append(l, r); v.append(w);
   l.append(framed('sarr', 'Измаил Сарр', 'xl'), el('b', 'h-name', 'Измаил Сарр'));
   C.nick.slice().reverse().forEach(n => { const d = el('div', 'h-nick'); d.append(el('b', '', '«' + n.name + '»'), el('small', '', n.by), el('p', '', n.why)); l.append(d); });
   const T = AXES.filter(a => poleOf(charV(C, a.id))).sort((a, b) => Math.abs(charV(C, b.id)) - Math.abs(charV(C, a.id)));
-  if (T.length) { const g = el('div', 'h-traits'); T.forEach(a => { const x = charV(C, a.id), t = a[poleOf(x)], d = el('button', 'h-trait'), c = el('span', 'h-tt'); d.type = 'button'; d.onclick = () => { axisOpen = axisOpen === a.id ? '' : a.id; renderLand(); }; c.append(el('b', '', (Math.abs(x) >= TRAIT_STRONG ? 'Очень ' : '') + (Math.abs(x) >= TRAIT_STRONG ? t[0].toLowerCase() : t[0])), effRow(t[2])); d.append(picEl(t[1]), c); g.append(d); }); r.append(g); }
-  const s = meHead(r, 'Каким вас делают поступки'), box = el('div', 'h-axes'); s.append(box);
-  AXES.forEach(a => {
-    const x = charV(C, a.id), p = poleOf(x), on = axisOpen === a.id, d = el('div', 'h-axis' + (on ? ' on' : '')), b = el('button', 'h-row'); b.type = 'button'; b.setAttribute('aria-expanded', on); b.onclick = () => { axisOpen = on ? '' : a.id; renderLand(); };
-    const line = el('span', 'h-line'), f = el('i', 'h-fill'), k = el('i', 'h-knob'); f.style.left = Math.min(50, 50 + x / 2) + '%'; f.style.width = Math.abs(x) / 2 + '%'; k.style.left = 50 + x / 2 + '%'; line.append(el('i', 'h-tk l'), el('i', 'h-tk m'), el('i', 'h-tk r'), f, k); if (p) line.classList.add('got');
-    b.append(el('span', 'h-pole' + (p === 'a' ? ' got' : ''), a.a[0]), line, el('span', 'h-pole r' + (p === 'b' ? ' got' : ''), a.b[0])); d.append(b);
-    if (on) {
-      const two = el('div', 'h-two'); ['a', 'b'].forEach(q => { const t = a[q], c = el('div', p === q ? 'got' : ''); c.append(effRow(t[2]), el('p', '', t[3] + '. ' + t[4] + '.')); two.append(c); }); d.append(two);
-      const L = C.log.filter(z => z.axis === a.id).slice(-6); if (L.length) { const o = el('ol', 'g-log h-log'); L.reverse().forEach(z => { const li = el('li', z.d < 0 ? 'to-a' : 'to-b'); li.append(el('time', '', fmtDate(z.at)), el('p', '', z.why), el('b', '', z.d < 0 ? '← ' + -z.d : z.d + ' →')); o.append(li); }); d.append(o); }
-    }
-    box.append(d);
+  if (T.length) { const g = el('div', 'h-traits'); T.forEach(a => { const x = charV(C, a.id), t = a[poleOf(x)], d = el('div', 'h-trait'), c = el('span', 'h-tt'); c.append(el('b', '', (Math.abs(x) >= TRAIT_STRONG ? 'Очень ' : '') + (Math.abs(x) >= TRAIT_STRONG ? t[0].toLowerCase() : t[0])), effRow(axisBonus(a, x))); d.append(picEl(t[1]), c); g.append(d); }); r.append(g); }
+  const s = meHead(r, 'Каким вас делают поступки'), box = el('div', 'h-axes'); s.append(box); let shown = null; const hide = () => { if (!shown) return; shown.tip.remove(); shown.row.classList.remove('sa', 'sm', 'sb'); shown = null; };
+  AXES.forEach((a, i) => {
+    const x = charV(C, a.id), p = poleOf(x), d = el('div', 'h-axis' + (i > 4 ? ' up' : '')), row = el('div', 'h-row'), line = el('button', 'h-line' + (p ? ' got' : '')), f = el('i', 'h-fill'), k = el('i', 'h-knob');
+    f.style.left = Math.min(50, 50 + x / 2) + '%'; f.style.width = Math.abs(x) / 2 + '%'; k.style.left = 50 + x / 2 + '%'; line.append(el('i', 'h-tk m'), el('i', 'h-ghost'), f, k); line.setAttribute('aria-label', a.a[0] + ' или ' + a.b[0].toLowerCase());
+    const zone = (b, side) => { b.type = 'button'; const show = () => { if (shown && shown.row === row && shown.side === side) return; hide(); const tip = axisTip(C, a, side); shown = { row, side, tip }; row.classList.add('s' + side); d.append(tip); if (innerWidth < 1200) tip.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; b.onpointerenter = e => { if (e.pointerType === 'mouse') show(); }; b.onfocus = show; b.onblur = hide; b.onclick = show; return b; };
+    row.append(zone(el('button', 'h-pole' + (p === 'a' ? ' got' : ''), a.a[0]), 'a'), zone(line, 'm'), zone(el('button', 'h-pole r' + (p === 'b' ? ' got' : ''), a.b[0]), 'b')); d.onpointerleave = e => { if (e.pointerType === 'mouse') hide(); }; d.append(row); box.append(d);
   });
 }
-
