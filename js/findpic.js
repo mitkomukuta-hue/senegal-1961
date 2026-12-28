@@ -32,18 +32,24 @@ function wantPic(find, fb) {
 
 /* ---------- отбор ---------- */
 const FIND_FREE = /^(CC0|CC BY(-SA)? \d|Public domain|PDM|No restrictions|Attribution$)/i;
-const FIND_BAD = /\b(maps?|plans?|stamps?|coins?|banknotes?|logos?|emblem|coat of arms|flags?|diagram|chart|poster|cartoon|caricature|drawing|painting|engraving|lithograph|sketch|signature|autograph|graves?|tombs?|cemetery|plaque|statue|bust|book|cover|page|newspaper|clipping|letter|document|manuscript|patent|specimen|herbarium|x-ray|corpse|nude|naked|screenshot|colou?ri[sz]ed)\b/i;
+const FIND_BAD = /\b(maps?|plans?|stamps?|coins?|banknotes?|logos?|emblem|coat of arms|flags?|diagram|chart|poster|cartoon|caricature|drawing|painting|engraving|lithograph|sketch|signature|autograph|graves?|tombs?|cemetery|plaque|statue|bust|monument|memorial|museum|replica|reenactment|book|cover|page|newspaper|clipping|letter|document|manuscript|patent|specimen|herbarium|x-ray|corpse|nude|naked|screenshot|colou?ri[sz]ed)\b/i;
+/* жуки и растения из гербариев: латинское имя, автор и год */
+const FIND_BUG = /^[A-Z][a-z]+ [a-z]{4,}(?: [a-z]{4,})?,? \(?[A-Z][a-z]+.*\d{4}|\b(?:holotype|syntype|paratype|sp\. nov)\b/;
+/* в запросе «Africa», а в подписи страна или город */
+const FIND_AFRICA = /africa|afrika|afrique|senegal|dakar|mali\b|bamako|guinea|conakry|ivory coast|abidjan|ghana|accra|nigeria|lagos|togo|dahomey|benin|niger\b|upper volta|burkina|cameroon|gabon|congo|katanga|leopoldville|kinshasa|angola|rhodesia|zambia|kenya|nairobi|uganda|tanganyika|tanzania|zanzibar|ethiopia|addis|somalia|sudan|khartoum|egypt|cairo|libya|tunis|algeri|morocc|casablanca|mauritania|gambia|sierra leone|liberia|chad\b|madagascar|mozambique/i;
+const findTokens = q => q.toLowerCase().split(/[ -]/).filter(w => w.length > 3).map(w => w.replace(/^african$/, 'africa').replace(/(ies|es|s|ing)$/, ''));
 const findText = (m, k, n) => { const d = document.createElement('div'); d.innerHTML = '<template></template>'; const t = d.firstChild; t.innerHTML = String((m[k] || {}).value || ''); return t.content.textContent.replace(/\s+/g, ' ').trim().slice(0, n); };
 const findYear = s => { const y = (String(s).match(/\b(?:18|19|20)\d\d\b/g) || []).map(Number); return y.length ? Math.max(...y) : 0; };
 /* снимок годится: свободная лицензия, снят в 1945 году или позже и не позднее чем через 8 лет после событий партии, это фотография, а не карта */
 function findPick(pages, q, used, year) {
-  const words = q.toLowerCase().split(/[ -]/).filter(w => w.length > 3).map(w => w.replace(/(ies|es|s)$/, '')); let best = null;
+  const words = findTokens(q), need = words.length > 3 ? words.length - 1 : words.length; let best = null;
   pages.forEach(p => {
     const i = (p.imageinfo || [])[0]; if (!i || used.has(p.title) || !/^image\/(jpeg|png|tiff|webp)$/.test(i.mime || '')) return;
     const m = i.extmetadata || {}, name = String(p.title).replace(/^File:/, '').replace(/\.\w+$/, '').replace(/_/g, ' '), about = findText(m, 'ImageDescription', 300), lic = findText(m, 'LicenseShortName', 40);
     if (!FIND_FREE.test(lic) || FIND_BAD.test(name) || FIND_BAD.test(about.slice(0, 120))) return;
-    const y = findYear(findText(m, 'DateTimeOriginal', 60)), r = i.width / i.height; if (y < 1945 || y > year + 8 || i.width < 600 || r < .95 || r > 2.3 || !i.thumburl) return;
-    const all = (name + ' ' + about).toLowerCase(), hit = words.filter(w => all.includes(w)).length; if (hit < Math.ceil(words.length * .6)) return;
+    /* у старых снимков, выложенных недавно, год съёмки стоит в названии, а в дате — год загрузки */
+    const y0 = findYear(findText(m, 'DateTimeOriginal', 60)), yt = findYear(name), y = y0 > year + 8 && yt ? yt : y0, r = i.width / i.height; if (y < 1945 || y > year + 8 || i.width < 600 || r < .95 || r > 2.3 || !i.thumburl) return;
+    const all = (name + ' ' + about).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), hit = words.filter(w => w === 'africa' ? FIND_AFRICA.test(all) : all.includes(w)).length; if (!hit || hit < need || FIND_BUG.test(name)) return;
     const s = hit / words.length * 10 - Math.abs(y - year) * .25 - (p.index || 50) * .06 + (r > 1.2 ? 1 : 0);
     if (!best || s > best.s) best = { s, title: p.title, u: i.thumburl, pg: i.descriptionurl, y, lic, by: findText(m, 'Artist', 80) || 'автор неизвестен', t: name.slice(0, 120) };
   });
@@ -52,6 +58,13 @@ function findPick(pages, q, used, year) {
 
 /* ---------- очередь: по одному запросу, чтобы не мешать ходу и не злить Викисклад ---------- */
 let findBusy = false, findTimer = 0;
+/* какие запросы пробовать по очереди: десятилетие партии (поиск понимает «196*», а список годов через OR отбрасывает слова запроса), предыдущее, а для Африки ещё собрание Лейденского центра: там цветные любительские снимки тех лет */
+function findSteps(q, year) {
+  const d = Math.floor(year / 10), L = q.map(x => [x, x + ' ' + d + '*']), a = q.find(x => FIND_AFRICA.test(x));
+  if (year % 10 < 5) L.push([q[0], q[0] + ' ' + (d - 1) + '*']);
+  if (a) { const w = findTokens(a).find(x => !FIND_AFRICA.test(x)); if (w) L.push([w + ' africa', 'ASC Leiden ' + a.split(/[ -]/).find(x => x.toLowerCase().startsWith(w)) + ' ' + d + '*']); }
+  return L;
+}
 async function findAsk(q) {
   const u = FIND_API + '?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search', gsrsearch: 'filetype:bitmap ' + q, gsrnamespace: '6', gsrlimit: '50', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '960', iiextmetadatafilter: 'ImageDescription|LicenseShortName|Artist|DateTimeOriginal' });
   const c = new AbortController(), stop = setTimeout(() => c.abort(), 20000);
@@ -64,7 +77,7 @@ function findNext(wait) {
   const x = F[id]; findBusy = true; x.n++;
   (async () => {
     const used = new Set(Object.values(F).map(f => f.f).filter(Boolean)), year = +String(st.clock || '1961').slice(0, 4);
-    for (const q of x.q) { const b = findPick(await findAsk(q), q, used, year); if (b) return b; }
+    for (const [q, ask] of findSteps(x.q, year)) { const b = findPick(await findAsk(ask), q, used, year); if (b) return b; }
     return null;
   })().then(b => {
     if (b) Object.assign(x, { st: 'ok', f: b.title, u: b.u, pg: b.pg, y: b.y, lic: b.lic, by: b.by, t: b.t }); else x.st = 'no';
