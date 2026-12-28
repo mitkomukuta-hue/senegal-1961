@@ -218,6 +218,7 @@ function deskFill(G, at) {
   const near = (G.main && MAIN_NEXT[G.main.id]) || [], K = S.player_known.metrics, low = ['support', 'stability', 'army'].sort((a, b) => (K[a] || 0) - (K[b] || 0))[0], seed = (G.seed = G.seed || String(Math.random()).slice(2, 8)) + String(at).slice(0, 7);
   const chance = id => { let h = 7; for (const c of id + seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 100 / 40; };
   const offers = G.side.filter(s => s.state === 'offer');
+  G.desk = G.desk.slice(0, Math.max(0, DESK - offers.length));
   while (G.desk.length + offers.length < DESK) {
     const on = G.desk.map(d => sideOf(d.id)).concat(offers), men = on.map(goalBy);
     const best = sideFree(G).filter(c => !G.desk.some(d => d.id === c.id) && goalBy(c) && !men.includes(goalBy(c)) && !goalClash(G, c.id) && !(G.seen[c.id] && goalDays(G.seen[c.id], at) < DESK_AGAIN))
