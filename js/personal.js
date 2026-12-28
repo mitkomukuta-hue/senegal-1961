@@ -1,7 +1,7 @@
 'use strict';
 /* ============================================================
    personal.js — «Кабинет» Сарра: личное пространство игрока. Вкладки:
-   цели (goals.js), ближний круг и характер (circle.js), деньги (money.js) и образ.
+   цели (goals.js), ближний круг и характер (circle.js), деньги (money.js); образ — внутри характера.
    ============================================================ */
 const mBtn = (cls, t, fn) => { const b = el('button', cls, t); b.type = 'button'; b.onclick = fn; return b; };
 function meHead(v, t, sub) { const s = el('section', 'me-s'), h = el('h3', 'me-h', t); s.append(h); if (sub) s.append(el('p', 'me-sub', sub)); v.append(s); return s; }
@@ -10,7 +10,7 @@ function goalBar(p) { const d = el('div', 'me-bar'), i = el('i'); i.style.width 
 const rerender = () => { renderLand(); if (typeof renderTop === 'function') renderTop(); save(); };
 /* ---------- «Кабинет» ---------- */
 let cabTab = 'goals';
-const CAB_TABS = [['goals', 'Цели', 'star'], ['circle', 'Круг', 'group'], ['char', 'Характер', 'law'], ['purse', 'Деньги', 'treasury'], ['self', 'Образ', 'seat']];
+const CAB_TABS = [['goals', 'Цели', 'star'], ['circle', 'Круг', 'group'], ['char', 'Характер', 'law'], ['purse', 'Деньги', 'treasury']];
 /* шаг назад внутри кабинета: подпись кнопки или пусто, если показана сама вкладка */
 const cabInside = () => goalView ? 'Все цели' : '';
 const cabReset = () => { seatSwap = imageSwap = false; goalView = seatOpen = cashOpen = ''; playReset(); };
@@ -19,7 +19,7 @@ function renderCab(v) {
   if (!T.some(t => t[0] === cabTab)) { cabTab = T[0][0]; goalView = ''; }
   const nav = el('nav', 'ptabs'); if (T.length > 1) v.append(nav);
   T.forEach(([k, l, ic]) => { const b = el('button', k === cabTab ? 'on' : ''); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', l)); b.onclick = () => { cabTab = k; cabReset(); renderLand(); }; nav.append(b); });
-  ({ goals: viewGoals, circle: viewCircle, char: viewChar, purse: viewPurse, self: viewSelf })[cabTab](v);
+  ({ goals: viewGoals, circle: viewCircle, char: viewChar, purse: viewPurse})[cabTab](v);
 }
 /* плитка со снимком: название, строка под ним и отметка выбора */
 function meCard(pic, title, sub, cls, fn) {
@@ -81,35 +81,53 @@ const faithWord = n => FAITH.reduce((w, f) => n >= f[0] ? f[1] : w, '');
 /* прибавка по вере; когда смеются, от образа один вред */
 function imageGives(g, n) { const o = {}, add = (b, k) => Object.keys(b).forEach(m => { const v = Math.round(b[m] * k); if (v) o[m] = (o[m] || 0) + v; }); if (n >= 20) add(g.gives, n / 100); add(g.minus, Math.max(.35, n / 100)); return o; }
 function imagePay() { const I = imageNow(), g = imageOf(I.id), was = I.on || {}, now = g && !rulerOut() ? imageGives(g, imageFaith(g, I)) : {}, d = {}; Object.keys(Object.assign({}, was, now)).forEach(k => { const n = (now[k] || 0) - (was[k] || 0); if (n) d[k] = n; }); goalBonus(d); I.on = now; }
+/* образ меняет характер: назвался солдатом — от тебя ждут смелости, и ты понемногу становишься таким. Сдвиг: { черта: сколько } */
+const IMAGE_PUSH = 10;
+const imagePush = g => { const o = {}; g.axes.forEach(([a, q]) => { o[a] = q === 'a' ? -IMAGE_PUSH : IMAGE_PUSH; }); return o; };
+function charShift(ch, why, at, tag) { const C = charNow(), done = {}; Object.keys(ch || {}).forEach(k => { const A = axisOf(k); if (!A) return; const was = charV(C, k), now = clamp(was + ch[k], -100, 100); if (now === was) return; C.v[k] = done[k] = now; done[k] = now - was; C.log = C.log.concat([{ at, axis: k, d: now - was, why, tag }]).slice(-60); axisPay(C, A); }); return done; }
 function chooseImage(id) {
-  const I = imageNow(), g = imageOf(id); if (!g || busy || rulerOut() || I.id === id) return; const same = I.turn === S.turn && I.id;
+  const I = imageNow(), g = imageOf(id), C = charNow(); if (!g || busy || rulerOut() || I.id === id) return; const same = I.turn === S.turn && I.id;
+  if (same && I.push) { Object.keys(I.push).forEach(k => { C.v[k] = charV(C, k) - I.push[k]; axisPay(C, axisOf(k)); }); C.log = C.log.filter(l => l.tag !== 'img' + S.turn); } delete I.push;
   /* в тот же ход можно передумать: до хода страна ещё ничего не видела */
   if (same && I.was) { Object.assign(I, clone(I.was)); delete I.was; } else if (same) { I.id = ''; I.turns = 0; }
-  if (I.id !== id) { if (!(I.turn === S.turn)) I.was = clone({ id: I.id, turns: I.turns, bond: I.bond, turn: I.turn, since: I.since }); I.id = id; I.turns++; I.bond = 0; I.since = S.clock; I.turn = S.turn; }
+  if (I.id !== id) { if (!(I.turn === S.turn)) I.was = clone({ id: I.id, turns: I.turns, bond: I.bond, turn: I.turn, since: I.since }); I.id = id; I.turns++; I.bond = 0; I.since = S.clock; I.turn = S.turn; I.push = charShift(imagePush(g), 'Назвал себя перед страной: ' + g.t.toLowerCase(), S.clock, 'img' + S.turn); }
   S.player_known.self = { title: { v: g.call } }; imagePay();
 }
-/* ответ на вопрос жизни: становится правдой о Сарре, а верят после этого больше или меньше */
-/* ответ целиком: что выйдет и как изменятся показатели вместе с прибавкой от образа. Что показано, то и начислится */
+/* как каждый ответ двигает характер. Порядок тот же, что у ответов в ASKS */
+const ASK_CH = {
+  home: [{ folk: -10 }, { brave: 8 }, { folk: 12 }], ride: [{ folk: -8 }, { brave: 6 }, { folk: 8, brave: 4 }], pay: [{ give: -10 }, { fair: 8 }, { give: 10 }], face: [{ folk: -8 }, { calm: 5 }, { folk: 8 }],
+  mother: [{ mercy: 12 }, { fair: 8 }, { mercy: -12 }], car: [{ give: -8 }, { give: 12 }, { fair: 8 }], coffin: [{ folk: 8, brave: 4 }, { open: 6 }, { folk: -8 }], joke: [{ calm: 10 }, { calm: -10, mercy: -5 }, { open: -6 }], lang: [{ folk: -8 }, { folk: 8 }, { open: 8 }]
+};
+/* В половине вопросов за образ приходится платить: ответ к лицу стоит дороже, а ответ против образа выгоднее. Остальные вопросы обычные.
+   Какой это вопрос, зависит от самого вопроса и образа, поэтому показанное и начисленное совпадают */
+const askHard = (a, g) => !!g && !!a.id && (ASKS.findIndex(q => q.id === a.id) + IMAGES.indexOf(g)) % 2 === 0;
+function askFx(fx, d, hard) { const o = {}; Object.keys(fx).forEach(k => { const n = fx[k], m = !hard || !d ? 1 : (n > 0) === (d > 0) ? .5 : 2, v = k === 'treasury' ? Math.round(n * m * 10) / 10 : (n * m < 0 ? -1 : 1) * Math.round(Math.abs(n * m)); if (v) o[k] = v; }); return o; }
+/* ответ целиком: что выйдет, как изменятся показатели вместе с прибавками от образа и характера, насколько поверят. Что показано, то и начислится */
 function imageOpt(i) {
-  const I = imageNow(), a = I.ask, o = a && a.o[i]; if (!o) return null; const g = imageOf(I.id), d = g && o.fit ? o.fit[g.id] || 0 : 0, E = !o.x && a.id && ASK_END[a.id] && ASK_END[a.id][i], fx = Object.assign({}, o.fx || (E ? E[1] : { support: d || 1 }));
-  const bond = clamp((I.bond || 0) + d * 8, -45, 45), was = I.on || {}, now = g && !rulerOut() ? imageGives(g, imageFaith(g, Object.assign({}, I, { bond }))) : {}, all = Object.assign({}, fx);
-  Object.keys(Object.assign({}, was, now)).forEach(k => { const n = Math.round(((all[k] || 0) + (now[k] || 0) - (was[k] || 0)) * 10) / 10; if (n) all[k] = n; else delete all[k]; });
-  return { label: o.l, act: 'image', i, x: o.x || (E ? E[0] : 'Люди запомнят этот поступок: ' + o.fact.charAt(0).toLowerCase() + o.fact.slice(1) + '.'), fx: all, own: fx, d, bond, tags: Object.keys(all).length ? undefined : [['Показатели не изменятся', 1]] };
+  const I = imageNow(), a = I.ask, o = a && a.o[i], C = charNow(); if (!o) return null; const g = imageOf(I.id), d = g && o.fit ? o.fit[g.id] || 0 : 0, E = !o.x && a.id && ASK_END[a.id] && ASK_END[a.id][i], hard = !o.fx && askHard(a, g), fx = askFx(Object.assign({}, o.fx || (E ? E[1] : { support: d || 1 })), d, hard), ch = o.ch || (a.id && ASK_CH[a.id] && ASK_CH[a.id][i]) || {};
+  /* поступок против собственного характера убеждает вдвое слабее */
+  const odd = d > 0 && Object.keys(ch).find(k => { const q = poleOf(charV(C, k)); return q && (q === 'a') === (ch[k] > 0); }), bond = clamp((I.bond || 0) + d * (odd ? 6 : 12), -45, 45), all = Object.assign({}, fx), diff = (was, now) => Object.keys(Object.assign({}, was, now)).forEach(k => { all[k] = (all[k] || 0) + (now[k] || 0) - (was[k] || 0); });
+  const keep = C.v, was = g ? imageFaith(g, I) : 0; C.v = Object.assign({}, keep); Object.keys(ch).forEach(k => { C.v[k] = clamp(charV(C, k) + ch[k], -100, 100); diff(C.on[k] || {}, axisBonus(axisOf(k), C.v[k])); }); const now = g ? imageFaith(g, Object.assign({}, I, { bond })) : 0; if (g && !rulerOut()) diff(I.on || {}, imageGives(g, now)); C.v = keep;
+  Object.keys(all).forEach(k => { all[k] = Math.round(all[k] * 10) / 10; if (!all[k]) delete all[k]; });
+  const tags = []; if (g && now !== was) tags.push(['Верят в образ: ' + was + '% → ' + now + '%', now - was]); Object.keys(ch).forEach(k => { const A = axisOf(k); tags.push(['Характер: ' + (ch[k] < 0 ? A.a : A.b)[0].toLowerCase() + ' +' + Math.abs(ch[k]), 0]); });
+  return { label: o.l, act: 'image', i, x: (o.x || (E ? E[0] : 'Люди запомнят этот поступок: ' + o.fact.charAt(0).toLowerCase() + o.fact.slice(1) + '.')) + (odd ? ' Раньше вы поступали иначе, поэтому поверят не все.' : ''), fx: all, own: fx, ch, d, bond, tags };
 }
 function imageAnswer(i) {
   const I = imageNow(), a = I.ask, o = a && a.o[i]; if (!o || busy || rulerOut()) return; const q = imageOpt(i), d = q.d;
-  I.ask = null; I.facts = I.facts.concat([{ t: o.fact, pic: o.pic, at: S.clock, turn: S.turn, d }]).slice(-24); I.bond = q.bond; goalBonus(q.own); imagePay();
+  I.ask = null; I.facts = I.facts.concat([{ t: o.fact, pic: o.pic, at: S.clock, turn: S.turn, d }]).slice(-24); I.bond = q.bond; goalBonus(q.own); charShift(q.ch, o.fact, S.clock); imagePay();
   S.done_now = (S.done_now || []).concat([{ text: 'Решение по событию «' + a.t + '»: ' + o.l, status: 'сделано', note: q.x, cls: 'ok', fx: q.fx }]).slice(-6);
 }
+/* сдвиг характера, который придумал ведущий */
+const normCh = c => { const o = {}; (Array.isArray(c) ? c : [c]).slice(0, 2).forEach(x => { const d = x && axisOf(x.axis) ? Math.round(clamp(+x.d || 0, -12, 12)) : 0; if (d) o[x.axis] = d; }); return Object.keys(o).length ? o : undefined; };
 const askFrom = q => ({ id: q.id, t: q.t, x: q.x, pic: q.pic, o: q.o.map(([l, pic, fact, yes, no]) => { const fit = {}; yes.forEach(k => { fit[k] = 1; }); no.forEach(k => { fit[k] = -1; }); return { l, pic, fact, fit }; }) });
 function askPut(I, a, at) { I.ask = Object.assign(a, { at }); I.askAt = at; if (a.id) I.asked.push(a.id); queueEvent({ t: at, pic: a.pic, title: a.t, text: a.x, options: a.o.map((o, i) => ({ label: o.l, act: 'image', i })) }); }
 /* ход: слова людей, вера, новый вопрос */
 function applySelf(u, at) {
-  const I = imageNow(); u = u && typeof u === 'object' ? u : {}; delete I.was; const q = u.said, a = u.ask, g = imageOf(I.id);
+  const I = imageNow(); u = u && typeof u === 'object' ? u : {}; delete I.was; delete I.push; const q = u.said, a = u.ask, g = imageOf(I.id);
   if (q && cut(q.text, 200)) I.said = { who: cut(q.who, 60), text: cut(q.text, 200), at }; if (!g) { imagePay(); return; }
   if (+u.faith && cut(u.why, 160)) { const d = clamp(Math.round(+u.faith), -15, 15); I.bond = clamp((I.bond || 0) + d, -45, 45); I.log = (I.log || []).concat([{ at, d, why: cut(u.why, 160) }]).slice(-8); } imagePay();
   if (I.ask) { if (goalDays(I.ask.at, at) > 30) I.ask = null; return; } if (I.askAt && goalDays(I.askAt, at) < ASK_DAYS) return;
-  const o = a && Array.isArray(a.options) ? a.options.slice(0, 3).map(x => x && cut(x.t, 60) && cut(x.fact, 80) ? { l: cut(x.t, 60), fact: cut(x.fact, 80), x: str(x.x, 260) || undefined, fx: Object.keys(normFx(x.fx)).length ? normFx(x.fx) : undefined, fit: { [g.id]: clamp(Math.round(+x.fit) || 0, -1, 1) } } : null).filter(Boolean) : [];
+  const o = a && Array.isArray(a.options) ? a.options.slice(0, 3).map(x => x && cut(x.t, 60) && cut(x.fact, 80) ? { l: cut(x.t, 60), fact: cut(x.fact, 80), x: str(x.x, 260) || undefined, fx: Object.keys(normFx(x.fx)).length ? normFx(x.fx) : undefined, ch: normCh(x.char), fit: { [g.id]: clamp(Math.round(+x.fit) || 0, -1, 1) } } : null).filter(Boolean) : [];
   if (o.length > 1 && cut(a.t, 80) && cut(a.x, 260)) { const pid = pictureId(a.pic), pic = wantPic(a.find, PHOTOS[pid] ? pid : goalPhoto({ title: a.t, text: a.x, at }, [])); o.forEach(x => { x.pic = goalPhoto({ title: x.l, text: x.fact, at }, [{ pic }]); }); return askPut(I, { t: cut(a.t, 80), x: cut(a.x, 260), pic, o }, at); }
   const L = ASKS.filter(q => !I.asked.includes(q.id)); if (L.length) askPut(I, askFrom(L[Math.floor(Math.random() * L.length)]), at);
 }
@@ -124,7 +142,7 @@ function viewSelf(v) {
   const n = imageFaith(g, I), w = el('div', 'i-now'), l = el('div', 'i-hero'), r = el('section', 'i-side'), bar = el('div', 'i-bar f' + Math.min(4, Math.floor(n / 20))), f = el('i'), lt = el('div', 'i-lt'); w.append(l, r); v.append(w);
   lt.append(el('small', '', 'Вас зовут: ' + g.call), el('b', '', g.t), el('p', '', g.x)); l.append(picEl(g.pic), lt); f.style.width = n + '%'; bar.append(f);
   const h = el('div', 'i-fh'); h.append(el('h3', '', faithWord(n)), el('b', '', n + '%')); r.append(h, bar, effRow(I.on || {}), el('p', 'me-text', g.hates));
-  const b = el('div', 'i-base'); b.append(el('h4', '', 'Чего от вас ждут')); g.axes.forEach(([a, q]) => { const A = axisOf(a), x = charV(charNow(), a) * (q === 'a' ? -1 : 1), row = el('button', x < 0 ? 'bad' : ''), ln = el('span', 'i-ln'), m = el('i'); row.type = 'button'; m.style.width = Math.abs(x) / 2 + '%'; m.style.left = (x < 0 ? 50 + x / 2 : 50) + '%'; ln.append(m); row.append(el('b', '', A[q][0]), ln, el('em', '', x < 0 ? 'Сейчас вы ' + A[q === 'a' ? 'b' : 'a'][0].toLowerCase() : x ? x + '%' : 'Пока не видно')); row.onclick = () => { cabTab = 'char'; cabReset(); renderLand(); }; b.append(row); }); r.append(b);
+  const b = el('div', 'i-base'); b.append(el('h4', '', 'Чего от вас ждут')); g.axes.forEach(([a, q]) => { const A = axisOf(a), x = charV(charNow(), a) * (q === 'a' ? -1 : 1), row = el('button', x < 0 ? 'bad' : ''), ln = el('span', 'i-ln'), m = el('i'); row.type = 'button'; m.style.width = Math.abs(x) / 2 + '%'; m.style.left = (x < 0 ? 50 + x / 2 : 50) + '%'; ln.append(m); row.append(el('b', '', A[q][0]), ln, el('em', '', x < 0 ? 'Сейчас вы ' + A[q === 'a' ? 'b' : 'a'][0].toLowerCase() : x ? x + '%' : 'Пока не видно')); row.onclick = () => { charTab = 'axes'; cabReset(); renderLand(); }; b.append(row); }); r.append(b);
   if (I.said) { const q = el('blockquote', 's-said'); q.append(el('p', '', '«' + I.said.text.replace(/^[«"]|[»"]$/g, '') + '»'), el('small', '', [I.said.who, fmtDate(I.said.at)].filter(Boolean).join(', '))); r.append(q); }
   if (!busy && !rulerOut()) { const a = el('div', 'me-act'); a.append(mBtn('me-no', I.turn === S.turn ? 'Выбрать другой образ' : 'Стать другим', () => { imageSwap = true; renderLand(); })); r.append(a); }
   const F = I.facts.map(x => ({ at: x.at, pic: x.pic, t: x.t, d: x.d })).concat((I.log || []).map(x => ({ at: x.at, t: x.why, d: x.d }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); if (F.length) { const s = meHead(v, 'Что о вас рассказывают'), d = el('div', 'i-facts'); s.append(d); F.slice(0, 16).forEach(x => { const c = el('article', x.pic ? '' : 'nopic'), t = el('div'); if (x.pic) c.append(picEl(x.pic)); t.append(el('b', '', x.t), el('small', x.d > 0 ? 'up' : x.d < 0 ? 'dn' : '', x.d > 0 ? 'Верят больше' : x.d < 0 ? 'Верят меньше' : fmtDate(x.at))); c.append(t); d.append(c); }); }
@@ -140,7 +158,7 @@ function imagePick(v, I, now) {
   IMAGES.forEach(x => {
     const on = now && now.id === x.id, n = imageFaith(x, I), d = el('article', on ? 'on' : ''), p = el('div', 'i-pp'), t = el('div', 'i-pt'), e = el('div', 'i-ef'), b = mBtn(on ? 'me-no' : 'me-go', on ? 'Оставить' : 'Стать таким', () => { if (!on) chooseImage(x.id); imageSwap = false; rerender(); }); b.disabled = busy || rulerOut();
     const row = (k, c) => { const r = el('div'); r.append(el('span', '', k), c); e.append(r); }; row('Поверят', el('b', '', n + '%')); row('Сейчас', effRow(imageGives(x, n))); row('На 100%', effRow(imageGives(x, 100)));
-    p.append(picEl(x.pic), el('b', '', x.t)); t.append(el('p', '', x.x), el('p', 'i-need', 'Каким быть: ' + x.axes.map(([a, q]) => axisOf(a)[q][0].toLowerCase()).join(', ')), e, el('p', '', x.hates), b); d.append(p, t); g.append(d);
+    p.append(picEl(x.pic), el('b', '', x.t)); t.append(el('p', '', x.x), el('p', 'i-need', (on ? 'От вас ждут: ' : 'Ваш характер: ') + x.axes.map(([a, q]) => axisOf(a)[q][0].toLowerCase() + (on ? '' : ' +' + IMAGE_PUSH)).join(', ')), e, el('p', '', x.hates), b); d.append(p, t); g.append(d);
   });
 }
 /* ведущему: кем Сарр хочет быть и верят ли ему */

@@ -270,9 +270,16 @@ function axisTip(C, a, side) {
   if (side !== 'm' || n >= TRAIT_AT) d.append(el('p', '', t[3] + '. ' + t[4] + '.'));
   const L = side === 'm' ? C.log.filter(z => z.axis === a.id).slice(-3).reverse() : []; if (L.length) { const o = el('ul'); L.forEach(z => { const li = el('li'); li.append(el('span', '', z.why), el('em', '', (z.d < 0 ? '← ' : '') + Math.abs(z.d) + (z.d > 0 ? ' →' : ''))); o.append(li); }); d.append(o); } return d;
 }
+/* «Характер» из двух частей: каким Сарр стал по поступкам и кем хочет казаться. Одно тянет за собой другое */
+let charTab = 'axes';
 function viewChar(v) {
+  const nav = el('nav', 'subtabs two'), I = imageNow(); v.append(nav); [['axes', 'Каким вы стали', 'law'], ['image', 'Образ', 'seat']].forEach(([k, t, ic]) => { const b = el('button', k === charTab ? 'on' : ''); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', t)); if (k === 'image' && I.ask) b.append(el('em', '', '1')); b.onclick = () => { charTab = k; imageSwap = false; renderLand(); $('#landv').scrollTop = 0; }; nav.append(b); });
+  (charTab === 'image' ? viewSelf : viewAxes)(v);
+}
+function viewAxes(v) {
   const C = charNow(), w = el('div', 'h-wrap'), l = el('aside', 'h-man'), r = el('div'); w.append(l, r); v.append(w);
   l.append(framed('sarr', 'Измаил Сарр', 'xl'), el('b', 'h-name', 'Измаил Сарр'));
+  const G = imageOf(imageNow().id), want = {}; if (G) { G.axes.forEach(([a, q]) => { want[a] = q; }); const n = imageFaith(G, imageNow()), b = el('button', 'h-img'), t = el('span'); b.type = 'button'; t.append(el('small', '', 'Ваш образ'), el('b', '', G.t), el('em', '', faithWord(n) + ', ' + n + '%')); b.append(picEl(G.pic), t); b.onclick = () => { charTab = 'image'; renderLand(); }; l.append(b); }
   C.nick.slice().reverse().forEach(n => { const d = el('div', 'h-nick'); d.append(el('b', '', '«' + n.name + '»'), el('small', '', n.by), el('p', '', n.why)); l.append(d); });
   const T = AXES.filter(a => poleOf(charV(C, a.id))).sort((a, b) => Math.abs(charV(C, b.id)) - Math.abs(charV(C, a.id)));
   if (T.length) { const g = el('div', 'h-traits'); T.forEach(a => { const x = charV(C, a.id), t = a[poleOf(x)], d = el('div', 'h-trait'), c = el('span', 'h-tt'); c.append(el('b', '', (Math.abs(x) >= TRAIT_STRONG ? 'Очень ' : '') + (Math.abs(x) >= TRAIT_STRONG ? t[0].toLowerCase() : t[0])), effRow(axisBonus(a, x))); d.append(picEl(t[1]), c); g.append(d); }); r.append(g); }
@@ -281,6 +288,6 @@ function viewChar(v) {
     const x = charV(C, a.id), p = poleOf(x), d = el('div', 'h-axis' + (i > 4 ? ' up' : '')), row = el('div', 'h-row'), line = el('button', 'h-line' + (p ? ' got' : '')), f = el('i', 'h-fill'), k = el('i', 'h-knob');
     f.style.left = Math.min(50, 50 + x / 2) + '%'; f.style.width = Math.abs(x) / 2 + '%'; k.style.left = 50 + x / 2 + '%'; line.append(el('i', 'h-tk m'), el('i', 'h-ghost'), f, k); line.setAttribute('aria-label', a.a[0] + ' или ' + a.b[0].toLowerCase());
     const zone = (b, side) => { b.type = 'button'; const show = () => { if (shown && shown.row === row && shown.side === side) return; hide(); const tip = axisTip(C, a, side); shown = { row, side, tip }; row.classList.add('s' + side); d.append(tip); if (innerWidth < 1200) tip.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; b.onpointerenter = e => { if (e.pointerType === 'mouse') show(); }; b.onfocus = show; b.onblur = hide; b.onclick = show; return b; };
-    row.append(zone(el('button', 'h-pole' + (p === 'a' ? ' got' : ''), a.a[0]), 'a'), zone(line, 'm'), zone(el('button', 'h-pole r' + (p === 'b' ? ' got' : ''), a.b[0]), 'b')); d.onpointerleave = e => { if (e.pointerType === 'mouse') hide(); }; d.append(row); box.append(d);
+    row.append(zone(el('button', 'h-pole' + (p === 'a' ? ' got' : ''), a.a[0]), 'a'), zone(line, 'm'), zone(el('button', 'h-pole r' + (p === 'b' ? ' got' : ''), a.b[0]), 'b')); d.onpointerleave = e => { if (e.pointerType === 'mouse') hide(); }; if (want[a.id]) row.children[want[a.id] === 'a' ? 0 : 2].append(el('small', 'h-want', 'Этого ждут от вас')); d.append(row); box.append(d);
   });
 }

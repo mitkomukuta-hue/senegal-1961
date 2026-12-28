@@ -17,7 +17,7 @@ function choiceBtn(o, n, go) {
   const b = el('button', 'evopt'), t = el('span', 'ev-t'); b.type = 'button'; if (n) b.append(el('i', '', String(n))); t.append(el('b', '', o.label));
   if (o.x || hasFx(o)) {
     const m = el('span', 'ev-more'), w = el('span', 'ev-in'); if (o.x) w.append(el('span', 'ev-x', o.x));
-    if (hasFx(o)) { const e = effRow(o.fx || {}); (o.tags || []).forEach(g => e.append(el('span', g[1] > 0 ? 'up' : 'dn', g[0]))); w.append(e); } m.append(w); t.append(m);
+    if (hasFx(o)) { const e = effRow(o.fx || {}); (o.tags || []).forEach(g => e.append(el('span', g[1] > 0 ? 'up' : g[1] < 0 ? 'dn' : 'nt', g[0]))); w.append(e); } m.append(w); t.append(m);
   }
   b.append(t); b.onclick = go; return b;
 }

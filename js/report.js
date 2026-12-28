@@ -34,7 +34,7 @@ function turnReport(B, r, ord, at) {
   if (dm || pl.length) add('treasury', 'Ваши тайные деньги', pl.join('. '), dm ? (dm > 0 ? '+' : '−') + String(Math.abs(dm)).replace('.', ',') + ' млн' : '', { cab: 'purse' });
   /* характер и образ */
   const H = charNow().log.filter(l => l.at === at); if (H.length) add('people', 'Что говорят о вашем характере', H.map(l => { const A = axisOf(l.axis); return l.why.replace(/([^.!?])$/, '$1') + ' (вы стали: ' + A[l.d < 0 ? 'a' : 'b'][0].toLowerCase() + ')'; }).join('. ') + '.', '', { cab: 'char' });
-  const I = K.image || {}, il = (I.log || []).filter(l => l.at === at)[0]; if (il) add('seat', 'Верят ли вашему образу', il.why, (il.d > 0 ? '+' : '−') + Math.abs(il.d) + '%', { cab: 'self' });
+  const I = K.image || {}, il = (I.log || []).filter(l => l.at === at)[0]; if (il) add('seat', 'Верят ли вашему образу', il.why, (il.d > 0 ? '+' : '−') + Math.abs(il.d) + '%', { cab: 'char', sub: 'image' });
   /* дела страны, законы, назначения */
   (K.closed || []).filter(c => c.at === at).forEach(c => add('law', c.title, c.result, 'решено', { tab: 'sit' }));
   (K.courses || []).filter(c => c.upd === at).slice(0, 6).forEach(c => add('law', c.title, c.note, c.status, { course: c.id }));
@@ -48,7 +48,7 @@ function turnReport(B, r, ord, at) {
 
 /* ---------- экран ---------- */
 function repGo(g) {
-  if (g.cab) { openLand(true, 'cab'); if (g.cab === 'goals') { if (g.goal != null) openGoal(g.goal); } else { cabTab = g.cab; if (g.seat) seatOpen = g.seat; renderLand(); } }
+  if (g.cab) { openLand(true, 'cab'); if (g.cab === 'goals') { if (g.goal != null) openGoal(g.goal); } else { cabTab = g.cab; if (g.cab === 'char') charTab = g.sub || 'axes'; if (g.seat) seatOpen = g.seat; renderLand(); } }
   else if (g.course) { openTab('sit'); openCase(g.course); } else if (g.tab) openTab(g.tab); else if (g.land) openLand(true, 'st:' + g.land); else if (g.map) { openChat(false); MapView.focus(-14.4, 14.4, 60); }
 }
 const repHead = t => el('h6', 'dkh', t);
