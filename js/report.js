@@ -79,12 +79,17 @@ function mailTake(L, from, at) {
 }
 function mailRow(m) {
   const b = el('button', 'mail' + (m.letterRead ? '' : ' new')), id = m.npc || npcIdByName(m.letter.from), t = el('div'), i = el('span', 'mail-i'); b.type = 'button'; i.innerHTML = Ic('courier');
-  t.append(el('b', '', m.letter.from), el('span', '', m.about || m.letter.text.replace(/\s+/g, ' ').replace(/^[^.!?,]{0,40}[.!,]\s*/, '').slice(0, 90) + '…')); b.append(id && portraitFor(id) ? framed(id, m.letter.from, 'sm') : i, t, el('em', '', m.answer ? 'вы ответили' : m.letterRead ? fmtDate(m.time).replace(/ \d{4}$/, '') : 'новое')); b.onclick = () => openLetter(m); return b;
+  t.append(el('b', '', m.letter.from), el('span', '', m.about || m.letter.text.replace(/\s+/g, ' ').replace(/^[^.!?,]{0,40}[.!,]\s*/, '').slice(0, 90) + '…')); b.append(id && portraitFor(id) ? framed(id, m.letter.from, 'sm') : i, t, el('em', '', m.answer ? 'вы ответили' : m.letterRead ? 'ждёт ответа' : 'новое')); b.onclick = () => openLetter(m); return b;
+}
+/* человек написал сам, и Сарр ещё не ответил */
+const waiting = () => { const L = []; S.chat.forEach(m => { if (m.kind === 'npc' && m.first && m.thr && aliveNpc(m.thr) && threadOf(m.thr).filter(q => q.kind !== 'sys').slice(-1)[0] === m) L.push(m); }); return L; };
+function sayRow(m) {
+  const fresh = chatUnread(m.thr) > 0, b = el('button', 'mail' + (fresh ? ' new' : '')), t = el('div'); b.type = 'button'; t.append(el('b', '', m.who), el('span', '', m.text)); b.append(framed(m.thr, m.who, 'sm'), t, el('em', '', fresh ? 'новое' : 'ждёт ответа')); b.onclick = () => talkTo(m.thr); return b;
 }
 function mailBox(ask) {
-  const skip = ask && letterFor(ask), L = allMail().filter(m => m !== skip), fresh = L.filter(m => !m.letterRead), show = fresh.concat(L.filter(m => m.letterRead && m.time > addDays(S.clock, -3))).slice(0, 5); if (!L.length) return null;
-  const s = el('section', 'mailbox'); s.append(repHead('Письма')); show.forEach(m => s.append(mailRow(m)));
-  if (L.length > show.length) { const a = el('button', 'mail-all', 'Все письма: ' + L.length); a.type = 'button'; a.onclick = openMail; s.append(a); } return s;
+  const skip = ask && letterFor(ask), all = allMail(), near = m => m.time > addDays(S.clock, -10), L = all.filter(m => m !== skip && (!m.letterRead || !m.answer && near(m))), W = waiting().filter(near), rows = L.map(m => [m.time, () => mailRow(m)]).concat(W.map(m => [m.time, () => sayRow(m)])).sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).slice(0, 6);
+  if (!rows.length && !all.length) return null; const s = el('section', 'mailbox'); s.append(repHead('Вам пишут')); rows.forEach(r => s.append(r[1]()));
+  const old = all.length - L.length - (skip ? 1 : 0); if (old > 0 || !rows.length) { const a = el('button', 'mail-all', 'Все письма: ' + all.length); a.type = 'button'; a.onclick = openMail; s.append(a); } return s;
 }
 const addDays = (t, n) => new Date(Date.parse(t) + n * 864e5).toISOString();
 function openMail() { openWin(box => { box.append(winHead('Письма')); const b = el('div', 'wb maillist'); allMail().forEach(m => b.append(mailRow(m))); box.append(b); }); }

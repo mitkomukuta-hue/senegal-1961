@@ -450,16 +450,20 @@ const NPC_RULES = `Ты ведёшь людей в политико-военно
 Правитель видит не всё: seen_as = HIDDEN (никто не узнал), RUMOR (слух), REPORT (доложили). Учитывай длину периода: за час человек успевает немного, и до штаба доходит только то, о чём правда успели доложить; обычные дела — HIDDEN. Сколько людей действует и насколько крупно — по реальному времени периода: за минуты или час большинство просто продолжает начатое (таких не включай в список или пиши одно короткое продолжение), за день — несколько заметных шагов, за неделю — больше. Не выдумывай кучу дел за минуту. Бывают и долгие процессы, где даже за неделю заметных сдвигов нет — это нормально. Начатое продолжается из хода в ход: шаг за шагом складывается в крупное. Для RUMOR и REPORT — текст донесения так, как его услышит штаб, и от кого.
 Люди с пометкой второй_ряд живут своей обычной жизнью: включай их в ответ, только когда они сделали что-то важное или прямо замешаны в событиях хода; чаще всего это один-два человека или никто.
 У каждого есть план (план: 2–4 шага к его целям). Он идёт по нему из хода в ход, но меняет его, когда меняется обстановка: новый план пиши в поле plan, только если план появился или изменился. Память человека (память) — что он помнит; важное из этого хода, что он запомнит надолго (обида, обещание, услуга, увиденное), пиши в remember. Если в карточке сжать_память = true — верни memory_old: всю память в общих чертах, до 600 знаков, ничего важного не терять. Если у человека нет манеры_речи — задай её один раз в voice (как говорит: язык, тон, обороты, 1 предложение).
+Люди сами пишут Сарру, не дожидаясь, пока он обратится к ним: министр просит решить дело, военный спорит с приказом, друг предупреждает, союзник напоминает об обещании, посол зовёт на разговор, противник предлагает сделку или угрожает. Такое личное сообщение — поле say: 1–4 живых предложения от первого лица, в манере этого человека, с понятным делом и вопросом или просьбой, на которую можно ответить. Пишут, когда есть повод: за день обычно один-двое, за неделю двое-четверо, за час часто никто; пишут разные люди, а не одни и те же. Если человек написал сам, report оставь пустым. В поле переписка видно ваш прежний разговор: продолжай его, не повторяй. ждёт_ответа — Сарр прочёл и промолчал: человек не пишет то же самое снова, а действует сам, обижается или меняет решение.
 Если поступок меняет войну, укажи war: "attack" (части пошли вперёд), "hold" (отход, оборона, отказ наступать), "mutiny" (часть вышла из подчинения), иначе null. Если меняет показатели правительства — сдвиги metrics (treasury, support, stability, army, каждый от -6 до 6).
 ФОРМАТ — только JSON:
-{"npcs":[{"id":"id из списка","time":"ГГГГ-ММ-ДД ЧЧ:ММ, когда это стало известно (внутри периода)","did":"что сделал, 1 предложение","why":"зачем, коротко","seen_as":"HIDDEN|RUMOR|REPORT","report":"текст донесения или пустая строка","from":"кто доложил","war":null,"metrics":{},"plan":["шаг", "..."] или не писать,"remember":"что запомнил надолго или пусто","memory_old":"только если просили сжать","voice":"только если манеры ещё нет","attitude":"новое отношение к правителю, если изменилось, иначе пустая строка"}]}`;
+{"npcs":[{"id":"id из списка","time":"ГГГГ-ММ-ДД ЧЧ:ММ, когда это стало известно (внутри периода)","did":"что сделал, 1 предложение","why":"зачем, коротко","seen_as":"HIDDEN|RUMOR|REPORT","report":"текст донесения или пустая строка","from":"кто доложил","say":"личное сообщение Сарру от этого человека или не писать","war":null,"metrics":{},"plan":["шаг", "..."] или не писать,"remember":"что запомнил надолго или пусто","memory_old":"только если просили сжать","voice":"только если манеры ещё нет","attitude":"новое отношение к правителю, если изменилось, иначе пустая строка"}]}`;
 
+/* последние слова личного разговора и ждёт ли человек ответа */
+const talkCtx = id => { const L = threadOf(id).filter(m => m.kind !== 'sys').slice(-4); return L.length ? L.map(m => (m.kind === 'me' ? 'Сарр: ' : 'он сам: ') + str(m.text, 220)) : undefined; };
+const waitsFor = id => { const m = threadOf(id).filter(m => m.kind !== 'sys').slice(-1)[0]; return !!(m && m.kind === 'npc' && m.first); };
 function npcCtx(fromISO, toISO) {
   const N = S.world_truth.npcs || {}, out = {};
   Object.keys(N).forEach(id => {
     const n = N[id]; if (!n || n.alive === false || n.status === 'мёртв') return;
     if (id === 'sekou_ba' && S.hidden_world && S.hidden_world.lunite.head.alive === false) return;   /* убит, но Сарр ещё не знает */
-    out[id] = { имя: n.name, роль: n.role, фракция: n.faction, где: n.location, цели: n.goals, страхи: n.fears, нити: n.threads, ресурсы: n.resources, готовность_предать: n.betrayal_readiness, отношение_к_правителю: n.attitude_to_sarr, последнее: n.last_action, недавно: (n.log || []).slice(-4).map(x => x.what), план: n.plan || null, манера_речи: n.voice || null, память: [].concat(n.memory_old ? ['давнее: ' + n.memory_old] : [], (n.memory || []).map(x => fmtDate(x.t) + ': ' + x.text)), сжать_память: (n.memory || []).length > 20 || undefined, второй_ряд: n.second || undefined };
+    out[id] = { имя: n.name, роль: n.role, фракция: n.faction, где: n.location, цели: n.goals, страхи: n.fears, нити: n.threads, ресурсы: n.resources, готовность_предать: n.betrayal_readiness, отношение_к_правителю: n.attitude_to_sarr, последнее: n.last_action, недавно: (n.log || []).slice(-4).map(x => x.what), план: n.plan || null, манера_речи: n.voice || null, память: [].concat(n.memory_old ? ['давнее: ' + n.memory_old] : [], (n.memory || []).map(x => fmtDate(x.t) + ': ' + x.text)), сжать_память: (n.memory || []).length > 20 || undefined, второй_ряд: n.second || undefined, переписка: talkCtx(id), ждёт_ответа: waitsFor(id) || undefined };
   });
   const lastOrders = (S.orders_log || []).slice(-6).map(o => fmtDate(o.t) + ': ' + o.text);
   const silentTurns = (() => { let k = 0; for (let i = S.chat.length - 1; i >= 0 && k < 999; i--) { const m = S.chat[i]; if (m.kind === 'me') break; if (m.kind === 'sum') k++; } return k; })();
@@ -476,9 +480,10 @@ function npcCtx(fromISO, toISO) {
 async function aiNPCs(fromISO, toISO) {
   return callAI(NPC_RULES + '\n\nОБСТАНОВКА (JSON):\n' + npcCtx(fromISO, toISO) + '\n\nЧто сделал каждый? Верни JSON.', shortStep(toISO) ? 'low' : null, shortStep(toISO) ? 'short' : 'long');
 }
+const id0 = (a, N) => N[a.id] ? a.id : npcResolve(N, a.id, {});
 /* применение: журнал персонажа, донесения, флаги для механики фронта, сдвиги показателей */
 function applyNPCs(res, toISO, flags) {
-  const N = S.world_truth.npcs || {}, out = { dispatches: [], war: [] };
+  const N = S.world_truth.npcs || {}, out = { dispatches: [], war: [], says: [] };
   (res && Array.isArray(res.npcs) ? res.npcs : []).slice(0, 20).forEach(a => {
     const n = a && typeof a.id === 'string' && N[N[a.id] ? a.id : (npcResolve(N, a.id, {}) || '')]; if (!n || !a.did) return;
     const what = String(a.did).slice(0, 240);
@@ -495,6 +500,7 @@ function applyNPCs(res, toISO, flags) {
     else if (a.war === 'hold') flags.defend = true;
     else if (a.war === 'mutiny') { const M = S.world_truth.metrics; M.army = Math.max(0, M.army - 6); M.stability = Math.max(0, M.stability - 4); }
     if (a.metrics && typeof a.metrics === 'object') { const M = S.world_truth.metrics; ['treasury', 'support', 'stability', 'army'].forEach(k => { const v = +a.metrics[k]; if (isFinite(v) && v) M[k] = Math.max(0, Math.min(k === 'treasury' ? 999 : 100, M[k] + Math.max(-6, Math.min(6, v)))); }); }
+    if (a.say && String(a.say).trim().length > 5 && out.says.length < 5 && id0(a, N) !== 'sarr') out.says.push({ id: id0(a, N), text: str(a.say, 700), time: a.time });
     if ((a.seen_as === 'REPORT' || a.seen_as === 'RUMOR') && a.report) out.dispatches.push({ time: a.time, from: String(a.from || (a.seen_as === 'RUMOR' ? 'Слухи' : n.name)).slice(0, 80), channel: a.seen_as === 'RUMOR' ? 'слух' : 'донесение', rel: a.seen_as === 'RUMOR' ? 'не проверено' : 'доложено', text: String(a.report).slice(0, 500), npc: a.id });
   });
   return out;

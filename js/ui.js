@@ -1088,6 +1088,8 @@ async function advance() {
     });
     (mech && mech.dispatches || []).forEach(d => pushD({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
     (npcOut && npcOut.dispatches || []).forEach(d => pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
+    /* люди сами пишут Сарру: сообщение ложится в личную переписку */
+    (npcOut && npcOut.says || []).forEach(x => { const n = npcOf(x.id); if (n && aliveNpc(x.id) && !threadOf(x.id).some(m => m.text === x.text)) pushMsg({ kind: 'npc', thr: x.id, who: n.name, text: x.text, first: 1, time: inPeriod(x.time, prevClock, newClock) }); });
     /* войны Сенегала со странами: куда бьют наши и противник в следующий ход (замысел ведущего по приказам игрока) */
     (Array.isArray(r.our_war_ops) ? r.our_war_ops : []).forEach(o => {
       const iw = o && S.world_truth.iwars && S.world_truth.iwars[o.war]; if (!iw || iw.ended || (iw.a !== 'SEN' && iw.b !== 'SEN')) return;
