@@ -36,16 +36,16 @@ body.map-narrow #mapwrap{right:calc(var(--chatw) + 32px)}
 html.mst-8 #mapwrap{background:#151b29}
 html.mst-8 #map.style-color .ocean{fill:#182032}
 html.mst-8 #map .fogstep{fill:#0b0f1b}
-html.mst-8 #map.style-color .cty.far.far{fill:var(--ff,#3d4152)}
-html.mst-8 #map .brd.far{stroke:#121725;stroke-width:1.1px}
-html.mst-8 #map.style-color .cty.far.far.hov,html.mst-8 #map.style-color .cty.far.far.hit:hover{fill:color-mix(in srgb,var(--ff,#3d4152),#efe6d2 16%)}
-html.mst-8 #map.style-color .cty.afr{fill-opacity:.9}
+html.mst-8 #map.style-color .cty.far.far{fill:var(--ff,#8b8f98)}
+html.mst-8 #map .brd.far{stroke:#1b2236;stroke-width:1.1px}
+html.mst-8 #map.style-color .cty.far.far.hov,html.mst-8 #map.style-color .cty.far.far.hit:hover{fill:color-mix(in srgb,var(--ff,#8b8f98),#efe6d2 16%)}
+html.mst-8 #map.style-color .cty.afr{fill-opacity:1}
 html.mst-8 #map.style-color .cty.afr.hit:hover,html.mst-8 #map.style-color .cty.afr.hov{fill-opacity:1}
-html.mst-8 #map .facfill{fill-opacity:1;stroke:rgba(18,22,34,.85)}
-html.mst-8 #map .zone.enfill.enfill,html.mst-8 #map.style-color .zone.enfill.enfill{fill:#a5513c;fill-opacity:.94}
-html.mst-8 #map .zfront{stroke:#efe6d2;stroke-width:1.5px}
+html.mst-8 #map .facfill{fill-opacity:1;stroke:rgba(27,34,54,.7)}html.mst-8 #map .sfr .facfill{stroke:none}
+html.mst-8 #map .zone.enfill.enfill,html.mst-8 #map.style-color .zone.enfill.enfill{fill:#ab4632;fill-opacity:1}
+html.mst-8 #map .zfront,html.mst-8 #map.style-color .afr-f.afr-f .af-line.af-line{stroke:#fff3d6;stroke-width:2.2px}
 /* границы: тёмная прошва и тонкая светлая нить */
-html.mst-8 #map.style-color .brd-case{stroke:#121725;stroke-width:3px;opacity:.9}
+html.mst-8 #map.style-color .brd-case{stroke:#1b2236;stroke-width:2.2px;opacity:.75}
 html.mst-8 #map.style-color .brd.afr{stroke:#d9cfb8;stroke-width:.8px;stroke-opacity:.62}
 html.mst-8 #map.style-color .afr-outline{stroke:#e9dfca;stroke-width:1.1px;stroke-opacity:.72}
 html.mst-8 #map .admb,html.mst-8 #map.ge-wa .admb,html.mst-8 #map.ge-sen .admb,html.mst-8 #map .regb,html.mst-8 #map.ge-wa .regb,html.mst-8 #map.ge-sen .regb,html.mst-8 #map .npb{stroke:#161c2b;stroke-opacity:.5;stroke-width:.7px;stroke-dasharray:none}
@@ -62,7 +62,7 @@ html.mst-8 #map .mk .csym,html.mst-8 #map .ctx.city .csym{fill:#d9cfba;stroke:#1
 html.mst-8 #map .mk .csym.bigsym,html.mst-8 #map .ctx.city .csym.bigsym{fill:#f3ead6}
 /* ткань: то же зерно, что на картинках */
 html.mst-8 #mapwrap::after{content:'';position:absolute;inset:0;pointer-events:none;background:var(--grain);opacity:.16}
-html.mst-8 #mapkey .sw-own{background:#c9983f}html.mst-8 #mapkey .sw-enemy{background:#a5513c}html.mst-8 #mapkey .sw-afront{background:#efe6d2!important}
+html.mst-8 #mapkey .sw-own{background:#d2a03f}html.mst-8 #mapkey .sw-enemy{background:#ab4632}html.mst-8 #mapkey .sw-afront{background:#fff3d6!important}
 
 /* планшет: мигающие ореолы событий заставляли перерисовывать всю карту много раз в секунду */
 html.touch #map .eglow,html.touch #map .clashring,html.touch #map .uroute .rline,html.touch #map .trace .tring,html.touch #map .trace .tbox,html.touch #map .k-clash .spark{animation:none!important}

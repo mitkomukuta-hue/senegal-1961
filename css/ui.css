@@ -90,7 +90,7 @@ button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-vis
 #mapkey{z-index:12;left:14px;top:auto;bottom:14px;width:min(400px,calc(100% - 28px));max-height:calc(100% - var(--top) - var(--barh) - 40px);overflow:auto;border:0;border-radius:0;padding:12px 18px 16px;box-shadow:var(--drop);font:14px/1.4 var(--read)}
 #mapkey h6{font:600 15px var(--head);color:var(--ink);margin:12px 0 4px;letter-spacing:0;text-transform:none}
 #mapkey span{color:var(--text)}#mapkey p{color:var(--dim);font-size:13.5px;margin:2px 0 6px}
-#mapkey .lg{width:26px;height:14px;border:0}#mapkey .sw-own{background:#63633f}#mapkey .sw-enemy{background:#8a553a}#mapkey .sw-afront{height:4px;border:0!important;background:#14181a!important}#mapkey .sw-world{background:#26292c}#mapkey .lg-ev{background:var(--ec);border:1px solid #14181a}
+#mapkey .lg{width:26px;height:14px;border:0}#mapkey .sw-own{background:#63633f}#mapkey .sw-enemy{background:#8a553a}#mapkey .sw-afront{height:4px;border:0!important;background:#f3e6c6!important}#mapkey .sw-world{background:#26292c}#mapkey .lg-ev{background:var(--ec);border:1px solid #14181a}
 #maptip{border-radius:0;padding:8px 12px;background:var(--ink);border:0;border-left:2px solid var(--ochre);color:#cfc6b2;box-shadow:var(--drop);font:14px/1.4 var(--read)}
 #maptip b{font:500 15px var(--lab);color:var(--cream)}#maptip div{color:#cfc6b2}
 #maptip .thint{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:#a59b86}

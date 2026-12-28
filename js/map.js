@@ -2360,7 +2360,7 @@ const MapView = (() => {
       p.style.fill = ov || (st && st[0] === 'independent' && INDEP_COL[iso] ? INDEP_COL[iso] : '');
     });
     /* стиль «1961»: те же цвета, но красками интерфейса; сначала читаем все, потом красим */
-    svg.querySelectorAll('.cty.far[data-iso]').forEach(p => { if (skinOn()) p.style.setProperty('--ff', FAR_TONE[p.getAttribute('data-iso')] || '#3d4152'); else p.style.removeProperty('--ff'); });
+    svg.querySelectorAll('.cty.far[data-iso]').forEach(p => { if (skinOn()) p.style.setProperty('--ff', FAR_TONE[p.getAttribute('data-iso')] || PAINT.ash); else p.style.removeProperty('--ff'); });
     if (skinOn()) { const C = L.map(p => skinTone(getComputedStyle(p).fill)); L.forEach((p, i) => { p.style.fill = C[i]; }); }
   }
   /* новый цвет страны (после победы повстанцев): приглушённый, как у остальных, и как можно дальше от цветов соседей */

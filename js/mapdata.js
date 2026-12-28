@@ -849,18 +849,20 @@ function classifyConflicts(t) {
 }
 
 /* шрифт названий стран на карте: выбирается в настройках, хранится в этом браузере */
-/* ---------- стиль карты «1961»: краски интерфейса ----------
-   Цвет страны сохраняет смысл (французское — синее, британское — розовое, португальское — зелёное),
-   но берётся из тех же красок, что и кнопки: индиго, пальма, охра, латерит, песок, слива.
-   Цвета, которых нет в таблице (новые страны, повстанцы), приводятся к этой гамме расчётом. */
+/* ---------- стиль карты «1961» ----------
+   Политическая карта мира в красках игры: все страны одной яркости, Африка и остальной мир вместе.
+   Привычные цвета сохранены: Британия и её владения розовые, Франция синяя, СССР красный, Португалия зелёная.
+   Охра оставлена одному Сенегалу. Цвета, которых нет в таблицах (новые страны, повстанцы), приводятся к гамме расчётом. */
 const SKIN_MAP = 8;
 const skinOn = () => document.documentElement.classList.contains('mst-' + SKIN_MAP);
+const PAINT = {
+  rose: '#b17078', red: '#a04534', blue: '#4e659a', green: '#5e835f', teal: '#4d7c7b', sand: '#ad9b76', wheat: '#9f8750', plum: '#796186',
+  brown: '#855f47', olive: '#7b7e4a', slate: '#6b7992', clay: '#af7655', fir: '#406a55', ash: '#85878d'
+};
+/* прежний цвет страны Африки и соседних берегов → краска новой карты */
 const SKIN_COL = {
-  d6c25a: '#c9983f', c27f8e: '#7b5061', a88d62: '#837457', '9a6a40': '#72543b', d2a24f: '#94753d', a56a8f: '#644a62', d9b98c: '#8c8066', d8c47c: '#958750',
-  '73946f': '#566a5b', '7c5d9e': '#574b77', '4b70b8': '#3d4d7a', '5fa06a': '#43685a', e0c040: '#8b7a3a', '9d81ba': '#5c5478', c27a5e: '#805844', '5f9c6a': '#476c5c',
-  e0a648: '#967038', '5f8d40': '#5c6a40', '9c72b3': '#5f4b6e', c1b252: '#82784a', '6ca29c': '#4a6c6c', '3f8c5b': '#3a5f4f', '7f86c9': '#4e5880', '8a6a3a': '#675134',
-  '5c91b2': '#44667e', a2b262: '#6a744b', '6c82b8': '#455a7d', d2b03c: '#87763b', '3f8048': '#2f544f', cb8c3e: '#8b663b', dcaa6a: '#927650', b27cb2: '#6b5270',
-  '2f6e48': '#385a4c', '5ca2ca': '#466c84', c6ac40: '#80723f', '8fae5a': '#647249', '5f9fd0': '#48698a', b9925a: '#7e684b', '6aa06a': '#4c6751', b45c4c: '#764c42', c7a0d8: '#706283', a86a8a: '#664b5c'
+  d6c25a: '#d2a03f', b27cb2: '#8a6a86', c27f8e: PAINT.rose, '4b70b8': PAINT.blue, '3f8048': PAINT.fir, e0c040: '#949152', '3f8c5b': '#4e835b',
+  a88d62: PAINT.sand, '9a6a40': PAINT.brown, d2a24f: '#a08e5b', e0a648: PAINT.clay, cb8c3e: '#9f734e', dcaa6a: '#a89171', d9b98c: '#947d63', d8c47c: '#aea06e', d2b03c: '#898349', c6ac40: '#90884d'
 };
 const skinMemo = {};
 function skinTone(c) {
@@ -868,21 +870,28 @@ function skinTone(c) {
   if (SKIN_COL[h]) return SKIN_COL[h]; if (skinMemo[h]) return skinMemo[h];
   let [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
   let H = !d ? 40 : mx === r ? ((g - b) / d + 6) % 6 * 60 : mx === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60, S = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-  S = Math.min(.36, .1 + S * .42); const L = .25 + l * .22, f = n => { const k = (n + H / 30) % 12; return Math.round(255 * (L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  S = Math.min(H > 200 && H < 330 ? .22 : .3, .05 + S * .55); const L = Math.max(.32, Math.min(.52, .1 + l * .68)), f = n => { const k = (n + H / 30) % 12; return Math.round(255 * (L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
   return skinMemo[h] = '#' + f(0) + f(8) + f(4);
 }
 const mapTone = c => skinOn() ? skinTone(c) : c;
-/* страны вне Африки: шесть тех же красок, но темнее, чтобы Африка оставалась главной; у соседей краски разные */
-const FAR_COL = ['#51402f', '#33473f', '#574b2f', '#33405f', '#4a3a4c', '#3d4152'];
-const FAR_OF = [
-  'BEL BHS BRN CHN CRI IDN IRQ JAM KOR PER POL SRB SWE THA TWN URY',
-  'AUS BOL CZE ECU ISL LKA LUX NLD NOR PAK PAN PNG TUR VNM VUT',
-  'AFG AUT BLZ BRA HND IRL KAS LAO MNG NCL NPL PRI PRK ROU SLB',
-  'ALB ARG BGR CHE FJI GUY HTI HUN IND KHM KWT MYS PHL SGS USA',
-  'BGD BTN CAN COL CYP DEU DOM FIN FLK GTM IRN NIC NZL PRY SUR',
-  'CHL CUB DDR DNK GRC GRL JPN MEX MMR RUS SLV SYR TLS TTO VEN'
-];
-const FAR_TONE = {}; FAR_OF.forEach((l, i) => l.split(' ').forEach(iso => { FAR_TONE[iso] = FAR_COL[i]; }));
+/* страны вне Африки. Владения красятся как метрополия, у соседей краски разные */
+const FAR_OF = {
+  rose: 'BLZ GUY BHS JAM TTO BRN SGS FLK SLB FJI KWT',
+  red: 'RUS',
+  blue: 'NCL VUT',
+  green: 'USA PRI IRL HUN PAK VNM URY',
+  teal: 'MNG SWE GRC IDN COL NIC SYR',
+  sand: 'BEL POL ISL IRN KHM CHL HTI',
+  wheat: 'GRL DNK CHN ROU CUB LUX CRI ALB',
+  plum: 'BGR IND JPN AUT PER HND',
+  brown: 'DDR TUR MMR BOL NZL DOM SLV KAS',
+  olive: 'BRA AUS PNG FIN LAO',
+  slate: 'PRK DEU ARG SRB THA AFG PHL MEX PAN',
+  clay: 'PRY CHE BTN CAN NLD SUR CZE LKA IRQ KOR VEN MYS',
+  fir: 'NPL TLS BGD GTM CYP TWN',
+  ash: 'NOR ECU'
+};
+const FAR_TONE = {}; Object.keys(FAR_OF).forEach(k => FAR_OF[k].split(' ').forEach(iso => { FAR_TONE[iso] = PAINT[k]; }));
 
 const MAP_FONTS = {
   cormorant: { name: 'Cormorant Garamond — классический атлас', css: '"Cormorant Garamond", Georgia, serif', w: 700 },

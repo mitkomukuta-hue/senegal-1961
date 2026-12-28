@@ -845,7 +845,7 @@ body.chat-open #chatTab{transform:translateX(100%)}
 #railBtn[aria-pressed="true"]{color:#e0d5b4;border-color:#6b6040}
 #map:not(.rail-on) .L-net{display:none!important}
 #map:not(.sit-on) .river{stroke-opacity:.6}
-#map.style-color .afr-f.afr-f .af-line.af-line{stroke:#1b1d1f;stroke-width:1.4px}
+#map.style-color .afr-f.afr-f .af-line.af-line{stroke:#f3e6c6;stroke-width:1.8px}
 
 /* ==== обновление по ТЗ: палитра, слои, сущности ==== */
 /* мягкая полупрозрачная заливка */
@@ -950,7 +950,7 @@ body.chat-open #chatTab{transform:translateX(100%)}
 #map .crisis .eglow{fill:rgba(255,176,46,.18)}
 /* подпись стороны с территорией — как подпись страны, чуть мельче */
 #map .lb-cty.lb-fac{font-style:normal;font-weight:600}
-#map .zfront{fill:none;stroke:#1b1d1f;stroke-width:1.5px;stroke-linejoin:round;pointer-events:none}
+#map .zfront{fill:none;stroke:#f3e6c6;stroke-width:1.8px;stroke-linejoin:round;pointer-events:none}
 /* ===== Единый стандарт границ регионов (эталон — Верхняя Вольта: .admb 0.75px) ===== */
 #map .admb,#map.ge-wa .admb,#map.ge-sen .admb,#map .regb,#map.ge-wa .regb,#map.ge-sen .regb{stroke:rgba(18,20,22,.62);stroke-width:.75px;stroke-dasharray:none;fill:none}
 /* Сенегал: без второй обводки областей и без отдельного светлого контура страны */
