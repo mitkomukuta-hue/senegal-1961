@@ -849,6 +849,30 @@ function classifyConflicts(t) {
 }
 
 /* шрифт названий стран на карте: выбирается в настройках, хранится в этом браузере */
+/* ---------- стиль карты «1961»: краски интерфейса ----------
+   Цвет страны сохраняет смысл (французское — синее, британское — розовое, португальское — зелёное),
+   но берётся из тех же красок, что и кнопки: индиго, пальма, охра, латерит, песок, слива.
+   Цвета, которых нет в таблице (новые страны, повстанцы), приводятся к этой гамме расчётом. */
+const SKIN_MAP = 8;
+const skinOn = () => document.documentElement.classList.contains('mst-' + SKIN_MAP);
+const SKIN_COL = {
+  d6c25a: '#6a8a5f', c27f8e: '#7b5061', a88d62: '#837457', '9a6a40': '#72543b', d2a24f: '#94753d', a56a8f: '#644a62', d9b98c: '#8c8066', d8c47c: '#958750',
+  '73946f': '#566a5b', '7c5d9e': '#574b77', '4b70b8': '#3d4d7a', '5fa06a': '#43685a', e0c040: '#8b7a3a', '9d81ba': '#5c5478', c27a5e: '#805844', '5f9c6a': '#476c5c',
+  e0a648: '#967038', '5f8d40': '#5c6a40', '9c72b3': '#5f4b6e', c1b252: '#82784a', '6ca29c': '#4a6c6c', '3f8c5b': '#3a5f4f', '7f86c9': '#4e5880', '8a6a3a': '#675134',
+  '5c91b2': '#44667e', a2b262: '#6a744b', '6c82b8': '#455a7d', d2b03c: '#87763b', '3f8048': '#2f544f', cb8c3e: '#8b663b', dcaa6a: '#927650', b27cb2: '#6b5270',
+  '2f6e48': '#385a4c', '5ca2ca': '#466c84', c6ac40: '#80723f', '8fae5a': '#647249', '5f9fd0': '#48698a', b9925a: '#7e684b', '6aa06a': '#4c6751', b45c4c: '#764c42', c7a0d8: '#706283', a86a8a: '#664b5c'
+};
+const skinMemo = {};
+function skinTone(c) {
+  const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''), h = m ? [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('') : /^#[0-9a-f]{6}$/i.test(c || '') ? c.slice(1).toLowerCase() : ''; if (!h) return c;
+  if (SKIN_COL[h]) return SKIN_COL[h]; if (skinMemo[h]) return skinMemo[h];
+  let [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let H = !d ? 40 : mx === r ? ((g - b) / d + 6) % 6 * 60 : mx === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60, S = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  S = Math.min(.36, .1 + S * .42); const L = .25 + l * .22, f = n => { const k = (n + H / 30) % 12; return Math.round(255 * (L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return skinMemo[h] = '#' + f(0) + f(8) + f(4);
+}
+const mapTone = c => skinOn() ? skinTone(c) : c;
+
 const MAP_FONTS = {
   cormorant: { name: 'Cormorant Garamond — классический атлас', css: '"Cormorant Garamond", Georgia, serif', w: 700 },
   ptserif: { name: 'PT Serif — строгий с засечками', css: '"PT Serif", Georgia, serif', w: 700 },
@@ -858,5 +882,5 @@ const MAP_FONTS = {
   plex: { name: 'IBM Plex Sans — прежний', css: '"IBM Plex Sans", system-ui, sans-serif', w: 500 }
 };
 let MAP_FONT_K = null;
-function MAP_FONT() { if (MAP_FONT_K == null) { MAP_FONT_K = 'cormorant'; try { MAP_FONT_K = localStorage.getItem('senegal1961_mapfont') || MAP_FONT_K; } catch (e) { } } return MAP_FONTS[MAP_FONT_K] || MAP_FONTS.cormorant; }
+function MAP_FONT() { if (MAP_FONT_K == null) { MAP_FONT_K = skinOn() ? 'oswald' : 'cormorant'; try { MAP_FONT_K = localStorage.getItem('senegal1961_mapfont') || MAP_FONT_K; } catch (e) { } } return MAP_FONTS[MAP_FONT_K] || MAP_FONTS.cormorant; }
 function applyMapFont() { MAP_FONT_K = null; const f = MAP_FONT(); document.documentElement.style.setProperty('--ctyfont', f.css); document.documentElement.style.setProperty('--ctyw', f.w); }

@@ -73,8 +73,9 @@ button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-vis
 .metric .bar i{flex:none;width:7px;height:5px;background:rgba(241,228,199,.16);transition:background .4s}
 .metric .bar i.on{background:var(--ochre)}.metric.hi .bar i.on{background:#6bb083}.metric.lo .bar i.on{background:#e2643f}
 .metric.lo .mv{color:#ffb197}
-#setBtn{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 13px 0;border:0;border-left:1px solid rgba(241,228,199,.14);background:none;color:var(--cream);font:400 12px/1 var(--lab);letter-spacing:.02em;cursor:pointer}
-#setBtn .ic{width:23px;height:23px}#setBtn:hover{background:rgba(241,228,199,.1)}
+#goalBtn,#setBtn{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 13px 0;border:0;border-left:1px solid rgba(241,228,199,.14);background:none;color:var(--cream);font:400 12px/1 var(--lab);letter-spacing:.02em;cursor:pointer}
+#goalBtn .ic,#setBtn .ic{width:23px;height:23px}#goalBtn:hover,#setBtn:hover{background:rgba(241,228,199,.1)}
+#goalBtn{position:relative;min-width:56px}#goalBtn.on{background:var(--field)}#goalBtn b{position:absolute;right:6px;top:5px;min-width:17px;padding:0 4px;border-radius:9px;background:var(--lat2);color:#fff;font:600 11px/17px var(--lab);text-align:center}#goalBtn b:empty{display:none}
 /* дата и время */
 #clock{position:relative;flex:1;justify-content:space-between;align-self:stretch;display:flex;align-items:center;gap:14px;height:auto;margin:0;padding:0 16px 0 18px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font-family:var(--lab);color:var(--cream)}
 #clock #cdate{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:0;margin:0;border:0;background:none;color:var(--cream);font:500 15px/1.2 var(--lab)}
@@ -494,13 +495,13 @@ i.side{font:500 14px/1.3 var(--lab);font-style:normal;color:var(--gc)}
   :root{--railw:66px;--landw:calc(100vw - 66px)}
   .tflag{width:45px;height:30px;margin-right:8px}
   .metric .ml{display:none}.metric{grid-template-columns:22px auto;padding:3px 5px}.metric .mi .ic{width:22px;height:22px}.metric .mv{font-size:15px}.metric .md{display:none}
-  #clock #ctime,#cdate small{display:none}#cdate b{font-size:22px}#setBtn{font-size:0;gap:0;padding:0 10px}
+  #clock #ctime,#cdate small{display:none}#cdate b{font-size:22px}#goalBtn,#setBtn{font-size:0;gap:0;padding:0 10px;min-width:0}
   .ltop{gap:14px}.ltop .frame.xl{--fw:104px;--fh:132px;flex:none}.ltop .frame.xl .flg{width:84px;height:56px}.ltx{min-width:0}.ltx h3{font-size:22px;gap:9px}.ltx h3 .flg{width:36px;height:24px}.ltx b{font-size:18px}.cact,.cact.n3{grid-template-columns:1fr}.cact .cbtn{height:46px}
   :root{--nextx:0px}.ctop{gap:14px}.ctop .frame.xl{--fw:104px;--fh:132px}.cname{font-size:22px}.cft b{font-size:18px}
   #stabs button{font-size:11px}#stabs button b{right:4px;top:4px}#mapmode button{font-size:0;justify-content:center;padding:0}#nextBtn span{font-size:16px}#nextBtn small{font-size:10.5px}
   #timectl{left:auto!important;right:0!important}
   .metric{display:flex!important;flex-direction:column;align-items:center;gap:2px;padding:3px 4px!important;min-width:0}.metric .mi .ic{width:18px!important;height:18px!important}.metric .mv{font-size:12.5px!important;white-space:nowrap}
-  #cdate b{font-size:18px!important}#clock{padding:0 6px!important}
+  #clock #cdate{grid-template-columns:1fr;justify-items:center;text-align:center;font-size:11.5px;row-gap:1px}#cdate b{font-size:19px!important}#clock{padding:0 8px!important}#goalBtn b{right:2px}
   #chat[data-view=talk] #sconv{grid-template-columns:minmax(0,1fr)!important}
   .olddays summary{grid-template-columns:112px minmax(0,1fr)}.olddays .pic{height:92px}.olddays summary b{font-size:16px}
   .odeps{grid-template-columns:repeat(4,minmax(0,1fr))}.odeps button{font-size:12.5px;height:70px}

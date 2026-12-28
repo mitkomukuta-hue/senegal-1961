@@ -119,9 +119,9 @@ async function devSkip(years) {
   await advance();
 }
 const MST_KEY = 'senegal1961_mapstyle';
-const MAP_STYLES = ['Прежний (светлее)', 'Чуть темнее (по умолчанию)', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки'];
+const MAP_STYLES = ['Прежний (светлее)', 'Чуть темнее (по умолчанию)', 'Темнее', 'Ночь: вся карта темнее', 'Глубокий океан', 'Приглушённые цвета', 'Тёплый сумрак', 'Контраст: тёмная заливка, яркие реки', '1961: краски кнопок и меню'];
 const mapStyle = () => { let v = 1; try { const x = localStorage.getItem(MST_KEY); if (x != null && x !== '') v = +x; } catch (e) { } return v >= 0 && v < MAP_STYLES.length ? v : 1; };
-function applyMapStyle() { const c = document.documentElement.classList; for (let i = 1; i < MAP_STYLES.length; i++) c.toggle('mst-' + i, mapStyle() === i); }
+function applyMapStyle() { const c = document.documentElement.classList; for (let i = 1; i < MAP_STYLES.length; i++) c.toggle('mst-' + i, mapStyle() === i); if (typeof applyMapFont === 'function') applyMapFont(); if (GEO_DATA) MapView.restyle(); }
 function openSettings() {
   openWin(box => {
     box.append(winHead('Настройки', 'ход № ' + S.turn + ' · ' + fmtDT(S.clock)));
@@ -791,7 +791,7 @@ function renderGM(v) {
 
 /* staffView: main — разговор (или донесения, если открыт поток 'disp'), people — все люди, orders, sit, world, gm */
 let staffView = 'main';
-const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Политика', me: 'Измаил Сарр', world: 'Газета', gm: 'Ведущий игры' };
+const TAB_TITLE = { desk: 'Донесения', people: 'Люди', orders: 'Приказы', sit: 'Политика', me: 'Цели', world: 'Газета', gm: 'Ведущий игры' };
 function unreadOf(t) {
   const seen = (S.ui.seen || {})[t] || 0;
   if (t === 'world') return S.news_unread || 0;
@@ -803,7 +803,7 @@ function unreadOf(t) {
 }
 function renderStaffTabs() {
   const open = document.body.classList.contains('chat-open');
-  document.querySelectorAll('#stabs button').forEach(b => {
+  document.querySelectorAll('#stabs button,#goalBtn').forEach(b => {
     const t = b.dataset.t, on = open && t === curTab(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     const n = t === 'orders' ? S.pending.length : on ? 0 : unreadOf(t);
     $('b', b).textContent = n ? String(n > 99 ? '99+' : n) : '';
@@ -1334,7 +1334,7 @@ function boot(data) {
   const unscroll = () => { [document.documentElement, document.body].forEach(e => { if (e.scrollLeft || e.scrollTop) { e.scrollLeft = 0; e.scrollTop = 0; } }); if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
   window.addEventListener('scroll', unscroll, true); document.addEventListener('focusin', () => requestAnimationFrame(unscroll));
   $('#setBtn').onclick = openSettings; document.body.classList.toggle('dev', devOn()); if (!devOn()) S.ui.step = 'event'; else if (S.ui.step === 'year') S.ui.step = 'month'; renderTime();
-  document.querySelectorAll('#stabs button').forEach(b => { b.onclick = () => openTab(b.dataset.t, true); });
+  document.querySelectorAll('#stabs button,#goalBtn').forEach(b => { b.onclick = () => openTab(b.dataset.t, true); });
   $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeWin(); });
   $('#chatClose').onclick = () => openChat(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('chat-open') && $('#overlay').hidden && document.activeElement !== $('#chatin')) openChat(false); });

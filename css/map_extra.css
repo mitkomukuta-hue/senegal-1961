@@ -27,3 +27,38 @@ body.map-narrow #mapwrap{right:calc(var(--chatw) + 32px)}
 #map .lb-mk.l-cap:not(.dim){fill:#ddd8c8}
 #map .xing.xdead .xx{fill:none;stroke:#d0503c;stroke-width:2px;stroke-linecap:round;paint-order:stroke}
 #map .lb-mk.l-small.l-xing{font-size:10px;font-weight:600;fill:#d9d6cb;stroke:#14181a;stroke-width:3.2px;letter-spacing:.2px}
+
+/* ============================================================
+   Стиль карты «1961» (mst-8): карта теми же красками, что кнопки и меню.
+   Море — ткань панелей, свои — пальма, противник — латерит, подписи и линии —
+   кремовые, охра — только столица и выбранное. Цвета стран — skinTone в mapdata.js.
+   ============================================================ */
+html.mst-8 #mapwrap{background:#151b29}
+html.mst-8 #map.style-color .ocean{fill:#182032}
+html.mst-8 #map .fogstep{fill:#0b0f1b}
+html.mst-8 #map.style-color .cty.far.far{fill:#2a3040}
+html.mst-8 #map.style-color .cty.far.far.hov,html.mst-8 #map.style-color .cty.far.far.hit:hover{fill:#363e52}
+html.mst-8 #map.style-color .cty.afr{fill-opacity:.9}
+html.mst-8 #map.style-color .cty.afr.hit:hover,html.mst-8 #map.style-color .cty.afr.hov{fill-opacity:1}
+html.mst-8 #map .facfill{fill-opacity:1;stroke:rgba(18,22,34,.85)}
+html.mst-8 #map .zone.enfill.enfill,html.mst-8 #map.style-color .zone.enfill.enfill{fill:#a5513c;fill-opacity:.94}
+html.mst-8 #map .zfront{stroke:#efe6d2;stroke-width:1.5px}
+/* границы: тёмная прошва и тонкая светлая нить */
+html.mst-8 #map.style-color .brd-case{stroke:#121725;stroke-width:3px;opacity:.9}
+html.mst-8 #map.style-color .brd.afr{stroke:#d9cfb8;stroke-width:.8px;stroke-opacity:.62}
+html.mst-8 #map.style-color .afr-outline{stroke:#e9dfca;stroke-width:1.1px;stroke-opacity:.72}
+html.mst-8 #map .admb,html.mst-8 #map.ge-wa .admb,html.mst-8 #map.ge-sen .admb,html.mst-8 #map .regb,html.mst-8 #map.ge-wa .regb,html.mst-8 #map.ge-sen .regb,html.mst-8 #map .npb{stroke:#161c2b;stroke-opacity:.5;stroke-width:.7px;stroke-dasharray:none}
+html.mst-8 #map .hovline{stroke:#dba94f;stroke-width:1.6px;stroke-opacity:1}
+/* вода и рельеф */
+html.mst-8 #map.style-color .river{stroke:#7f9bb0;stroke-opacity:.62}
+html.mst-8 #map.style-color .lake{fill:#2c3d56;stroke:#7f9bb0;fill-opacity:1}
+html.mst-8 #map .rg-m,html.mst-8 #map .rg-h{stroke:#1a1d28;opacity:.42}html.mst-8 #map .rg-d{stroke:#efe0bd;opacity:.24}
+/* подписи и города */
+html.mst-8 #map.style-color .lb-cty{fill:#f3ead6;stroke:rgba(20,25,38,.78);stroke-width:3px}
+html.mst-8 #map .lb.l-big,html.mst-8 #map .lb.l-cap,html.mst-8 #map .lb.l-small,html.mst-8 #map .lb-mk{stroke:rgba(18,23,36,.86)}
+html.mst-8 #map .lb-mk.l-big:not(.dim),html.mst-8 #map .lb-mk.l-small:not(.dim){fill:#e6dcc7}html.mst-8 #map .lb-mk.l-cap:not(.dim){fill:#f3ead6}
+html.mst-8 #map .mk .csym,html.mst-8 #map .ctx.city .csym{fill:#d9cfba;stroke:#151b29}html.mst-8 #map .mk .csym.ring,html.mst-8 #map .ctx.city .csym.ring{fill:#1b2130;stroke:#efe6d2}
+html.mst-8 #map .mk .csym.bigsym,html.mst-8 #map .ctx.city .csym.bigsym{fill:#f3ead6}
+/* ткань: то же зерно, что на картинках */
+html.mst-8 #mapwrap::after{content:'';position:absolute;inset:0;pointer-events:none;background:var(--grain);opacity:.16}
+html.mst-8 #mapkey .sw-own{background:#6a8a5f}html.mst-8 #mapkey .sw-enemy{background:#a5513c}html.mst-8 #mapkey .sw-afront{background:#efe6d2!important}

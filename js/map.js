@@ -2254,7 +2254,7 @@ const MapView = (() => {
         /* район без удерживаемой территории (партизанская зона) — не заливка, а маркер кризиса (см. renderContext);
            подопечная территория — полноценная территория в цвет управляющей державы */
         if (z[2] !== 'trust') return;
-        const el = sv('path', { d, class: 'facfill', fill: FAC_COL.GBR }, host);
+        const el = sv('path', { d, class: 'facfill', fill: mapTone(FAC_COL.GBR) }, host);
         bindHit(el, 'faction', R.id + '|trust', () => ({ t: z[1], l: [(R.sides.trust || '') + ' · ' + R.title, 'на ' + fmtDate(sitT)] }));
       });
       (R.points || []).forEach(q => { if (activeAt(q[5], q[6])) { kindsOn.add(q[3]); if (!anchor.length) anchor.push([q[1], q[2]]); } });
@@ -2276,7 +2276,7 @@ const MapView = (() => {
         /* территория стороны — как у страны: полупрозрачная заливка своим цветом; партизанский район без линии фронта — только маркер кризиса */
         /* гражданская война и объединённые очаги — полноценная заливка цветом стороны; внешняя оккупация — только редкая штриховка цветом оккупанта */
         const cc = ccOf(R, f), solid = cc.cls === 'civil_war' || cc.cls === 'union', col = factionColor(R.id, f);
-        const fill = sv('path', { d, class: solid ? 'facfill' : 'sz nos', fill: solid ? col : 'transparent' }, g);
+        const fill = sv('path', { d, class: solid ? 'facfill' : 'sz nos', fill: solid ? mapTone(col) : 'transparent' }, g);
         if (cc.cls === 'annexed') {
           /* присоединено по договору: сплошной цвет новой страны-хозяйки, как её собственная земля */
           const oc = occupierColor(cc.occupier); if (oc) sv('path', { d, class: 'annexfill', fill: oc }, g);
@@ -2351,11 +2351,14 @@ const MapView = (() => {
   /* независимая страна получает свой цвет вместо цвета метрополии */
   function paintCountries() {
     if (!svg) return;
-    svg.querySelectorAll('.cty.afr[data-iso]').forEach(p => {
+    const L = [...svg.querySelectorAll('.cty.afr[data-iso]')];
+    L.forEach(p => {
       const iso = p.getAttribute('data-iso'), st = countryStatus(iso);
       const ov = typeof countryColorOverride === 'function' ? countryColorOverride(iso) : null;
       p.style.fill = ov || (st && st[0] === 'independent' && INDEP_COL[iso] ? INDEP_COL[iso] : '');
     });
+    /* стиль «1961»: те же цвета, но красками интерфейса; сначала читаем все, потом красим */
+    if (skinOn()) { const C = L.map(p => skinTone(getComputedStyle(p).fill)); L.forEach((p, i) => { p.style.fill = C[i]; }); }
   }
   /* новый цвет страны (после победы повстанцев): приглушённый, как у остальных, и как можно дальше от цветов соседей */
   function pickColor(iso) {
@@ -2390,6 +2393,7 @@ const MapView = (() => {
     /* статусы и названия стран могут смениться за ход (независимость, переворот) */
     const cs = JSON.stringify((typeof S !== 'undefined' && S && S.player_known && S.player_known.countries) || {});
     if (cs !== lastCountrySig) { lastCountrySig = cs; if (lastCountrySig !== '{}' || staticLabels.length) buildStaticLabels(); paintCountries(); }
+    else if (skinOn() && !svg.querySelector('.cty.afr[data-iso][style]')) paintCountries();
     const nd = buildDisp(P());
     if (opts && opts.animate && prevFront) {
       const moved = Object.keys(nd).some(id => prevFront[id] && JSON.stringify(prevFront[id].pts) !== JSON.stringify(nd[id].pts));
@@ -2428,5 +2432,5 @@ const MapView = (() => {
   /* геометрия страны для мировых событий (worldsim.js) */
   function countryGeom(iso) { const c = geo && geo.africa && geo.africa.find(x => x.iso === iso); return c ? { name: c.name, rings: c.rings } : null; }
   function countryIsos() { return geo && geo.africa ? geo.africa.map(c => c.iso) : []; }
-  return { pickColor, occupierColor, repaintCountries: () => paintCountries(), s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
+  return { pickColor, occupierColor, repaintCountries: () => paintCountries(), restyle: () => { if (!svg) return; paintCountries(); renderSituations(); fullScreen(); }, s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
 })();
