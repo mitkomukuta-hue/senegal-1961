@@ -985,7 +985,8 @@ async function advance() {
   const untilEv = S.ui.step === 'event';
   if (untilEv && !AI && !localAllowed()) { aiFail('Ход «до события» работает только с Gemini: подключите ключ в настройках.', true); return; }
   /* «до события» — не дальше недели: в своей стране что-то, требующее правителя, случается куда чаще */
-  let newClock = untilEv ? addStep(S.clock, 'week') : addStep(S.clock, S.ui.step);
+  /* идёт война или Сарр кому-то не ответил — не дальше двух суток */
+  let newClock = untilEv ? tenseNow() ? addStep(addStep(S.clock, 'day'), 'day') : addStep(S.clock, 'week') : addStep(S.clock, S.ui.step);
   if (!navigator.webdriver && Date.parse(newClock) > Date.parse(addStep(S.clock, 'month'))) newClock = addStep(S.clock, 'month');
   /* переход к дате — один ход нужной длины: механика считает всё время, ведущему сообщается ближайший по длине шаг */
   const stepOf = () => { const jh = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6; return S.ui.step !== 'to' && !untilEv ? S.ui.step : jh >= 24 * 25 ? 'month' : jh >= 24 * 6 ? 'week' : jh >= 20 ? 'day' : 'hour'; };
@@ -1006,7 +1007,7 @@ async function advance() {
     if (untilEv) {
       setBusy(true, 'Gemini: время идёт до следующего события…');
       try { pre = await aiUntil(newClock); } catch (e) { throw aiStop(e, 'ход до события'); }
-      const maxC = newClock; newClock = inPeriod(pre && pre.stop_at, S.clock, maxC);
+      const maxC = newClock; newClock = stopAt(pre, S.clock, maxC);
       if (Date.parse(newClock) - Date.parse(S.clock) < 10 * 60e3) newClock = new Date(Date.parse(S.clock) + 10 * 60e3).toISOString();
       step = stepOf();
       if (S.npc_flags) { if (S.npc_flags.attack) flags.attack = true; if (S.npc_flags.defend) flags.defend = true; }
@@ -1140,6 +1141,16 @@ async function advance() {
 }
 
 /* время донесения от ведущего: внутри периода хода; непонятное — конец хода */
+/* где остановился ход «до события». Если ведущий дал негодное время, берём время последнего донесения этого хода, а не самый дальний предел */
+function stopAt(p, a, b) {
+  const A = Date.parse(a), B = Date.parse(b), at = t => Date.parse(String(t || '').trim().replace(' ', 'T') + 'Z'), x = at(p && p.stop_at); if (x > A && x <= B) return new Date(x).toISOString(); if (x > B) return b;
+  const L = ((p && p.dispatches) || []).map(d => at(d && d.time)).filter(t => t > A && t <= B); return new Date(L.length ? Math.max(...L) : Math.min(B, A + 3 * 36e5)).toISOString();
+}
+const tenseNow = () => ourWars().length > 0 || openAsks().some(q => q.ходов_назад < 4);
+/* вопросы, на которые Сарр так и не ответил, от новых к старым */
+function openAsks() {
+  const L = []; let n = 0; for (let i = S.chat.length - 1; i >= 0 && n < 6; i--) { const m = S.chat[i]; if (m.kind === 'sum') n++; else if (m.kind === 'ask' && !m.done) L.push({ вопрос: m.text, задан: fmtDT(m.time), ходов_назад: n }); } return L.slice(0, 5);
+}
 function inPeriod(t, a, b) {
   const A = Date.parse(a), B = Date.parse(b); if (!t) return b;
   let x = Date.parse(String(t).trim().replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(t)) ? '' : 'Z'));
