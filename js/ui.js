@@ -564,10 +564,10 @@ function errCard() {
 }
 /* вопрос, который ждёт решения: ответить можно прямо здесь */
 function askCard(ask) {
-  const c = el('section', 'askcard'); c.append(el('h5', '', 'Ждёт вашего решения'), richText('p', askText(ask)));
-  const lm = letterFor(ask); if (lm) { const w = el('div', 'brow ask-lt'); w.append(letterBtn(lm, 'act')); c.append(w); }
-  if ((ask.options || []).length) { const w = el('div', 'evopts askopts'); ask.options.forEach((o, n) => w.append(choiceBtn(o, n + 1, () => { if (!addChoice(o.order || 'Решение по вопросу «' + askText(ask) + '»: ' + o.label, o)) return; ask.done = true; ask.chose = o.label; askCard.draft = ''; save(); renderStaff(true); }))); c.append(w); }
-  const i = el('textarea'); i.rows = 2; i.id = 'askin'; i.placeholder = (ask.options || []).length ? 'Или решите по-своему…' : 'Ваше решение…'; i.value = askCard.draft && askCard.seq === ask.seq ? askCard.draft : '';
+  const lm = letterFor(ask), c = el('section', 'askcard'), gate = lm && !lm.letterRead && !ask.blind, L = answersFor(ask, lm); c.append(el('h5', '', 'Ждёт вашего решения'), richText('p', gate ? askText(ask) : askAsks(ask, lm)));
+  if (lm) { const w = el('div', 'brow ask-lt'); w.append(letterBtn(lm, gate ? 'act main' : 'act')); if (gate) { const n = el('button', 'act', 'Решить, не читая'); n.type = 'button'; n.onclick = () => { ask.blind = true; renderStaff(true); }; w.append(n); } c.append(w); if (gate) return c; }
+  if (L.length) { const w = el('div', 'evopts askopts'); L.forEach((o, n) => w.append(choiceBtn(o, n + 1, () => askTake(ask, o, lm)))); c.append(w); }
+  const i = el('textarea'); i.rows = 2; i.id = 'askin'; i.placeholder = L.length ? 'Или решите по-своему…' : 'Ваше решение…'; i.value = askCard.draft && askCard.seq === ask.seq ? askCard.draft : '';
   i.oninput = () => { askCard.seq = ask.seq; askCard.draft = i.value; };
   const r = el('div', 'brow'), a = el('button', 'act main', 'Отдать приказ'), b = el('button', 'act', 'Обсудить со штабом'); a.type = b.type = 'button';
   a.onclick = () => { const t = i.value.trim(); if (!t) return i.focus(); addOrder(t); ask.done = true; askCard.draft = ''; save(); renderStaff(true); };

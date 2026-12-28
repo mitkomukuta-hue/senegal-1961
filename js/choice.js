@@ -72,7 +72,7 @@ function stageEvent(G, g, n, note, b, cost, at) {
 
 /* ---------- письма ---------- */
 const LETTER_RX = /письм|конверт|ультиматум|записк[уаи]\s+(?:для|от)\s|телеграмм[уа]\s+(?:для|от)\s|пакет\s+от\s/i;
-function normLetter(x) { if (!x || typeof x !== 'object') return null; const text = String(x.text || '').trim().slice(0, 1800), from = str(x.from, 90); return text.length > 20 && from ? { from, text } : null; }
+function normLetter(x) { if (!x || typeof x !== 'object') return null; const text = String(x.text || '').trim().slice(0, 1800), from = str(x.from, 90); if (text.length <= 20 || !from) return null; const o = normOpts(x.options), L = { from, text }; if (o.length > 1) L.options = o; return L; }
 /* есть что прочитать: текст уже пришёл или его можно запросить у ведущего */
 const canRead = m => !!(m.letter || AI && m.kind !== 'sum' && LETTER_RX.test(m.text || ''));
 function letterBtn(m, cls) {
@@ -83,12 +83,26 @@ function letterBtn(m, cls) {
     catch (e) { b.disabled = false; b.textContent = 'Не вышло прочитать. Ещё раз'; b.title = str(e && e.message, 120); }
   }; return b;
 }
-/* письмо, о котором спрашивает штаб: среди донесений этого хода */
+/* письмо, о котором спрашивает штаб. Найденное запоминается у вопроса, чтобы после чтения оно не подменилось другим */
+const letKey = L => (L.from + '|' + L.text).slice(0, 120);
+const nameIn = (from, t) => String(from || '').split(/[\s,«»"]+/).some(w => /^[А-ЯЁ]/.test(w) && w.length > 2 && t.includes(w.slice(0, Math.max(3, w.length - 1))));
 function letterFor(ask) {
-  if (!LETTER_RX.test(ask.text || '') && !/парламент[её]р|посланник|гонец|курьер|человек от|переговор/i.test(ask.text || '')) return null; let i = S.chat.indexOf(ask), first = null;
-  for (i--; i >= 0 && S.chat[i].kind !== 'sum'; i--) { const m = S.chat[i]; if (m.kind === 'disp' && m.letter) return m; if (m.kind === 'disp' && !first && canRead(m)) first = m; }
-  return aboutFirst(ask) || first || (canRead(ask) ? ask : null);
+  const t = ask.text || '', keep = m => { if (m && m.letter && m !== ask) ask.lref = letKey(m.letter); return m; };
+  if (ask.lref) { const m = allMail().find(m => letKey(m.letter) === ask.lref); if (m) return m; }
+  if (!LETTER_RX.test(t) && !/парламент[её]р|посланник|гонец|курьер|человек от|переговор/i.test(t)) return null; let i = S.chat.indexOf(ask), first = null, any = null; const now = [];
+  for (i--; i >= 0 && S.chat[i].kind !== 'sum'; i--) { const m = S.chat[i]; if (m.kind !== 'disp') continue; if (m.letter) now.push(m); else if (!first && canRead(m)) first = m; }
+  any = now.concat((S.mail || []).filter(m => !m.letterRead)).find(m => nameIn(m.letter.from, t)); if (any) return keep(any);
+  return keep(aboutFirst(ask) || now[0] || first || (canRead(ask) ? ask : null));
 }
+/* прочитать письмо — не решение: оно ничего не стоит. Решение — что ответить */
+const READ_RX = /вскры|прочит|прочесть|распечат|невскрыт|(?:пакет|конверт)[а-яё]* закрыт|закрыт[а-яё]* (?:пакет|конверт)|не чита/i;
+const ANSWERS = [{ label: 'Принять условия', order: 'принять условия', x: 'Обе стороны начнут делать то, о чём написано в письме. Ваши офицеры решат, что вы уступили.', fx: { support: 2, army: -2 } }, { label: 'Отказать', order: 'отказать', x: 'Условия письма силы не получат. Тот, кто его написал, начнёт действовать против вас.', fx: { army: 2, support: -2 } }, { label: 'Предложить свои условия', order: 'предложить свои условия и начать разговор', x: 'Вы выиграете время, и разговор продолжится. Пока идёт торг, никто не будет знать, чего ждать.', fx: { support: 1, stability: -1 } }];
+function answersFor(ask, m) {
+  const L = ask.options || []; if (!m || L.length && !L.some(o => READ_RX.test(o.label))) return L;
+  if (m.letter && m.letter.text === START_LETTER) return START_ANSWERS; const own = normOpts(m.letter && m.letter.options).filter(o => !READ_RX.test(o.label)); return own.length > 1 ? own : ANSWERS;
+}
+const askAsks = (ask, m) => m && m.letter && READ_RX.test(ask.text || '') ? 'Что ответить на письмо? Его прислал ' + m.letter.from + '.' : askText(ask);
+function askTake(ask, o, m) { if (!addChoice(o.order && !ANSWERS.includes(o) ? o.order : (m && m.letter ? 'Ответ на письмо (' + str(m.letter.from, 40) + '): ' : 'Решение по вопросу «' + askText(ask) + '»: ') + (o.order || o.label), o)) return false; ask.done = true; ask.chose = o.label; if (m && m.letter) m.answer = o.label; askCard.draft = ''; save(); renderStaff(true); return true; }
 function openLetter(m) {
   const L = m.letter; m.letterRead = m.letterRead || S.clock; save();
   openWin(box => {
@@ -96,7 +110,8 @@ function openLetter(m) {
     if (id && portraitFor(id)) h.prepend(framed(id, L.from, 'sm')); L.text.split(/\n+/).filter(Boolean).forEach(p => b.append(richText('p', p))); box.append(b);
     /* ответ уходит со следующим ходом; что решит адресат, станет видно в новых письмах и донесениях */
     const f = el('div', 'lt-ans'); b.append(f); if (m.answer) { f.append(el('small', '', 'Ваш ответ'), el('p', '', m.answer)); return; } if (rulerDead()) return;
-    const i = el('textarea'), a = el('button', 'act main', 'Отправить ответ'); i.rows = 3; i.maxLength = 180; i.placeholder = 'Ваш ответ…'; i.setAttribute('aria-label', 'Ваш ответ'); a.type = 'button'; a.onclick = () => { const t = i.value.trim(); if (!t) return i.focus(); if (busy || !addOrder('Ответ на письмо (' + str(L.from, 40) + '): ' + t)) return; m.answer = t; save(); closeWin(); renderStaff(true); };
+    const q = lastAsk(), mine = q && !busy && letterFor(q) === m; if (mine) { f.append(el('small', '', 'Что вы ответите?')); const w = el('div', 'evopts'); answersFor(q, m).forEach((o, n) => w.append(choiceBtn(o, n + 1, () => { if (askTake(q, o, m)) closeWin(); }))); f.append(w); }
+    const i = el('textarea'), a = el('button', 'act main', 'Отправить ответ'); i.rows = 3; i.maxLength = 180; i.placeholder = mine ? 'Или ответьте своими словами…' : 'Ваш ответ…'; i.setAttribute('aria-label', 'Ваш ответ'); a.type = 'button'; a.onclick = () => { const t = i.value.trim(); if (!t) return i.focus(); if (busy || !addOrder('Ответ на письмо (' + str(L.from, 40) + '): ' + t)) return; m.answer = t; if (mine) { q.done = true; q.chose = t; } save(); closeWin(); renderStaff(true); };
     f.append(i, a);
   });
   renderStaff(true);

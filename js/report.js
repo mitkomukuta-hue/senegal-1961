@@ -94,4 +94,4 @@ function mailMigrate() {
   S.chat.forEach(m => { if (m === first || !m.letter || !/Диа/.test(m.text || '') || !LETTER_RX.test(m.text || '')) return; const w = m.letter.from.split(/\s+/).pop(); if (w && !/Диа/.test(m.letter.from) && String(m.from || '').includes(w)) { delete m.letter; delete m.letterRead; } });
 }
 /* в сообщении речь о том самом первом письме Диа */
-const aboutFirst = m => /Диа/.test(m.text || '') && /конверт|пакет|парламент|ультиматум|письм/i.test(m.text || '') ? S.chat.find(q => q.letter && q.letter.text === START_LETTER && !q.letterRead && q !== m) : null;
+const aboutFirst = m => /Диа/.test(m.text || '') && /конверт|пакет|парламент|ультиматум|письм/i.test(m.text || '') ? S.chat.find(q => q.letter && q.letter.text === START_LETTER && !q.answer && q !== m) : null;
