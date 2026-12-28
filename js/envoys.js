@@ -117,6 +117,7 @@ const foreignFolk = () => Object.keys(S.world_truth.npcs).filter(id => aliveNpc(
 const landPeople = (iso, all) => (all || foreignFolk()).filter(id => (LAND_FACE[iso] || []).includes(id) || PERSON_ISO[id] === iso);
 function viewLand(v, iso) {
   const back = el('button', 'lback', 'Все страны'); back.type = 'button'; back.onclick = () => { abroadIso = ''; renderStaff(); }; v.append(back);
+  if (iso !== 'UNO' && iso !== 'VAT') { v.append(el('h3', 'sth', landName(iso))); return renderState(v, STATE_ISO[iso] || iso); }
   const f = (typeof foreignOf === 'function' && foreignOf(iso)) || {}, r = landRuler(iso), top = el('div', 'ltop'); v.append(top);
   if (r) top.append(rulerFace(r, iso, 'xl')); const t = el('div', 'ltx'), h = el('h3', '', landName(iso)), fl = flagEl(iso); if (fl) h.prepend(fl); t.append(h); if (r) t.append(el('b', '', r.name), el('small', '', r.title));
   if (f.attitude) t.append(relLine('К вам: ' + f.attitude, '')); if (f.note) t.append(el('p', 'ctext', f.note)); top.append(t);

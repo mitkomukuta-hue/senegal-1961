@@ -191,6 +191,15 @@ body.cab-open{--landw:min(1280px,calc(100vw - var(--railw)));--nextx:0px}body.ca
 .cact.n3{grid-template-columns:repeat(3,1fr)}
 .spick .pmini{flex:none;width:70px;height:48px}
 
+/* ---- карточка чужой страны (state.js) ---- */
+.sth{margin:0 0 18px;font:600 28px/1.1 var(--lab)}
+.sttop{display:flex;gap:20px;align-items:stretch;margin:0 0 20px}.sttx{display:flex;flex-direction:column;align-items:flex-start;min-width:0}.sttx .flg{width:60px;height:40px;margin-bottom:16px}.sttx b{font:600 26px/1.12 var(--lab)}.sttx span{margin-top:7px;font:400 16px/1.35 var(--lab);color:#cbc3b2}.sttx small{margin-top:auto;padding-top:12px;font:15px/1.4 var(--read);color:#d3cab9}
+.stf{display:flex;margin:0 0 20px;border:solid var(--line);border-width:1px 0}.stf>div{flex:1;min-width:0;padding:12px 0 13px 16px;border-left:1px solid var(--line)}.stf>div:first-child{padding-left:0;border:0}.stf small{display:block;font:14px/1.2 var(--lab);color:var(--dim)}.stf b{display:block;margin-top:5px;font:500 18px/1.15 var(--lab);overflow-wrap:anywhere}
+.stg{margin:0 0 14px}.stgh{display:flex;align-items:baseline;gap:10px;font:400 16px/1.2 var(--lab)}.stgh span{flex:1}.stgh b{font-weight:500;font-size:18px}.stgh small{min-width:88px;text-align:right;font:14px var(--read);color:var(--dim)}.stgb{height:8px;margin-top:8px;background:rgba(241,228,199,.12)}.stgb i{display:block;height:100%;transition:width .6s var(--ease)}.stg.hi i{background:#5f9c76}.stg.mid i{background:var(--ochre)}.stg.lo i{background:#c0583c}
+.fnote.stn{margin:10px 0 12px}
+.fside .r-g,.stp.r-g{--pc:var(--ochre)}.fside .r-c,.stp.r-c{--pc:#b79f72}.fside .r-o,.stp.r-o{--pc:#6f8fb5}.fside .r-x,.stp.r-x{--pc:#a5513c}.fside .r-rest{--pc:#4a5164}.fside [class^=r-]{background:var(--pc)}
+.stp{display:flex;align-items:center;gap:14px;min-height:56px;margin:0 0 6px;padding:8px 14px;border-left:4px solid var(--pc);background:var(--card)}.stp span{flex:1;min-width:0}.stp b{display:block;font:500 17px/1.2 var(--lab)}.stp em{display:block;margin-top:4px;font:14.5px/1.3 var(--read);font-style:normal;color:#d3cab9}.stp small{font:14px/1.2 var(--lab);color:var(--dim);text-align:right}.stp i{min-width:42px;font:500 18px/1 var(--lab);font-style:normal;text-align:right}
+
 /* портрет в рамке */
 .frame{flex:none;display:inline-block;padding:3px;border:1px solid var(--fc,rgba(219,169,79,.75));background:#141926;line-height:0}
 .frame .mat{position:relative;display:flex;align-items:flex-end;justify-content:center;width:var(--fw,74px);height:var(--fh,92px);overflow:hidden;background:radial-gradient(circle at 50% 38%,#65718f,#3a4662 72%);font:500 22px/1 var(--lab);color:var(--cream)}

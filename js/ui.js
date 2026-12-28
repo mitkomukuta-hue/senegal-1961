@@ -588,7 +588,7 @@ function miniProfile(id, anchor) {
 }
 function countryLabel(iso, nm) { try { return typeof countryNameNow === 'function' ? countryNameNow(iso, nm) : nm; } catch (e) { return nm; } }
 function focusCountry(iso) {
-  const g = MapView.countryGeom(iso); if (!g) return;
+  const g = MapView.countryGeom(STATE_ISO[iso] || iso); if (!g) return;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; g.rings.forEach(r => r.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }));
   MapView.focus((x0 + x1) / 2, (y0 + y1) / 2, Math.max(6, 260 / Math.max(1, Math.max(x1 - x0, y1 - y0))));
 }
@@ -730,14 +730,17 @@ function renderMain(v) {
 const landOpen = () => document.body.classList.contains('land-open');
 /* landView: '' — страна, 'cab' — кабинет Сарра (personal.js) */
 let landView = '';
+/* выделение страны на карте живёт, пока открыта её карточка */
+function closeStateMark() { if (GEO_DATA && !INSP) MapView.setSelected(null); }
 function openLand(on, view) {
-  if (on) { landView = view || ''; cabReset(); cabTab = 'goals'; closeWin(); closeInspector(); if (innerWidth < 1700 || view) openChat(false); renderLand(); }
-  document.body.classList.toggle('land-open', !!on); document.body.classList.toggle('cab-open', !!on && !!landView);
+  if (on) { landView = view || ''; closeStateMark(); if (/^st:/.test(landView)) MapView.setSelected('country', landView.slice(3)); cabReset(); cabTab = 'goals'; closeWin(); if (!/^st:/.test(landView)) closeInspector(); else closeInspector(true); if (innerWidth < 1700 || view) openChat(false); renderLand(); }
+  document.body.classList.toggle('land-open', !!on); document.body.classList.toggle('cab-open', !!on && landView === 'cab');
+  if (!on) closeStateMark();
 }
 function renderLand() {
-  const v = $('#landv'), top = v.scrollTop, cab = landView === 'cab', title = rulerOut() ? 'Страна без вас' : 'Страна', back = $('#landBack'); v.textContent = '';
-  $('#land h2').textContent = cab ? 'Кабинет' : title; back.hidden = !cab;
-  (cab ? renderCab : renderCountry)(v); v.className = cab ? 'sv-me' : ''; back.textContent = cabInside() || title;
+  const v = $('#landv'), top = v.scrollTop, cab = landView === 'cab', st = /^st:/.test(landView) ? landView.slice(3) : '', title = rulerOut() ? 'Страна без вас' : 'Страна', back = $('#landBack'); v.textContent = '';
+  $('#land h2').textContent = cab ? 'Кабинет' : st ? landName(st) : title; back.hidden = !cab;
+  if (st) renderState(v, st); else (cab ? renderCab : renderCountry)(v); v.className = cab ? 'sv-me' : ''; back.textContent = cabInside() || title;
   /* другая страница — сверху и с мягким въездом; перерисовка той же — без движения */
   const key = [landView, cab && cabTab, goalSec, goalView, seatOpen, selfTab, cashTab, cashOpen, playLead].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
   if (!same && landOpen()) { v.classList.add('enter'); clearTimeout(renderLand.t); renderLand.t = setTimeout(() => v.classList.remove('enter'), 600); }
@@ -1333,7 +1336,7 @@ function boot(data) {
   staffView = 'main'; S.ui.talkTo = 'disp';
   renderAll(); renderChat();
 
-  $('#ctryBtn').onclick = () => openLand(!landOpen()); $('#landClose').onclick = () => openLand(false);
+  $('#ctryBtn').onclick = () => openLand(!landOpen() || /^st:/.test(landView)); $('#landClose').onclick = () => openLand(false);
   $('#landBack').onclick = () => { if (cabInside()) { goalView = seatOpen = cashOpen = ''; } else { landView = ''; document.body.classList.remove('cab-open'); } renderLand(); };
   $('#ctryBtn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLand(!landOpen()); } };
   $('#aibadge').onclick = openAISettings;

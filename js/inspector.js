@@ -166,7 +166,7 @@ function northActions(box) {
 
 function inspMarker(box, id) {
   const m = (KP().markers || {})[id]; if (!m) return closeInspector();
-  if ((m.kind === 'foreign' || m.kind === 'offmap') && m.iso) return inspCountry(box, m.iso, m);
+  if ((m.kind === 'foreign' || m.kind === 'offmap') && m.iso) return openLand(true, 'st:' + m.iso);
   if (m.kind === 'base' || m.kind === 'institution') {
     iHead(box, MapView.T.kind[m.kind], m.name, []);
     iRows(box, '', [['Принадлежит', m.iso ? countryName(m.iso) : null]]);
@@ -380,40 +380,6 @@ function inspCorridor(box, id) {
 }
 function foreignOf(iso) { const f = (S.player_known.foreign || {})[iso]; if (!f) return null; return typeof f === 'string' ? { note: f } : f; }
 function countryName(iso) { if (!GEO_DATA) return iso; const f = GEO_DATA.wa.find(c => c.iso === iso) || GEO_DATA.africa.find(c => c.iso === iso); return f ? stripColonial(f.name) : iso; }
-function inspCountry(box, iso, viaMarker) {
-  const f = foreignOf(iso) || {}, nm = countryNameNow(iso, f.name || countryName(iso));
-  const st = countryStatus(iso);
-  const isAfr = GEO_DATA && (GEO_DATA.africa.find(c => c.iso === iso) || {}).afr;
-  iHead(box, st ? AFRICA_STATUS_TXT[st[0]] + (st[1] ? ' · ' + st[1] : '') : isAfr ? 'государство' : 'вне театра', nm, [f.attitude ? ['к Дакару: ' + f.attitude, /враж|насторож/.test(f.attitude) ? 'bad' : /сочув/.test(f.attitude) ? 'ok' : ''] : ['сведений мало', 'weak'], iConfChip(f.conf)]);
-  if (st) iRows(box, fmtDate(S.clock), [['Статус', AFRICA_STATUS_TXT[st[0]]], ['Метрополия', st[1]], ['', st[2]]]);
-  if (iso !== 'SEN') { const w = ib('button', 'iact main', 'Написать правительству'); w.type = 'button'; w.title = 'Открыть переписку с этой страной в штабе'; w.onclick = () => openCountryChat(iso); box.append(w); }
-  if (!isAfr && !f.name) iText(box, 'Страна вне театра: проработана частично, доступна для контактов через МИД.', 'src');
-  const caps = (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).filter(c => c[3] === iso).map(c => c[0] + (c[4] ? ' (столица)' : ''));
-  iRows(box, '', [['Режим', f.regime], ['Лидер', f.leader], ['Группа', f.congress], ['Города', caps.join(', ')]]);
-  if (f.levers && f.levers.length) { const s = ib('div', 'isec'); s.append(ib('h6', '', 'Рычаги давления')); const ul = ib('ul', 'ilist'); f.levers.forEach(l => ul.append(ib('li', '', l))); s.append(ul); box.append(s); }
-  iText(box, f.note);
-  const C = typeof STATES_1961 !== 'undefined' && STATES_1961[iso];
-  if (C) {
-    const nd = v => v == null || v === '' ? 'нет данных' : v, a = C.army || {}, E = C.est || {};
-    iRows(box, 'Армия (июнь 1961)', [['Численность', a.men != null ? '≈ ' + a.men.toLocaleString('ru-RU') + ' чел.' + (a.men_at ? ' (' + a.men_at + ')' : '') : E.men != null ? '≈ ' + E.men.toLocaleString('ru-RU') + ' чел. (оценка)' : 'нет данных'], ['Командование', nd(a.chief)], ['Качество', nd(a.quality)], ['Вооружение', nd(a.equipment)], ['Авиация', nd(a.air)]]);
-    iText(box, a.note);
-    iRows(box, 'Государство', [['Иностранные войска', nd(C.foreign_forces)], ['Советники', nd(C.advisers)], ['Бюджет', C.budget || (E.budget ? 'казна: ' + E.budget + ' (оценка)' : 'нет данных')], ['Стабильность', [E.stability && E.stability + ' (оценка)', C.stability].filter(Boolean).join(' — ') || 'нет данных'], ['Опора власти', nd(C.support)], ['Союзы', nd(C.alliances)]]);
-    if (C.src && C.src.length) iText(box, 'Источники: ' + C.src.join('; '), 'src');
-  }
-  if (viaMarker && viaMarker.kind !== 'foreign') iRows(box, 'Узел', [[MapView.T.kind[viaMarker.kind] || 'узел', viaMarker.name], ['', viaMarker.note]]);
-  const inis = Object.values(KP().initiatives || {}).filter(i => i.from === iso && i.status !== 'expired');
-  if (inis.length) { const s = ib('div', 'isec'); s.append(ib('h6', '', 'Входящие инициативы')); inis.forEach(i => { const b = ib('button', 'idiff'); b.type = 'button'; b.append(ib('b', '', i.title), ib('span', '', MapView.T.ini[i.kind] + ' · ' + MapView.T.iniStatus[i.status])); b.onclick = () => openInspector('initiative', i.id); s.append(b); }); box.append(s); }
-  const pl = poleList(iso); if (pl) iRows(box, 'Державы', [['Присутствие', pl]]);
-  const POLE = { USA: 'usa', RUS: 'ussr', CHN: 'china' }[iso], pst = POLE && ((S.player_known.poles_state || {}).poles || {})[POLE];
-  if (pst) iRows(box, 'Фон холодной войны', [['Линия', pst.stance], ['Канал в Дакар', { none: 'прямого канала нет', embassy: 'посольство', trade: 'торговое представительство', covert: 'тайный канал' }[pst.channel_to_dakar]], ['Присутствие в Африке', (pst.presence || []).map(x => (foreignOf(x) || {}).name || x).join(', ')]]);
-  iActions(box, [
-    ['Направить посланника', 'МИД, подготовить посланника в ' + nm + ': цель — позиция по Сенгору и Диа и по межафриканским группам; что можем предложить.'],
-    ['Режим границы', 'Диалло и МИД: предложения по режиму границы с ' + nm + ' — закрыть, усилить, оставить как есть; последствия.'],
-    ['Торг', 'МИД, что ' + nm + ' может хотеть от нас и что мы готовы дать: транзит, торговля, поддержка в межафриканских делах.'],
-    ['Запрос данных', 'Камара, всё по ' + nm + ': контакты с людьми Диа, агентура, гонцы.']
-  ]);
-}
-
 function poleList(iso) {
   const ps = (S.player_known.poles_state || {}).poles || {};
   const n = Object.values(ps).filter(p => (p.presence || []).includes(iso)).map(p => p.name);
@@ -536,10 +502,10 @@ function inspSit(box, id) {
 function inspAdm(box, id) {
   const p = GEO_ADM && GEO_ADM.prov.find(x => x.id === id); if (!p) return closeInspector();
   const f = foreignOf(p.iso) || {}, st = countryStatus(p.iso);
-  iHead(box, 'провинция · ' + (f.name || countryName(p.iso)), p.name, [st ? [AFRICA_STATUS_TXT[st[0]] + (st[1] ? ' · ' + st[1] : ''), ''] : null, [p.modern ? 'границы современные, приблизительно' : 'деление на 1961 год', 'weak']]);
+  iHead(box, 'регион · ' + (f.name || countryName(p.iso)), p.name, [st ? [AFRICA_STATUS_TXT[st[0]] + (st[1] ? ' · ' + st[1] : ''), ''] : null, [p.modern ? 'границы приблизительные' : 'деление на 1961 год', 'weak']]);
   const R = (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).find(r => r.iso === p.iso && MapView.activeAt(r.from, r.to));
   if (R) { const st = MapView.sitStateAt(R); iText(box, R.title + '. ' + (st.phase ? st.phase[1] : R.summary.split('. ')[0] + '.'), 'dyn'); }
-  const cities = (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).filter(c => c[3] === p.iso).map(c => c[0]);
+  const cities = AFRICA_CITIES.concat(WORLD_CITIES).filter(c => c[3] === p.iso).map(c => c[0]);
   iRows(box, '', [['Страна', f.name || countryName(p.iso)], ['Власть', f.leader], ['Города страны', cities.join(', ')]]);
   iActions(box, [['Справка по провинции', 'МИД, справка по провинции «' + p.name + '» (' + (f.name || p.iso) + '): власть, настроения, связи с нами.'], ['Досье страны', 'МИД, досье по стране «' + (f.name || p.iso) + '».']]);
   if (R) { const b = ib('button', 'ilink', 'Обстановка в регионе →'); b.onclick = () => openInspector('sit', R.id); box.append(b); }
@@ -641,7 +607,7 @@ function goToChange(i) {
 /* город или столица из справочника: только то, что есть в данных; действия — черновики приказов в штаб */
 function inspCity(box, id) {
   const k = id.indexOf('|'), iso = id.slice(0, k), name = id.slice(k + 1);
-  const c = (typeof AFRICA_CITIES !== 'undefined' ? AFRICA_CITIES : []).find(q => q[3] === iso && q[0] === name);
+  const c = AFRICA_CITIES.concat(WORLD_CITIES).find(q => q[3] === iso && q[0] === name);
   if (!c) { INSP = null; return; }
   const f = foreignOf(iso) || {}, cn = f.name || countryName(iso), cap = !!c[4];
   const st = countryStatus(iso);
@@ -660,9 +626,10 @@ function inspCity(box, id) {
   const b = ib('button', 'ilink', 'Досье страны →'); b.type = 'button'; b.onclick = () => openInspector('country', iso); box.append(b);
 }
 function openInspector(type, id, refresh) {
+  if (type === 'country') { if (id === 'SEN') return openLand(true); if (!refresh) openLand(true, 'st:' + id); return; }   /* чужая страна — большая карточка слева (state.js) */
   const box = $('#insp');
   const build = {
-    region: inspRegion, marker: inspMarker, zone: inspZone, front: inspFront, control: inspControl, intel: inspIntel, xing: inspXing, vector: inspVector, corridor: inspCorridor, country: inspCountry,
+    region: inspRegion, marker: inspMarker, zone: inspZone, front: inspFront, control: inspControl, intel: inspIntel, xing: inspXing, vector: inspVector, corridor: inspCorridor,
     cell: inspCell, route: inspRoute, way: inspWay, faction: inspFaction, influence: inspInfluence, blind: inspBlind, friction: inspFriction, diff: inspDiff,
     nprov: inspNprov, city: inspCity, initiative: inspInitiative, pole: inspPole, inbox: inspInbox, event61: inspEvent61, sit: inspSit, adm: inspAdm
   }[type];
@@ -753,9 +720,9 @@ function inspFaction(box, id) {
     ['Выступить против', 'Штаб и МИД: варианты давления на «' + nm + '» — заявление, санкции, помощь ' + (R.sides.gov || 'властям') + '. Риски для нас.']
   ]);
 }
-function closeInspector() {
+function closeInspector(keep) {
   INSP = null; const box = $('#insp'); box.hidden = true; box.textContent = ''; document.body.classList.remove('insp-open');
-  if (GEO_DATA) MapView.setSelected(null);
+  if (GEO_DATA && !keep) MapView.setSelected(null);
 }
 function onMapSelect(type, id) {
   if (type === 'river') return;

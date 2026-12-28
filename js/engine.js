@@ -64,6 +64,8 @@ function applyKnownPatch(p) {
       ['name', 'regime', 'leader', 'attitude', 'congress', 'note'].forEach(f => { if (typeof v[f] === 'string') t[f] = v[f].slice(0, 200); });
       if (Array.isArray(v.levers)) t.levers = v.levers.filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 120));
       if (isNum(v.conf)) t.conf = clamp(v.conf, 0, 1);
+      ['support', 'stability'].forEach(f => { if (isNum(v[f])) t[f] = Math.round(clamp(v[f], 0, 100)); });
+      if (Array.isArray(v.parties) && v.parties.length) t.parties = v.parties.filter(x => x && typeof x.name === 'string').slice(0, 7).map(x => ({ name: x.name.slice(0, 70), leader: String(x.leader || '').slice(0, 60), share: isNum(x.share) ? Math.round(clamp(x.share, 0, 100)) : 0, role: /^[gcox]$/.test(x.role || '') ? x.role : 'o' }));
     }
   }
 }

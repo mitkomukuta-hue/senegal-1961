@@ -297,7 +297,7 @@ const MapView = (() => {
   function buildStaticLabels() {
     staticLabels = [];
     geo.africa.forEach(c => {
-      if (!c.label || !c.afr) return;
+      if (!c.label) return;
       const st = countryStatus(c.iso) ? countryStatus(c.iso)[0] : 'independent';
       staticLabels.push({ text: countryNameNow(c.iso, c.name).replace(/\s*\([^)]*\)/g, '').toUpperCase(), lon: c.label[0], lat: c.label[1], cls: 'lb-cty' + (st !== 'independent' ? ' dep' : ''), size: st === 'independent' ? 10.5 : 9.5, lv: ['afr', 'wa'], minppd: 3, prio: 3 + (c.minl || 4) / 10, sel: ['country', c.iso], poly: c.rings, anchor: c.anchor || c.label });
     });
@@ -751,7 +751,7 @@ const MapView = (() => {
     const g = svg.querySelector('.S-ctx'); g.textContent = '';
     items = items.filter(it => !it.ctx);   /* без дублей при повторной отрисовке */
     if (typeof AFRICA_CITIES === 'undefined') return;
-    AFRICA_CITIES.forEach(c => {
+    AFRICA_CITIES.concat(typeof WORLD_CITIES !== 'undefined' ? WORLD_CITIES : []).forEach(c => {
       if (c[3] === 'SEN') return;
       /* иерархия: столица — кольцо с точкой и крупный текст; крупный город — квадратный знак и белый текст; посёлок — приглушённая точка */
       const t3 = c[5] === 3, big = !c[4] && !t3;
@@ -1178,7 +1178,7 @@ const MapView = (() => {
   }
   /* после остановки: то же плюс раскладка подписей */
   function fullScreen() {
-    applyWorld(); updateLevel(); updatePatterns(); updateRiverWidths(); positionItems(); declutter(); drawLines(); placeLabels();
+    applyWorld(); updateLevel(); syncProv(); updatePatterns(); updateRiverWidths(); positionItems(); declutter(); drawLines(); placeLabels();
   }
   /* анти-коллизия значков: игровые объекты театра всегда; дальше столица → крупный город → очаг/событие → прочие города.
      Значок события при наложении сдвигается (он кликабелен), остальные прячутся до следующего масштаба. */
@@ -1770,7 +1770,7 @@ const MapView = (() => {
   }
 
   /* ---------- провинции всей Африки и обстановка в регионах (подгружаются отдельно) ---------- */
-  let sitLabels = [], admLabels = [], admData = null, senEnemyRings = [], senZoneJag = [];
+  let sitLabels = [], admData = null, senEnemyRings = [], senZoneJag = [];
   /* сеть Африки: реки сшиты по названию и проходят через озёра; дороги и железные дороги — плитками */
   function setNet(net) {
     const gw = svg.querySelector('.L-water'), gn = svg.querySelector('.L-net');
@@ -1812,22 +1812,44 @@ const MapView = (() => {
     try { if (typeof S !== 'undefined' && S && S.player_known) { frontDisp = buildDisp(P()); renderZones(); } } catch (e) { }
     fullScreen();
   }
+  /* Регионы стран рисуются только при приближении и только для стран на экране; ушла страна за край — её регионы убираются.
+     Африка приходит сразу (admin1.json), остальной мир — частями, когда игрок подвёл к ней карту (WORLD_PARTS). */
+  const PROV_PPD = 9, WORLD_PARTS = [{ url: 'data/w_eu.json', box: [-25, 34, 180, 82], st: 0 }];
+  const provSets = {};   /* ISO: { b: рамка, prov, lines, rlines, el } */
+  const boxOf = rs => { let b = [1e9, 1e9, -1e9, -1e9]; rs.forEach(r => r.forEach(q => { b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; })); return b; };
   function setExtra(adm) {
     admData = adm;
-    const ga = svg.querySelector('.L-adm'); ga.textContent = '';
-    const gab = svg.querySelector('.L-admb'); gab.textContent = '';
-    const gb = sv('g', { class: 'admlines' }, gab);
-    adm.prov.forEach(p => {
-      const el = sv('path', { d: ringsD(p.rings), class: 'adm' + (p.nb ? ' nb' : '') }, ga);
-      if (p.lines && p.lines.length) sv('path', { d: p.lines.map(lineD).join(''), class: 'admb' + (p.nb ? ' nb' : '') }, gb);
-      /* участки границы по реке — сплошной линией */
-      if (p.rlines && p.rlines.length) sv('path', { d: p.rlines.map(lineD).join(''), class: 'admb riv' + (p.nb ? ' nb' : '') }, gb);
-      const cname = countryNameNow(p.iso, (cb.foreign && cb.foreign(p.iso) || {}).name || countryName(p.iso));
-      bindHit(el, 'adm', p.id, () => ({ t: p.name, l: ['провинция · ' + cname] }));
-      admLabels.push({ text: p.name, lon: p.label[0], lat: p.label[1], cls: 'lb-adm' + (p.nb ? ' nb' : ''), size: 10, lv: ['wa', 'sen'], minppd: 45, prio: 8, nb: !!p.nb, sel: ['adm', p.id], poly: p.rings });
-    });
+    svg.querySelector('.L-adm').textContent = ''; svg.querySelector('.L-admb').textContent = '';
+    Object.keys(provSets).forEach(k => delete provSets[k]);
+    adm.prov.forEach(p => { const k = p.iso + (p.nb ? '*' : ''), t = provSets[k] = provSets[k] || { iso: p.iso, nb: !!p.nb, prov: [], lines: [], rlines: [] }; t.prov.push(p); t.lines.push(...(p.lines || [])); t.rlines.push(...(p.rlines || [])); });
+    Object.values(provSets).forEach(t => { t.b = boxOf(t.prov.flatMap(p => p.rings)); });
     renderSituations(); renderContext();
     fullScreen();
+  }
+  function setWorldPart(d) {
+    d.c.forEach(c => {
+      const prov = c.prov.map((p, i) => ({ id: c.iso.toLowerCase() + '_w' + i, iso: c.iso, name: p.n, rings: p.r, label: p.l, modern: /^(POL|CZE|ROU|BGR)$/.test(c.iso) }));
+      provSets[c.iso] = { iso: c.iso, b: c.b, prov, lines: c.lines, rlines: [] }; if (admData) admData.prov.push(...prov);
+    });
+    syncProv();
+  }
+  function syncProv() {
+    const ga = svg.querySelector('.L-adm'), gb = svg.querySelector('.L-admb'); if (!ga || !gb || !admData) return;
+    const near = ppd() >= PROV_PPD, a = s2ll(-W * 0.25, H * 1.25), z = s2ll(W * 1.25, -H * 0.25), seen = b => b[0] < z[0] && b[2] > a[0] && b[1] < z[1] && b[3] > a[1];
+    if (near) WORLD_PARTS.forEach(p => {
+      if (p.st || !seen(p.box) || !geo.africa.some(c => !c.afr && c.label && seen([c.label[0] - 4, c.label[1] - 4, c.label[0] + 4, c.label[1] + 4]) && c.label[0] > p.box[0] && c.label[0] < p.box[2] && c.label[1] > p.box[1])) return;
+      p.st = 1; fetch(p.url + '?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(setWorldPart).catch(() => { p.st = 0; });
+    });
+    Object.values(provSets).forEach(t => {
+      const on = near && seen(t.b); if (on === !!t.el) return;
+      if (!on) { t.el.forEach(e => e.remove()); t.el = null; return; }
+      const nb = t.nb ? ' nb' : '', gh = sv('g', {}, ga), gl = sv('g', { class: 'admlines' }, gb); t.el = [gh, gl];
+      const nm = countryNameNow(t.iso, (cb.foreign && cb.foreign(t.iso) || {}).name || countryName(t.iso));
+      t.prov.forEach(p => bindHit(sv('path', { d: ringsD(p.rings), class: 'adm' + nb }, gh), 'adm', p.id, () => ({ t: p.name, l: ['регион · ' + nm] })));
+      if (t.lines.length) sv('path', { d: t.lines.map(lineD).join(''), class: 'admb' + nb }, gl);
+      /* участки границы по реке — сплошной линией */
+      if (t.rlines.length) sv('path', { d: t.rlines.map(lineD).join(''), class: 'admb riv' + nb }, gl);
+    });
   }
 
   /* ---------- обстановка по дате: районы, заграждения, подвижные фронты ---------- */
