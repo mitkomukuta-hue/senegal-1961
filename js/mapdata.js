@@ -130,9 +130,9 @@ function initialMaps() {
   /* входящие инициативы и давление извне */
   const I = (id, from, origin, kind, title, text, conf, status) => ({ id, from, origin, kind, title, text, conf, status: status || 'new', turn: 0, upd: 0 });
   const initiativesK = {
-    fr_note: I('fr_note', 'FRA', [2.35, 37.6], 'diplomatic', 'Франция: вопросы о базах и франке КФА', 'Леруа ждёт первого заявления о базах, порте и франке КФА. От ответа зависят кредит торговых домов и BCEAO.', 0.9),
-    mli_border: I('mli_border', 'MLI', [-8.003, 12.639], 'economic', 'Мали: граница и железная дорога закрыты', 'Бамако держит закрытыми границу и железную дорогу с августа 1960. Посланник спрашивает, чем новая власть отличается от прежней.', 0.8, 'active'),
-    gha_invite: I('gha_invite', 'GHA', [-0.187, 5.604], 'diplomatic', 'Гана: приглашение к консультациям', 'Аккра зондирует, примкнёт ли Дакар к линии союзного правительства Африки.', 0.6)
+    fr_note: I('fr_note', 'FRA', [2.35, 37.6], 'diplomatic', 'Франция спрашивает о своих базах', 'Франция хочет знать, останутся ли её солдаты в Дакаре и сохраните ли вы общую с ней валюту, франк КФА. От ответа зависит, дадут ли вам кредит французские банки.', 0.9),
+    mli_border: I('mli_border', 'MLI', [-8.003, 12.639], 'economic', 'Мали держит границу закрытой', 'С августа 1960 года Мали не пускает поезда и товары из Сенегала. Посланник из Бамако спрашивает, чем вы отличаетесь от Сенгора и стоит ли с вами мириться.', 0.8, 'active'),
+    gha_invite: I('gha_invite', 'GHA', [-0.187, 5.604], 'diplomatic', 'Гана зовёт на переговоры', 'Кваме Нкрума хочет единого правительства для всей Африки и спрашивает, поддержите ли вы его.', 0.6)
   };
   const initiativesT = JSON.parse(JSON.stringify(initiativesK));
   initiativesT.fr_fal = I('fr_fal', 'FRA', [2.35, 37.6], 'covert', 'Франция: контакт с Диа', 'Через торговца Леруа поддерживает связь с Диа.', 1, 'active');
@@ -851,7 +851,7 @@ function classifyConflicts(t) {
 /* шрифт названий стран на карте: выбирается в настройках, хранится в этом браузере */
 /* ---------- стиль карты «1961» ----------
    Политическая карта мира в красках игры: все страны одной яркости, Африка и остальной мир вместе.
-   Привычные цвета сохранены: Британия и её владения розовые, Франция синяя, СССР красный, Португалия зелёная.
+   Привычные цвета сохранены: Британия и её владения розовые, США и Франция синие, СССР красный, Португалия зелёная.
    Охра оставлена одному Сенегалу. Цвета, которых нет в таблицах (новые страны, повстанцы), приводятся к гамме расчётом. */
 const SKIN_MAP = 8;
 const skinOn = () => document.documentElement.classList.contains('mst-' + SKIN_MAP);
@@ -861,7 +861,7 @@ const PAINT = {
 };
 /* прежний цвет страны Африки и соседних берегов → краска новой карты */
 const SKIN_COL = {
-  d6c25a: '#d2a03f', b27cb2: '#8a6a86', c27f8e: PAINT.rose, '4b70b8': PAINT.blue, '3f8048': PAINT.fir, e0c040: '#949152', '3f8c5b': '#4e835b',
+  d6c25a: '#d2a03f', b27cb2: '#8a6a86', c27f8e: PAINT.rose, '4b70b8': PAINT.blue, '3f8048': PAINT.fir, e0c040: '#b5a24c', '3f8c5b': '#4e835b',
   a88d62: PAINT.sand, '9a6a40': PAINT.brown, d2a24f: '#a08e5b', e0a648: PAINT.clay, cb8c3e: '#9f734e', dcaa6a: '#a89171', d9b98c: '#947d63', d8c47c: '#aea06e', d2b03c: '#898349', c6ac40: '#90884d'
 };
 const skinMemo = {};
@@ -892,6 +892,13 @@ const FAR_OF = {
   ash: 'NOR ECU'
 };
 const FAR_TONE = {}; Object.keys(FAR_OF).forEach(k => FAR_OF[k].split(' ').forEach(iso => { FAR_TONE[iso] = PAINT[k]; }));
+/* привычные цвета стран: такими их рисуют на политических картах. Американские, британские, датские, голландские и пакистанские земли — одним цветом с хозяином, Сирия в 1961-м — вместе с Египтом */
+const KNOWN_TONE = {
+  '#5b87b8': 'USA PRI VIR GUM', '#bd888a': 'CAN AUS NZL PNG MYS SGP BRN', '#c57d47': 'NLD SUR', '#a3625a': 'DNK GRL', '#818790': 'DEU', '#8e5b4e': 'DDR', '#b0768c': 'POL', '#5d8a93': 'CZE',
+  '#b7ad9f': 'AUT', '#6b8a55': 'HUN', '#b3a052': 'ROU COL', '#4f7a5b': 'BGR PAK BGD', '#5f709c': 'SRB', '#82a5c0': 'GRC', '#8c4c47': 'ALB', '#4f84a3': 'SWE', '#b9bdc1': 'FIN', '#8c93a5': 'NOR', '#93a9b9': 'ISL', '#5f9465': 'IRL MEX',
+  '#cbbba9': 'JPN', '#97504a': 'PRK', '#6f93b7': 'KOR', '#5f7fae': 'TWN', '#c0844f': 'IND', '#5a8f8b': 'IRN', '#a58a62': 'IRQ', '#aea06e': 'SYR', '#b2675a': 'IDN', '#7c71a3': 'THA', '#6a9a57': 'BRA', '#92b4cc': 'ARG', '#9c6056': 'CHL', '#7b8aa6': 'URY'
+};
+Object.keys(KNOWN_TONE).forEach(c => KNOWN_TONE[c].split(' ').forEach(iso => { FAR_TONE[iso] = c; }));
 
 const MAP_FONTS = {
   cormorant: { name: 'Cormorant Garamond — классический атлас', css: '"Cormorant Garamond", Georgia, serif', w: 700 },

@@ -280,7 +280,7 @@ function localAdvance(step, newClock) {
   const openC = (K.courses || []).filter(c => /не запущен|не определ|без договор/.test(c.status || '')).slice(0, 2).map(c => c.title);
   /* итог по каждому приказу из очереди */
   out.orders_status = S.pending.map(o => { const r = LOCAL_ORDER_RULES.find(x => x.re.test(o.text)); return r ? { status: 'выполнен', note: r.label } : { status: 'принят', note: 'заметных последствий пока нет' }; });
-  out.prompt = talks ? 'Парламентёр ждёт ответа на ваши условия.' : openC.length ? 'Ждут вашего решения: ' + openC.join('; ') + '.' : 'Срочных решений нет: можно ждать или отдать приказ.';
+  out.prompt = talks ? 'Парламентёр ждёт ответа на ваши условия.' : openC.length ? 'Ждут вашего решения: ' + openC.join('; ') + '.' : '';
   if (!dispatches.length) dispatches.push({ from: 'Секретариат', channel: 'записка', text: 'Новых сообщений нет.', reliability: 'из первых рук' });
   return out;
 }

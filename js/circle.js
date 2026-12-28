@@ -89,12 +89,12 @@ function applyCircle(L, from, at) {
     if (F && aliveNpc(F.id) && cut(F.why, 140)) C.cands = (C.cands || []).filter(q => q.id !== F.id).concat([{ seat: x.seat, id: F.id, skill: clamp(Math.round(+F.skill) || 3, 1, 5), trust: clamp(Math.round(+F.trust) || 3, 1, 5), why: cut(F.why, 140) }]).slice(-6);
     if (!c) return; const n = npcOf(c.id), note = cut(x.note, 300), end = /^(done|fail)$/.test(x.job || '') && c.job ? x.job : '';
     if (note) c.log = (c.log || []).concat([{ at, note, job: end ? c.job.text : undefined, ok: end ? end === 'done' : undefined }]).slice(-10);
-    if (c.test != null && /^[1-5]$/.test(String(x.real || ''))) { c.real = +x.real; c.trust = c.real; c.tested = at; delete c.test; if (note) queueEvent({ t: at, pic: 'c_cards', title: 'Проверка: ' + n.name, text: note, options: [{ label: 'К человеку', act: 'circle', seat: x.seat }, { label: 'Продолжить', act: 'look' }] }); }
+    if (c.test != null && /^[1-5]$/.test(String(x.real || ''))) { c.real = +x.real; c.trust = c.real; c.tested = at; delete c.test; if (note) queueEvent({ t: at, pic: 'c_cards', title: 'Проверка: ' + n.name, text: note, options: [{ label: 'Открыть: ' + n.name, act: 'circle', seat: x.seat, x: 'Дать новое поручение, поговорить или заменить.' }, { label: 'Закрыть', act: 'look' }] }); }
     if (x.wish && cut(x.wish.t, 140) && !wishOf(c)) c.wish = { t: cut(x.wish.t, 140), sum: Math.round(clamp(+x.wish.sum || 0, 0, 5) * 100) / 100 }; if (cut(x.quirk, 120)) c.quirk = cut(x.quirk, 120);
     if (x.feud && aliveNpc(x.feud.id) && cut(x.feud.why, 140) && x.feud.id !== c.id) C.feuds = [[c.id, x.feud.id, cut(x.feud.why, 140)]].concat((C.feuds || []).filter(f => !(f.includes(c.id) && f.includes(x.feud.id)))).slice(0, 5);
     if (x.feud === null) { const f = feudOf(c.id); if (f) C.calm = (C.calm || []).concat([f.key]).slice(-20); }
     if (x.trust) c.trust = clamp(c.trust + one(x.trust), 1, 5); const J = (Array.isArray(x.jobs) ? x.jobs : []).map(t => cut(t, 160)).filter(Boolean).slice(0, 3); if (J.length) c.jobs = J;
-    if (end) { if (note) queueEvent({ t: at, pic: 'e21_003', title: (end === 'done' ? 'Поручение выполнено: ' : 'Поручение сорвалось: ') + n.name, text: note, options: [{ label: 'К человеку', act: 'circle', seat: x.seat }, { label: 'Продолжить', act: 'look' }] }); delete c.job; }
+    if (end) { if (note) queueEvent({ t: at, pic: 'e21_003', title: (end === 'done' ? 'Поручение выполнено: ' : 'Поручение сорвалось: ') + n.name, text: note, options: [{ label: 'Открыть: ' + n.name, act: 'circle', seat: x.seat, x: 'Дать новое поручение, поговорить или заменить.' }, { label: 'Закрыть', act: 'look' }] }); delete c.job; }
     if (x.out) { const why = cut(x.out, 300); delete C.seats[x.seat]; C.past = C.past.concat([{ id: c.id, seat: x.seat, at, why }]).slice(-20); queueEvent({ t: at, pic: 'e21_003', title: 'Ближний круг: ' + n.name, text: why, options: [{ label: 'Понятно', act: 'look' }] }); }
   });
 }
@@ -171,7 +171,7 @@ function applyCharacter(L, nick, at) {
     const was = charV(C, A.id), now = clamp(was + d, -100, 100), p = poleOf(was), q = poleOf(now);
     C.v[A.id] = now; C.log = C.log.concat([{ at, axis: A.id, d, why }]).slice(-60);
     axisPay(C, A); imagePay(); if (p === q) return;
-    if (q) { const t = A[q]; queueEvent({ t: at, pic: t[1], title: 'О вас говорят: ' + t[0].toLowerCase(), text: why.replace(/([^.!?])$/, '$1.') + ' ' + t[3] + '. ' + t[4] + '.', options: [{ label: 'К характеру', act: 'char' }, { label: 'Продолжить', act: 'look' }] }); }
+    if (q) { const t = A[q]; queueEvent({ t: at, pic: t[1], title: 'О вас говорят: ' + t[0].toLowerCase(), text: why.replace(/([^.!?])$/, '$1.') + ' ' + t[3] + '. ' + t[4] + '.', options: [{ label: 'Посмотреть, что это даёт', act: 'char', x: 'Ваш характер меняет показатели страны.' }, { label: 'Закрыть', act: 'look' }] }); }
   });
   if (nick && nick.name) { const n = { name: cut(nick.name, 40), by: cut(nick.by, 60), why: cut(nick.why, 160), at }; C.nick = C.nick.filter(x => x.name.toLowerCase() !== n.name.toLowerCase()).concat([n]).slice(-3); }
 }

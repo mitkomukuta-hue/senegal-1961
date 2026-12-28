@@ -137,7 +137,7 @@ function digStart(P, x, at) {
   const id = aliveNpc(x.id) ? x.id : '', who = id ? npcOf(id).name : cut(x.who, 60), why = cut(x.why, 240); if (!who || !why || P.dig) return;
   const own = { pay: ['Взять деньги он может, а может и показать их всем.', 'Тайно заплатить, чтобы этот человек перестал искать мои деньги: ' + who + '.'], press: ['Испуганные люди молчат. Или уезжают и говорят оттуда.', 'Заставить замолчать того, кто ищет мои деньги: ' + who + '.'], blame: ['Кто-то ответит за чужое.', 'Подбросить бумаги, по которым деньги брал другой человек, и дать их найти: ' + who + '.'] };
   P.dig = { id, who, why, got: 10, at, ways: Object.keys(DIG_WAYS).map(k => { const w = x[k] && cut(x[k].x, 180) && cut(x[k].order, 230) ? [cut(x[k].x, 180), cut(x[k].order, 230)] : own[k]; return { k, x: w[0], order: str(w[1], 240) }; }) };
-  queueEvent({ t: at, pic: 'e20_021', title: 'Кто-то ищет ваши деньги', text: who + '. ' + why, options: [{ label: 'Ответить', act: 'purse' }, { label: 'Позже', act: 'look' }] });
+  digEvent(P.dig, at);
 }
 
 /* ---------- ход ---------- */
@@ -182,7 +182,7 @@ function purseScandal(P, how, at) {
   const k = Math.min(1, P.stolen / 15), hit = { support: -Math.round(12 + 18 * k), stability: -Math.round(10 + 14 * k), army: -Math.round(4 + 8 * k) }, lost = P.sum * (hasOwn(P, 'swiss') ? .15 : .6), things = loseOwn(P, ['exit', 'folk']);
   goalBonus(hit); purseAdd(P, -lost, 'Забрали после раскрытия', at); P.schemes = []; P.deals = []; P.know = []; P.dig = null; P.stolen = 0; P.scandal = at; const m = seatMan('purse'), n = m && npcOf(m.id);
   queueEvent({ t: at, pic: 'news', title: 'Ваши тайные деньги раскрыты', text: how.replace(/([^.!?])$/, '$1.') + ' Поддержка −' + -hit.support + ', стабильность −' + -hit.stability + ', армия −' + -hit.army + '. Потеряно ' + mln(lost) + (things.length ? '. Отобрали: ' + things.join(', ') : '') + '.',
-    options: [{ label: 'Признаться и вернуть деньги' }, { label: 'Всё отрицать' }, n ? { label: 'Объявить виновным: ' + n.name } : { label: 'Объявить виновным другого' }] });
+    options: [{ label: 'Признаться и извиниться', x: 'Многие простят того, кто сказал сам. Офицеры сочтут это слабостью.', fx: { support: 5, army: -3 } }, { label: 'Всё отрицать', x: 'Чиновники успокоятся: дело закрыто. На улице вам не поверят.', fx: { stability: 3, support: -3 } }, { label: n ? 'Объявить виновным: ' + n.name : 'Объявить виновным другого', x: 'Часть людей поверит. Ваши люди увидят, что вы можете сдать любого из них.', fx: { support: 3, stability: -3 } }] });
 }
 /* для ведущего */
 function purseCtx() {

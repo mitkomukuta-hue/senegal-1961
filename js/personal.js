@@ -82,7 +82,7 @@ function imageAnswer(i) {
   I.ask = null; I.facts = I.facts.concat([{ t: o.fact, pic: o.pic, at: S.clock, turn: S.turn, d }]).slice(-24); I.bond = clamp((I.bond || 0) + d * 8, -45, 45); imagePay();
 }
 const askFrom = q => ({ id: q.id, t: q.t, x: q.x, pic: q.pic, o: q.o.map(([l, pic, fact, yes, no]) => { const fit = {}; yes.forEach(k => { fit[k] = 1; }); no.forEach(k => { fit[k] = -1; }); return { l, pic, fact, fit }; }) });
-function askPut(I, a, at) { I.ask = Object.assign(a, { at }); I.askAt = at; if (a.id) I.asked.push(a.id); queueEvent({ t: at, pic: a.pic, title: a.t, text: a.x, options: a.o.map((o, i) => ({ label: o.l, act: 'image', i })) }); }
+function askPut(I, a, at) { I.ask = Object.assign(a, { at }); I.askAt = at; if (a.id) I.asked.push(a.id); queueEvent({ t: at, pic: a.pic, title: a.t, text: a.x, options: a.o.map((o, i) => { const g = imageOf(I.id), d = g && o.fit ? o.fit[g.id] || 0 : 0; return { label: o.l, act: 'image', i, x: 'О вас будут говорить: «' + o.fact + '».', tags: d ? [['Вера в образ «' + g.t + '» ' + (d > 0 ? '+' : '−') + '8%', d]] : undefined }; }) }); }
 /* ход: слова людей, вера, новый вопрос */
 function applySelf(u, at) {
   const I = imageNow(); u = u && typeof u === 'object' ? u : {}; delete I.was; const q = u.said, a = u.ask, g = imageOf(I.id);

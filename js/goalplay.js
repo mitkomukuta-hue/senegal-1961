@@ -82,13 +82,13 @@ function playUpdate(x, u, at) {
   const L = u.leak && typeof u.leak === 'object' ? u.leak : null, to = L ? clamp(Math.round(+L.to) || 2, 1, 2) : 0, n = goalName(x), sideId = isMainGoal(x) ? '' : x.id;
   if (L && to > openOf(x) && cutS(L.why, 240)) {
     const why = cutS(L.why, 240); x.open = to; x.gl = .4; x.tired = 0; x.moved = at; x.leak = why; playLog(x, at, 'Тайну выдали. ' + why);
-    queueEvent({ t: at, pic: x.pic || goalOf(x.id).pic, title: 'О вашей цели узнали: ' + n, text: why.replace(/([^.!?])$/, '$1.') + (to === 2 ? ' Теперь о ней говорит вся страна.' : ' Теперь о ней знают ваши люди.'), options: [{ label: 'К цели', act: 'goals', goal: sideId }, { label: 'Продолжить', act: 'look' }] });
+    leakEvent(x, to, why, at);
   }
   if (u.against != null && u.against !== '' && isFinite(+u.against)) { const was = x.against || 0; let v = Math.round(clamp(+u.against, 0, 100)); v = clamp(v, was - 60, was + 30); if (!openOf(x)) v = Math.min(v, was); x.against = v; if (v !== was) x.againstAt = at; }
   const foe = playPerson(u.foe);
   if (foe && !x.foe && openOf(x)) {
     foe.ways = Object.keys(WAYS).map(k => { const w = u.foe[k]; return w && cutS(w.x, 180) && cutS(w.order, 230) ? { k, x: cutS(w.x, 180), order: str(cutS(w.order, 230), 240) } : null; }).filter(w => w && !(w.k === 'give' && (x.cuts || 0) >= CUT_MAX));
-    if (foe.ways.length > 1) { foe.at = at; x.foe = foe; queueEvent({ t: at, pic: x.pic || goalOf(x.id).pic, title: 'Вам мешают: ' + n, text: foe.who + '. ' + foe.why, options: [{ label: 'Ответить', act: 'goals', goal: sideId }, { label: 'Позже', act: 'look' }] }); }
+    if (foe.ways.length > 1) { foe.at = at; x.foe = foe; foeEvent(x, at); }
   }
   if (u.ally === null) delete x.ally; else { const a = playPerson(u.ally); if (a && openOf(x)) x.ally = a; }
   const O = (Array.isArray(u.orders) ? u.orders : []).map(o => cutS(o, 200)).filter(Boolean).slice(0, 2); if (O.length) x.orders = O;

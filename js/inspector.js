@@ -54,7 +54,7 @@ function ib(tag, cls, txt) { return el(tag, cls, txt); }
 function iHead(box, kindTxt, title, chips) {
   const h = ib('div', 'ih'); h.append(picEl(inspPic(title)));
   const t = ib('div', 'it'); t.append(ib('span', 'ik', kindTxt), ib('b', '', title));
-  const x = ib('button', 'ix', '×'); x.setAttribute('aria-label', 'Закрыть инспектор'); x.onclick = closeInspector;
+  const x = ib('button', 'ix', '×'); x.setAttribute('aria-label', 'Закрыть инспектор'); x.onclick = () => closeInspector();
   h.append(t, x); box.append(h);
   if (chips && chips.length) { const c = ib('div', 'ichips'); chips.filter(Boolean).forEach(ch => { const s = ib('span', 'chip ' + (ch[1] || ''), ch[0]); c.append(s); }); box.append(c); }
 }
@@ -414,18 +414,18 @@ function inspInitiative(box, id) {
   iActions(box, [
     ['Ответить', 'МИД, подготовить ответ на «' + i.title + '»: суть, тон, что обещаем и чего не обещаем.'],
     ['Отклонить', 'МИД, вежливо отклонить «' + i.title + '» и доложить, чем это грозит.'],
-    ['Затянуть', 'МИД, затянуть ответ на «' + i.title + '» на неделю, не обижая отправителя.'],
-    ['Запросить данные', 'Камара, что стоит за инициативой «' + i.title + '»? Кто её продвигает?']
+    ['Тянуть время', 'МИД, затянуть ответ на «' + i.title + '» на неделю, не обижая отправителя.'],
+    ['Узнать, кто за этим стоит', 'Камара, что стоит за инициативой «' + i.title + '»? Кто её продвигает?']
   ]);
 }
 function inspInbox(box) {
   const list = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired').sort((a, b) => (a.status !== 'new') - (b.status !== 'new') || (b.turn || 0) - (a.turn || 0));
-  iHead(box, 'штаб · входящие', 'Инициативы и давление извне', [[list.filter(i => i.status === 'new').length + ' новых', 'warn']]);
-  if (!list.length) return iText(box, 'Входящих инициатив нет.');
+  iHead(box, 'другие страны', 'Чего от вас хотят', [[list.filter(i => i.status === 'new').length + ' без ответа', 'warn']]);
+  if (!list.length) return iText(box, 'Сейчас никто ничего не просит.');
   const s = ib('div', 'isec');
   list.forEach(i => {
     const f = foreignOf(i.from) || {}, b = ib('button', 'idiff'); b.type = 'button';
-    b.append(ib('b', '', i.title), ib('span', '', (f.name || i.from) + ' · ' + MapView.T.ini[i.kind] + ' · ' + MapView.T.iniStatus[i.status] + (changeOf('political:initiative:' + i.id) ? ' · новое за ход' : '')));
+    b.append(ib('b', '', i.title), ib('span', '', i.text));
     b.onclick = () => openInspector('initiative', i.id); s.append(b);
   });
   box.append(s);

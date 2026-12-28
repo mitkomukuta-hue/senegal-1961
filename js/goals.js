@@ -315,12 +315,12 @@ function applyGoals(u, from, at) {
       for (let n = M.given || 0; n < goalStage(M.progress); n++) {
         const keep = M.progress; M.progress = n * 25 + 24.9; const b = goalPrize(M); M.progress = keep; goalBonus(b); M.given = n + 1; if (n === 3) break;
         M.cuts = 0; M.tired = 0; M.gl = 1; delete M.leak; stakeMain(M, g); toolOffer(G, g.id, n, x.gifts, at);
-        queueEvent({ t: at, pic: g.pic, title: 'Этап пройден: ' + g.st[n][0], text: (note ? note.replace(/([^.!?])$/, '$1.') + ' ' : '') + 'Получено: ' + bonusText(b) + '. Новый этап «' + g.st[n + 1][0] + '» начинается с расходов: ' + bonusText(stagePay(g, n + 1)).replace(/\+/g, '−') + '.', options: [{ label: 'Выбрать возможность', act: 'goals', goal: '' }, { label: 'Позже', act: 'look' }] });
+        stageEvent(G, g, n, note, b, stagePay(g, n + 1), at);
       }
       if (win) winGoal(G, g, at, txt(x.note, 500));
       else if ((M.against || 0) >= 95) {
         const f = goalFailHit(M), n = stageOf(M); goalBonus(minus(f)); M.progress = Math.min(M.progress, n * 25); M.against = 45; delete M.foe; playLog(M, at, 'Противники остановили дело. Этап придётся начинать заново.');
-        queueEvent({ t: at, pic: g.pic, title: 'Этап сорван: ' + g.st[n][0], text: (note || 'Противники остановили дело').replace(/([^.!?])$/, '$1.') + ' Этап придётся начинать заново.' + (Object.keys(f).length ? ' Потеряно: ' + bonusText(f).replace(/\+/g, '−') + '.' : ''), options: [{ label: 'К цели', act: 'goals', goal: '' }, { label: 'Продолжить', act: 'look' }] });
+        queueEvent({ t: at, pic: g.pic, title: 'Этап сорван: ' + g.st[n][0], text: (note || 'Противники остановили дело').replace(/([^.!?])$/, '$1.') + ' Этап придётся начинать заново.' + (Object.keys(f).length ? ' Потеряно: ' + bonusText(f).replace(/\+/g, '−') + '.' : ''), options: [{ label: 'Открыть цель', act: 'goals', goal: '', x: 'Посмотреть, кто мешал и что можно сделать иначе.' }, { label: 'Закрыть', act: 'look' }] });
       }
     }
   }

@@ -70,15 +70,15 @@ function withGovMetrics(fn) {
 
 /* окно о перемене; выбор уходит приказом на следующий ход */
 function rulerEvent(at, ev) {
-  const R = rulerNow(), given = ev && Array.isArray(ev.options) ? ev.options.filter(Boolean).slice(0, 4).map(x => ({ label: String(x.label || x).slice(0, 80) })) : [];
+  const R = rulerNow(), given = ev && Array.isArray(ev.options) ? ev.options.filter(Boolean).slice(0, 4).map(normOpt).filter(Boolean) : [];
   const text = (ev && ev.text ? String(ev.text).slice(0, 900) : R.how) || '';
   if (R.status === 'ousted') queueEvent({ t: at, pic: 'coup', title: 'Вас свергли',
     text: text + (R.by ? ' Теперь правит: ' + R.by.replace(/\.$/, '') + '.' : '') + (R.place ? ' Вы сейчас: ' + R.place.replace(/\.$/, '') + '.' : '') + ' Министерства и казна больше вам не подчиняются. Но вы живы и можете вернуться.',
-    options: given.length > 1 ? given : [{ label: 'Уйти к верным частям' }, { label: 'Скрыться у людей L\'Unité' }, { label: 'Уехать за границу' }, { label: 'Остаться и поднять улицу' }] });
+    options: given.length > 1 ? given : [{ label: 'Уйти к верным частям', x: 'У вас снова будут солдаты. Новая власть назовёт это мятежом.' }, { label: 'Скрыться у людей L\'Unité', x: 'Сеть умеет прятать людей. За помощь потом придётся платить.' }, { label: 'Уехать за границу', x: 'Там безопаснее, но до своих людей оттуда далеко.' }, { label: 'Остаться и поднять улицу', x: 'Народ может вернуть вас быстро. Вас могут и схватить.' }] });
   else if (R.status === 'dead') queueEvent({ t: at, pic: 'funeral', title: 'Измаил Сарр погиб', end: true,
     text: text + ' На этом ваша история заканчивается: ' + fmtDate(at) + ', ход № ' + S.turn + '.',
     options: [{ label: 'Начать новую игру', act: 'new' }, { label: 'Посмотреть карту и донесения', act: 'look' }] });
-  else queueEvent({ t: at, picture: 'crowd', title: 'Вы снова у власти', text: text || 'Сенегалом снова правите вы.', options: given.length > 1 ? given : [{ label: 'Обратиться к народу' }, { label: 'Наказать тех, кто меня сверг' }, { label: 'Простить их и собрать правительство' }] });
+  else queueEvent({ t: at, picture: 'crowd', title: 'Вы снова у власти', text: text || 'Сенегалом снова правите вы.', options: given.length > 1 ? given : [{ label: 'Обратиться к народу', x: 'Вас услышат на улицах. Чиновники ждали указаний, а не речи.', fx: { support: 4, stability: -1 } }, { label: 'Наказать тех, кто меня сверг', x: 'Армия увидит твёрдую руку. Родные арестованных этого не забудут.', fx: { army: 4, support: -3 } }, { label: 'Простить их и собрать правительство', x: 'Министерства заработают быстрее. Верные вам офицеры обидятся.', fx: { stability: 4, army: -3 } }] });
 }
 
 /* подписи верхней панели и виды приказов под нынешнее положение */
