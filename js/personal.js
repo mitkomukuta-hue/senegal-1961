@@ -1,7 +1,7 @@
 'use strict';
 /* ============================================================
    personal.js — «Кабинет» Сарра: личное пространство игрока. Вкладки:
-   цели (goals.js) и образ.
+   цели (goals.js), ближний круг, характер, деньги (circle.js) и образ.
    ============================================================ */
 const mBtn = (cls, t, fn) => { const b = el('button', cls, t); b.type = 'button'; b.onclick = fn; return b; };
 function meHead(v, t, sub) { const s = el('section', 'me-s'), h = el('h3', 'me-h', t); s.append(h); if (sub) s.append(el('p', 'me-sub', sub)); v.append(s); return s; }
@@ -10,15 +10,16 @@ function goalBar(p) { const d = el('div', 'me-bar'), i = el('i'); i.style.width 
 const rerender = () => { renderLand(); if (typeof renderTop === 'function') renderTop(); save(); };
 /* ---------- «Кабинет» ---------- */
 let cabTab = 'goals';
-const CAB_TABS = [['goals', 'Цели', 'star'], ['self', 'Образ', 'seat']];
+const CAB_TABS = [['goals', 'Цели', 'star'], ['circle', 'Круг', 'group'], ['char', 'Характер', 'law'], ['purse', 'Деньги', 'treasury'], ['self', 'Образ', 'seat']];
 /* шаг назад внутри кабинета: подпись кнопки или пусто, если показана сама вкладка */
-const cabInside = () => goalView ? goalSec ? secName(goalSec) : 'Главная цель' : '';
+const cabInside = () => goalView ? goalSec ? secName(goalSec) : 'Главная цель' : seatOpen ? 'Весь круг' : '';
+const cabReset = () => { goalView = goalSec = seatOpen = axisOpen = ''; };
 function renderCab(v) {
   const T = CAB_TABS.filter(t => t[0] === 'goals' || !rulerOut());
   if (!T.some(t => t[0] === cabTab)) { cabTab = T[0][0]; goalView = ''; }
   const nav = el('nav', 'ptabs'); if (T.length > 1) v.append(nav);
-  T.forEach(([k, l, ic]) => { const b = el('button', k === cabTab ? 'on' : ''); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', l)); b.onclick = () => { cabTab = k; goalView = goalSec = ''; renderLand(); }; nav.append(b); });
-  ({ goals: viewGoals, self: viewSelf })[cabTab](v);
+  T.forEach(([k, l, ic]) => { const b = el('button', k === cabTab ? 'on' : ''); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', l)); b.onclick = () => { cabTab = k; cabReset(); renderLand(); }; nav.append(b); });
+  ({ goals: viewGoals, circle: viewCircle, char: viewChar, purse: viewPurse, self: viewSelf })[cabTab](v);
 }
 /* плитка со снимком: название, строка под ним и отметка выбора */
 function meCard(pic, title, sub, cls, fn) {
@@ -41,7 +42,7 @@ function chooseSelf(q, o) {
 }
 /* плюс и минус рядом, цветом */
 function effRow(b) {
-  const d = el('span', 'me-eff'); Object.keys(b).forEach(k => d.append(el('span', b[k] > 0 ? 'up' : 'dn', GOAL_METRIC[k] + ' ' + (b[k] > 0 ? '+' : '−') + Math.abs(b[k]) + (k === 'treasury' ? ' млн' : '')))); return d;
+  const d = el('span', 'me-eff'); Object.keys(b).forEach(k => d.append(el('span', b[k] > 0 ? 'up' : 'dn', GOAL_METRIC[k] + ' ' + (b[k] > 0 ? '+' : '−') + String(Math.abs(b[k])).replace('.', ',') + (k === 'treasury' ? ' млн' : '')))); return d;
 }
 function viewSelf(v) {
   const N = selfNow();
