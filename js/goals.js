@@ -1,8 +1,9 @@
 'use strict';
 /* ============================================================
    goals.js — цели Сарра. Главная цель одна и огромная: четыре этапа,
-   годы пути. Дополнительных много, они жёстко разделены по шести
-   разделам, в каждом можно вести не больше SEC_MAX. Одни цели мешают
+   годы пути. Кроме неё Сарр может вести несколько дел сразу (slotsMax).
+   Дела приносят люди: на столе лежит не больше DESK предложений, у каждого есть
+   тот, кто с ним пришёл. Своё дело можно вписать словами. Одни цели мешают
    другим (not): вместе их не взять. Отменить выбор можно только до
    следующего хода (turn === S.turn), потом цель остаётся.
    Прогресс ведёт ведущий (поле "goals" в ответе на ход), бонусы
@@ -70,9 +71,7 @@ const MAIN_OLD = { africa: 'unite', rich: 'rich', net: 'shadow' };   /* глав
 const MAIN_TO_SIDE = { country: 'w_all', france: 'd_base', free: 'p_elect', throne: 'p_power', army: 'w_army', school: 's_school', food: 's_food' };
 
 /* ---------- дополнительные цели ---------- */
-const SECS = [['pol', 'Политика', 'stability'], ['war', 'Война', 'war'], ['eco', 'Хозяйство', 'harvest'], ['soc', 'Народ', 'people'], ['dip', 'Другие страны', 'dip'], ['net', 'Тайные дела', 'intel']];
-const SEC_MAX = 2, OFFER_MAX = 6;
-const secName = k => (SECS.find(s => s[0] === k) || SECS[0])[1];
+const OFFER_MAX = 4;
 /* lvl — размер дела: 1 недели, 2 месяцы, 3 годы (оценка). От него зависят цена и награда: см. LVL.
    [id, lvl, название, снимок, пояснение, когда достигнута, цена сразу, награда, с чем нельзя вместе, приказы, с которых можно начать] */
 const LVL = [null, { t: 'Недели', cost: 2, win: 5, fail: 2 }, { t: 'Месяцы', cost: 4, win: 9, fail: 4 }, { t: 'Годы', cost: 6, win: 15, fail: 6 }];
@@ -147,6 +146,15 @@ const SIDE_CAT = {
 const SIDE_ALL = Object.keys(SIDE_CAT).flatMap(sec => SIDE_CAT[sec].map(([id, lvl, title, pic, text, done, cost, reward, not, orders]) => ({ id, sec, lvl, title, pic, text, done, cost, reward, not, orders })));
 const START_SIDE = [{ id: 's_pay', sec: 'eco', lvl: 1, title: 'Заплатить жалованье в срок', text: '21 июня деньги ждут солдаты и чиновники. Их надо достать и раздать.', done: 'жалованье солдатам и чиновникам выплачено до 21 июня', pic: 'v5130', cost: { treasury: 4 }, reward: { stability: 3, army: 2 }, until: '1961-06-21', orders: ['Выплатить жалованье сначала солдатам, потом чиновникам.', 'Занять у купцов Дакара деньги на жалованье.'] }];
 
+/* кто приходит с постоянным предложением */
+const GOAL_BY = { s_pay: 'kebe', p_elect: 'diagne', p_party: 'kamara', p_const: 'cisse', p_power: 'ndour', p_civil: 'barry', p_mercy: 'diatta', p_trial: 'diouf', p_marab: 'faye_m', p_women: 'mendy',
+  w_all: 'diallo', w_louis: 'aunt', w_podor: 'diouf', w_crush: 'ndao', w_peace: 'kone', w_draft: 'diallo', w_prof: 'kone', w_air: 'carvalho', w_army: 'diallo',
+  e_port: 'thiam', e_foreign: 'khoury', e_phos: 'mboup', e_money: 'toure', e_rail: 'badiane', e_road: 'sambou', e_dam: 'niang', e_rice: 'badji', e_nut: 'ndiaye',
+  s_school: 'gning', s_girls: 'fall', s_lang: 'mane', s_hosp: 'gomis', s_epid: 'coly', s_food: 'ndiaye', s_land: 'mane', s_house: 'dieye', s_press: 'gueye',
+  d_base: 'loum', d_france: 'barry', d_usa: 'toure', d_ussr: 'coulibaly', d_mali: 'coulibaly', d_gambia: 'sambou', d_world: 'barry', d_bissau: 'dabo', d_alg: 'loum',
+  t_seat: 'ndour', t_crush: 'sane', t_trade: 'fatouma', t_smug: 'sane', t_intel: 'kamara', t_mole: 'sylla', t_agent: 'kamara', t_guard: 'sylla', t_arms: 'drame' };
+/* дела, которые прямо ведут к главной цели */
+const MAIN_NEXT = { unite: ['d_mali', 'd_gambia', 'd_world'], conquer: ['w_all', 'w_army', 'w_air', 't_arms'], liberate: ['d_base', 'd_alg', 'd_bissau'], third: ['d_world', 'd_alg', 'd_base'], rich: ['e_port', 'e_rail', 'e_nut', 'e_foreign', 'e_phos'], plenty: ['s_epid', 's_hosp', 's_food', 'e_rice'], bomb: ['t_intel', 'd_ussr', 'e_phos'], shadow: ['t_seat', 't_trade', 't_intel'], empire: ['p_power', 't_guard', 'p_marab', 'w_all'] };
 const goalOf = id => MAIN_GOALS.find(g => g.id === id);
 const sideOf = id => SIDE_ALL.find(g => g.id === id);
 const goalStage = p => Math.min(4, Math.floor((p || 0) / 25));
@@ -194,12 +202,31 @@ function goalPhoto(x, side) {
 }
 
 /* ---------- выбор и отмена ---------- */
-const secActive = (G, sec) => G.side.filter(s => s.sec === sec && s.state === 'active');
-/* цели раздела, которые можно взять: сначала предложенные событиями, потом постоянные */
-function secFree(G, sec) {
-  const gone = id => G.off.includes(id) || G.side.some(s => s.id === id) || G.past.some(p => p.id === id && p.state !== 'drop');
-  return G.side.filter(s => s.sec === sec && s.state === 'offer').concat(SIDE_ALL.filter(c => c.sec === sec && !gone(c.id)));
+const SLOT_MAX = 4, DESK = 6, DESK_DAYS = 40, DESK_AGAIN = 120;
+const sideOn = G => G.side.filter(s => s.state === 'active');
+/* правая рука берёт на себя ещё одно дело */
+const slotsMax = () => SLOT_MAX + (seatMan('right') ? 1 : 0);
+const slotsFull = G => sideOn(G).length >= slotsMax();
+const goalGone = (G, id) => G.off.includes(id) || G.side.some(s => s.id === id) || G.past.some(p => p.id === id && p.state !== 'drop');
+/* постоянные цели, которые ещё возможны */
+const sideFree = G => SIDE_ALL.filter(c => !goalGone(G, c.id));
+const goalBy = x => { const id = x.by || GOAL_BY[x.id]; return aliveNpc(id) ? id : ''; };
+/* стол предложений пополняется только с ходом: сначала то, с чем пришли по событиям, потом то, что важно сейчас.
+   chance — чтобы у разных месяцев стол был разным */
+function deskFill(G, at) {
+  G.seen = G.seen || {}; G.desk = (G.desk || []).filter(d => { if (!sideOf(d.id) || goalGone(G, d.id) || !goalBy(d)) return false; if (goalDays(d.at, at) < DESK_DAYS) return true; G.seen[d.id] = at; return false; });
+  const near = (G.main && MAIN_NEXT[G.main.id]) || [], K = S.player_known.metrics, low = ['support', 'stability', 'army'].sort((a, b) => (K[a] || 0) - (K[b] || 0))[0], seed = (G.seed = G.seed || String(Math.random()).slice(2, 8)) + String(at).slice(0, 7);
+  const chance = id => { let h = 7; for (const c of id + seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 100 / 40; };
+  const offers = G.side.filter(s => s.state === 'offer');
+  while (G.desk.length + offers.length < DESK) {
+    const on = G.desk.map(d => sideOf(d.id)).concat(offers), men = on.map(goalBy);
+    const best = sideFree(G).filter(c => !G.desk.some(d => d.id === c.id) && goalBy(c) && !men.includes(goalBy(c)) && !goalClash(G, c.id) && !(G.seen[c.id] && goalDays(G.seen[c.id], at) < DESK_AGAIN))
+      .map(c => ({ c, n: (near.includes(c.id) ? 4 : 0) + (c.sec === 'war' && !G.off.includes('w_all') ? 1.5 : 0) + (c.reward[low] ? 1 : 0) - on.filter(o => o.sec === c.sec).length * 2 + chance(c.id) })).sort((a, b) => b.n - a.n)[0];
+    if (!best) break; G.desk.push({ id: best.c.id, by: goalBy(best.c), at });
+  }
 }
+/* что сейчас лежит на столе */
+function deskList(G) { if (!G.desk) deskFill(G, S.clock); return G.side.filter(s => s.state === 'offer').concat(G.desk.filter(d => sideOf(d.id) && !goalGone(G, d.id)).map(d => Object.assign({}, sideOf(d.id), { by: d.by, since: d.at }))); }
 /* что мешает взять цель: другая взятая цель, которой она противоречит */
 function goalClash(G, id) {
   const m = G.main && goalOf(G.main.id), act = G.side.filter(s => s.state === 'active'), big = goalOf(id);
@@ -213,17 +240,29 @@ function chooseGoal(id) {
   const G = goalsNow(), g = goalOf(id); if (!g || G.main || goalsLocked() || goalClash(G, id)) return false;
   G.main = { id, since: S.clock, turn: S.turn, progress: 0, note: '', log: [], staked: 0, orders: g.o }; return true;
 }
+/* взялись за предложенное: ведёт дело тот, кто с ним пришёл, если он не занят другим */
 function takeSide(id) {
-  const G = goalsNow(), o = G.side.find(s => s.id === id), c = o || sideOf(id);
-  if (!c || goalsLocked() || o && o.state === 'active' || secActive(G, c.sec).length >= SEC_MAX || goalClash(G, id)) return false;
-  const add = { state: 'active', progress: 0, note: '', log: [], turn: S.turn, taken: S.clock };
-  if (o) Object.assign(o, add); else G.side.push(Object.assign(clone(c), add)); return true;
+  const G = goalsNow(), o = G.side.find(s => s.id === id), c = o || sideOf(id); if (!c || goalsLocked() || o && o.state === 'active' || slotsFull(G) || goalClash(G, id)) return false;
+  const d = (G.desk || []).find(d => d.id === id), by = goalBy(o || d || c), add = { state: 'active', progress: 0, note: '', log: [], turn: S.turn, taken: S.clock }; if (by) add.by = by;
+  if (by && by !== 'aunt' && !goalLeads(G).includes(by)) Object.assign(add, { lead: by, leadWas: '' });
+  if (o) Object.assign(o, add); else G.side.push(Object.assign(clone(c), add)); G.desk = (G.desk || []).filter(q => q.id !== id); return true;
+}
+/* отказ человек запомнит, а с тем же делом придёт не скоро */
+function refuseSide(id) {
+  const G = goalsNow(), o = G.side.find(s => s.id === id && s.state === 'offer'), c = o || sideOf(id); if (!c || goalsLocked()) return; const by = goalBy(o || (G.desk || []).find(d => d.id === id) || c);
+  if (o) closeSide(G, o, 'drop', S.clock); G.seen = G.seen || {}; G.seen[id] = S.clock; G.desk = (G.desk || []).filter(d => d.id !== id); if (by) remember(by, 'Я предложил Сарру «' + c.title + '». Он отказал.');
+}
+/* своё дело словами: чем оно станет, оценит ведущий на ближайшем ходу (rate) */
+function ownGoal(t) {
+  const G = goalsNow(), title = cut(t, 90).replace(/[.\s]+$/, ''); if (title.length < 4 || goalsLocked() || slotsFull(G)) return ''; const id = 'own' + S.turn + '_' + G.side.length, name = title[0].toUpperCase() + title.slice(1);
+  G.side.push({ id, own: true, rate: true, paid: true, sec: secGuess({ title, text: '' }), lvl: 2, title: name, text: '', done: '', pic: goalPhoto({ title: name, text: '', at: S.clock }, G.side), cost: null, reward: {}, orders: [], state: 'active', progress: 0, note: '', log: [], turn: S.turn, taken: S.clock, at: S.clock }); return id;
 }
 function undoGoal(id) {
   const G = goalsNow(), off = x => { const L = (x.orders || []).concat(x.tell ? [x.tell.text] : []); S.pending = S.pending.filter(o => !L.includes(o.text)); renderPending(); };
   if (G.main && G.main.id === id) { if (!canUndo(G.main)) return false; off(G.main); G.main = null; return true; }
   const s = G.side.find(x => x.id === id && x.state === 'active'); if (!s || !canUndo(s)) return false; off(s);
-  if (sideOf(id)) G.side = G.side.filter(x => x !== s); else { s.state = 'offer'; ['turn', 'taken', 'tell', 'lead', 'leadWas'].forEach(k => delete s[k]); } return true;
+  if (s.own) G.side = G.side.filter(x => x !== s); else if (sideOf(id)) { G.side = G.side.filter(x => x !== s); G.desk = (G.desk || []).concat([{ id, by: s.by || goalBy(s), at: S.clock }]); }
+  else { s.state = 'offer'; ['turn', 'taken', 'tell', 'lead', 'leadWas'].forEach(k => delete s[k]); } return true;
 }
 
 /* ---------- бонусы ---------- */
@@ -291,17 +330,22 @@ function applyGoals(u, from, at) {
     const id = txt(x.id, 32), s = G.side.find(s => s.id === id);
     if (!s) {
       /* постоянная цель, которую игрок не брал: ведущий может убрать её, если она потеряла смысл */
-      if (sideOf(id)) { if (/^(remove|done|fail)$/.test(x.op || '') && !G.off.includes(id)) G.off.push(id); return; }
+      if (sideOf(id)) {
+        if (/^(remove|done|fail)$/.test(x.op || '')) { if (!G.off.includes(id)) G.off.push(id); }
+        else if (x.op === 'offer' && !goalGone(G, id) && !goalClash(G, id)) { G.desk = (G.desk || []).filter(d => d.id !== id); G.desk.unshift({ id, by: aliveNpc(x.by) ? x.by : goalBy(sideOf(id)), at }); }
+        return;
+      }
       const title = txt(x.title, 60), key = title.toLowerCase(), text = txt(x.text, 200);
       if (!id || !title || !text || (x.op && x.op !== 'offer') || G.side.filter(s => s.state === 'offer').length >= OFFER_MAX) return;
       if (G.side.concat(G.past, SIDE_ALL).some(s => s.id === id || String(s.title || '').toLowerCase() === key)) return;
       const sec = SIDE_CAT[x.sec] ? x.sec : secGuess({ title, text }), pid = pictureId(x.pic);
-      G.side.push({ id, sec, title, text, done: txt(x.when, 200), pic: wantPic(x.find, PHOTOS[pid] ? pid : goalPhoto({ title, text, at }, G.side)), lvl: LVL[+x.size] ? +x.size : 1, cost: fitBonus(x.cost, lvlOf({ lvl: +x.size }).cost, 'support'), reward: fitBonus(x.reward, lvlOf({ lvl: +x.size }).win, 'support'), orders: (Array.isArray(x.orders) ? x.orders : []).map(o => txt(o, 200)).filter(Boolean).slice(0, 2), until: /^\d{4}-\d\d-\d\d$/.test(x.until || '') && x.until > at.slice(0, 10) ? x.until : undefined, state: 'offer', progress: 0, note: '', log: [], at });
+      G.side.push({ id, sec, title, text, done: txt(x.when, 200), pic: wantPic(x.find, PHOTOS[pid] ? pid : goalPhoto({ title, text, at }, G.side)), lvl: LVL[+x.size] ? +x.size : 1, cost: fitBonus(x.cost, lvlOf({ lvl: +x.size }).cost, 'support'), reward: fitBonus(x.reward, lvlOf({ lvl: +x.size }).win, 'support'), orders: (Array.isArray(x.orders) ? x.orders : []).map(o => txt(o, 200)).filter(Boolean).slice(0, 2), until: /^\d{4}-\d\d-\d\d$/.test(x.until || '') && x.until > at.slice(0, 10) ? x.until : undefined, by: aliveNpc(x.by) ? x.by : undefined, state: 'offer', progress: 0, note: '', log: [], at });
       return;
     }
     const was = s.progress || 0, note = txt(x.note, 200), live = s.state === 'active'; if (live) playUpdate(s, x, at);
     if (x.progress != null && x.progress !== '' && isFinite(+x.progress)) s.progress = Math.round(clamp(+x.progress, 0, 99));
     if (live) s.progress = Math.min(s.progress || 0, 100 - (s.against || 0));
+    if (live && s.rate && (x.when || x.size || x.reward)) rateOwn(s, x, txt);
     if (note) s.note = note;
     if (s.state === 'active') goalLog(s, at, was, note);
     if (x.op === 'done') {
@@ -314,9 +358,16 @@ function applyGoals(u, from, at) {
       closeSide(G, s, 'failed', at);
     } else if (x.op === 'fail' || x.op === 'remove') closeSide(G, s, live ? 'failed' : 'gone', at);
   });
+  sideOn(G).filter(s => s.rate).forEach(s => rateOwn(s, {}, txt));
   act().forEach(x => playAfter(x, was0.has(x) ? was0.get(x) : x.progress || 0, at));
   /* предложение, которое никто не взял, не лежит вечно */
-  G.side.filter(s => s.state === 'offer' && (goalDays(s.at, at) > 45 || s.until && at.slice(0, 10) > s.until)).forEach(s => closeSide(G, s, 'gone', at));
+  G.side.filter(s => s.state === 'offer' && (goalDays(s.at, at) > DESK_DAYS || s.until && at.slice(0, 10) > s.until)).forEach(s => closeSide(G, s, 'gone', at));
+  deskFill(G, at);
+}
+/* ведущий оценил дело, которое игрок придумал сам: условие, размах, цена, награда */
+function rateOwn(s, x, txt) {
+  delete s.rate; s.lvl = LVL[+x.size] ? +x.size : 2; const L = lvlOf(s); s.done = txt(x.when, 200); if (x.text) s.text = txt(x.text, 200); s.reward = fitBonus(x.reward, L.win, 'support'); s.cost = x.cost ? fitBonus(x.cost, L.cost, 'treasury') : null; if (s.cost) goalBonus(minus(s.cost));
+  const O = (Array.isArray(x.orders) ? x.orders : []).map(o => txt(o, 200)).filter(Boolean).slice(0, 2); if (O.length) s.orders = O; const pid = pictureId(x.pic); if (x.find || PHOTOS[pid]) s.pic = wantPic(x.find, PHOTOS[pid] ? pid : s.pic);
 }
 /* плата в начале каждого этапа главной цели */
 function stakeMain(M, g) { const n = stageOf(M) + 1; if ((M.staked || 0) >= n) return; M.staked = n; goalBonus(minus(stagePay(g, n - 1))); }
@@ -339,46 +390,70 @@ function winGoal(G, g, at, note) {
 /* для ведущего */
 function goalsCtx() {
   if (rulerDead()) return null;
-  const G = goalsNow(), M = G.main, g = M && goalOf(M.id), A = G.side.filter(s => s.state === 'active'), O = G.side.filter(s => s.state === 'offer'), n = g ? goalStage(M.progress) : 0;
+  const G = goalsNow(), M = G.main, g = M && goalOf(M.id), A = sideOn(G), O = G.side.filter(s => s.state === 'offer'), D = deskList(G), n = g ? goalStage(M.progress) : 0;
   return {
     главная: g ? { id: g.id, цель: g.t, этапы: g.st.map((s, i) => (i * 25) + '–' + (i * 25 + 25) + '%: ' + s[0] + ' (' + s[1] + ')'), сейчас_этап: Math.min(4, n + 1), когда_узнают: g.perk, выбрана: M.since.slice(0, 10), progress: M.progress || 0, ...playCtx(M), note: M.note } : 'не выбрана',
-    взятые: A.map(s => ({ id: s.id, раздел: s.sec, title: s.title, достигнута_когда: s.done || s.text, размер: lvlOf(s).t.toLowerCase(), цена_уже_списана: s.paid ? undefined : s.cost, progress: s.progress || 0, ...playCtx(s), note: s.note, until: s.until })),
+    взятые: A.map(s => ({ id: s.id, title: s.title, придумал_сам_игрок: s.own, нужно_оценить: s.rate, достигнута_когда: s.done || s.text, размер: lvlOf(s).t.toLowerCase(), цена_уже_списана: s.paid ? undefined : s.cost, progress: s.progress || 0, ...playCtx(s), note: s.note, until: s.until })),
     возможности_сарра: (G.tools || []).length ? G.tools.map(t => t.t + ': ' + t.x) : undefined,
-    предложенные: O.map(s => ({ id: s.id, раздел: s.sec, title: s.title, text: s.text, until: s.until })),
-    на_выбор_у_игрока: SECS.map(([k]) => k + ': ' + secFree(G, k).filter(s => s.state !== 'offer').map(s => s.id + ' ' + s.title).join('; ')),
+    предложенные: D.map(s => ({ id: s.id, title: s.title, text: s.text, предложил: goalBy(s) || undefined, until: s.until })),
+    в_запасе: sideFree(G).filter(c => !D.some(d => d.id === c.id)).map(c => c.id + ' ' + c.title).join('; '),
     прошлые: G.past.slice(-15).map(s => s.title + ': ' + ({ done: 'достигнута', failed: 'сорвана', drop: 'игрок отказался', gone: 'ушла сама' }[s.state] || s.state)),
     придумать_новых: Math.max(0, Math.min(2, OFFER_MAX - O.length))
   };
 }
 
 /* ---------- экран целей ---------- */
-/* goalSec — раздел слева ('' = главная), goalView — открытая цель */
-let goalView = '', goalSec = '';
-const newOffers = (G, sec) => { const seen = S.ui.goalSeen || []; return G.side.filter(s => s.state === 'offer' && (!sec || s.sec === sec) && !seen.includes(s.id)).length; };
+/* goalView — открытая цель, пусто — всё вместе: главная, чем заняты, что предлагают */
+let goalView = '', ownText = '';
+const newOffers = G => { const seen = S.ui.goalSeen || []; return G.side.filter(s => s.state === 'offer' && !seen.includes(s.id)).length; };
 /* число у флага: не выбрана главная цель и предложения, которых игрок ещё не видел */
 function goalsBadge() { if (rulerDead()) return 0; const G = goalsNow(); return (G.main || rulerOut() ? 0 : 1) + newOffers(G) + goalAsks(G); }
 /* ждут ответа: противники, которым ещё не ответили, и невыбранные возможности */
 function goalAsks(G) { return rulerOut() ? 0 : [G.main].concat(G.side).filter(x => x && x.foe && !wayPicked(x)).length + (G.picks || []).length; }
 const goalMark = () => { const n = goalsBadge(); $('#goalN').textContent = n || ''; };
 const goalAct = fn => { fn(); rerender(); };
+const goalGo = id => { goalView = id; playReset(); renderLand(); };
 
 function viewGoals(v) {
-  const G = goalsNow(), w = el('div', 'g-wrap'), nav = el('nav', 'g-nav'), box = el('div', 'g-box'); w.append(nav, box); v.append(w);
-  const item = (k, name, ic, n) => { const b = el('button', (k === goalSec ? 'on' : '') + (k ? '' : ' top')); b.type = 'button'; b.innerHTML = Ic(ic); b.append(el('span', '', name)); if (n) b.append(n); b.onclick = () => { goalSec = k; goalView = ''; playReset(); renderLand(); }; nav.append(b); };
-  const M = G.main, m = M ? el('em', M.foe && !wayPicked(M) || (G.picks || []).length ? 'new' : '', (M.progress || 0) + '%') : null; item('', 'Главная цель', 'star', m);
-  SECS.forEach(([k, name, ic]) => {
-    const dots = el('i', 'g-dots'); for (let i = 0; i < SEC_MAX; i++) dots.append(el('i', i < secActive(G, k).length ? 'f' : '')); dots.title = 'Взято ' + secActive(G, k).length + ' из ' + SEC_MAX;
-    if (newOffers(G, k) || secActive(G, k).some(x => x.foe && !wayPicked(x))) dots.classList.add('new'); item(k, name, ic, dots);
-  });
+  const G = goalsNow(), D = deskList(G), box = el('div', 'g-all'); v.append(box);
   if (goalView) {
-    const g = goalOf(goalView), s = G.side.find(x => x.id === goalView) || sideOf(goalView);
-    if (g && !G.main) return mainAsk(box, G, g);
-    if (s) return sideView(box, G, s);
-    goalView = '';
+    const g = goalOf(goalView), s = G.side.find(x => x.id === goalView) || D.find(x => x.id === goalView) || sideOf(goalView);
+    if (g && G.main && G.main.id === g.id) return mainView(box, G.main, G); if (g && !G.main) return mainAsk(box, G, g);
+    if (s && !g) return sideView(box, G, s); goalView = '';
   }
-  if (goalSec) return secView(box, G);
-  pickBox(box, G); if (G.main) mainView(box, G.main, G); else { mainChoice(box, G); toolBox(box, G); }
-  takenList(box, G); pastList(box, G);
+  pickBox(box, G); if (G.main) mainShort(box, G.main); else { mainChoice(box); toolBox(box, G); }
+  busyBox(box, G); deskBox(box, G, D); pastList(box, G); S.ui.goalSeen = G.side.map(s => s.id);
+}
+/* главная цель на общем экране: снимок и дорога, щелчок открывает всё остальное */
+function mainShort(v, M) {
+  const g = goalOf(M.id), b = el('button', 'g-main'), n = stageOf(M), r = el('ol', 'g-road mini'); b.type = 'button'; b.onclick = () => goalGo(M.id);
+  g.st.forEach((s, i) => { const li = el('li', i < n ? 'ok' : i === n ? 'now' : ''), bar = el('div', 'g-seg'), f = el('i'); f.style.width = clamp(((M.progress || 0) - i * 25) * 4, 0, 100) + '%'; bar.append(f); li.append(el('span', 'g-num', i < n ? '' : String(i + 1)), bar, el('b', '', s[0])); r.append(li); });
+  b.append(goalHero(g.pic, g.t, M.progress || 0, M)); if (M.foe && !wayPicked(M)) b.firstChild.append(el('span', 'g-alarm', 'Мешает: ' + M.foe.who)); b.append(r); v.append(b);
+}
+/* чем заняты: столько мест, сколько дел можно вести. В первом свободном можно вписать своё */
+function busyBox(v, G) {
+  const A = sideOn(G), n = Math.max(slotsMax(), A.length), s = meHead(v, 'Чем вы заняты'), g = el('div', 'g-slots n' + n); s.append(g); A.forEach(x => g.append(busyCard(G, x)));
+  for (let i = A.length; i < n; i++) {
+    const d = el('div', 'g-slot'); g.append(d); if (i > A.length || goalsLocked()) { d.append(el('span', '', 'Свободно')); continue; }
+    const t = el('textarea'), b = mBtn('me-go', 'Поставить', () => goalAct(() => { const id = ownGoal(t.value); if (id) { ownText = ''; goalView = id; } })); t.maxLength = 90; t.placeholder = 'Напишите, чего хотите добиться'; t.setAttribute('aria-label', 'Своя цель'); t.value = ownText; b.disabled = ownText.trim().length < 4;
+    t.oninput = () => { ownText = t.value; b.disabled = t.value.trim().length < 4; }; d.classList.add('own'); d.append(el('b', '', 'Своя цель'), t, b);
+  }
+}
+function busyCard(G, x) {
+  const d = el('button', 'g-card busy' + (x.foe && !wayPicked(x) ? ' hot' : '')), o = el('div', 'g-open'), t = el('div', 'g-ct'), L = x.lead && aliveNpc(x.lead) && npcOf(x.lead); d.type = 'button'; d.onclick = () => goalGo(x.id); o.append(picEl(x.pic), el('b', '', x.title), stampEl(x)); t.append(tugRow(x));
+  t.append(el('p', '', x.foe ? 'Мешает: ' + x.foe.who : x.note || (x.until ? 'До ' + fmtDate(x.until + 'T12:00:00.000Z') : x.text))); if (L) { const m = el('span', 'g-lead'); m.append(framed(x.lead, L.name, 'sm'), el('span', '', L.name)); t.append(m); } d.append(o, t); return d;
+}
+/* что предлагают: человек, его дело, цена и награда */
+function deskBox(v, G, D) {
+  if (!D.length || rulerDead() || rulerOut()) return; const full = slotsFull(G), s = meHead(v, 'Вам предлагают', full ? 'Свободных мест сейчас нет.' : ''), g = el('div', 'g-desk'); s.append(g);
+  D.forEach(x => {
+    const id = goalBy(x), n = id && npcOf(id), c = el('article', 'g-ask' + (full ? ' full' : '')), t = el('div', 'g-at'), h = el('button', 'g-an'), clash = goalClash(G, x.id), a = el('div', 'g-ab'), near = G.main && (MAIN_NEXT[G.main.id] || []).includes(x.id); h.type = 'button'; h.onclick = () => goalGo(x.id);
+    if (n) { const m = el('small'); m.append(n.name, el('i', '', n.role || '')); t.append(m); } h.append(x.title); t.append(h, el('p', '', x.text));
+    if (near) t.append(el('span', 'g-near', 'Приближает «' + goalOf(G.main.id).t + '»')); if (x.until) t.append(el('span', 'g-near', 'До ' + fmtDate(x.until + 'T12:00:00.000Z')));
+    t.append(tradeBox(x)); if (clash) t.append(el('p', 'g-clash', 'Мешает «' + clash + '»'));
+    const go = mBtn('me-go', 'Взяться', () => goalAct(() => takeSide(x.id))), no = mBtn('me-no', 'Отказать', () => goalAct(() => refuseSide(x.id))); go.disabled = full || !!clash || goalsLocked(); no.disabled = goalsLocked(); a.append(go, no); t.append(a);
+    c.append(n ? framed(id, n.name) : picEl(x.pic), t); g.append(c);
+  });
 }
 /* путь из четырёх этапов: пройденный залит, текущий заполняется, следующие ждут */
 function stageRoad(g, p) {
@@ -412,67 +487,46 @@ function mainView(v, M, G) {
   const g = goalOf(M.id); v.append(goalHero(g.pic, g.t, M.progress || 0, M), stageRoad(g, M.progress || 0), M.against ? tugRow(M, true) : ''); const b = goalLife(v, M, G);
   const f = el('div', 'me-bs'); f.append(bonusRow('Когда о цели узнают', g.perk)); b.append(f);
 }
-function mainChoice(v, G) {
-  const s = meHead(v, 'Выберите главную цель', 'Она одна на годы вперёд. Передумать можно только до следующего хода.'), g = el('div', 'g-post'); s.append(g);
-  MAIN_GOALS.forEach(x => { const b = el('button', 'g-big'); b.type = 'button'; b.append(picEl(x.pic), el('b', '', x.t)); b.onclick = () => { goalView = x.id; renderLand(); }; g.append(b); });
+function mainChoice(v) {
+  const s = meHead(v, 'Ради чего вы правите?'), g = el('div', 'g-post'); s.append(g);
+  MAIN_GOALS.forEach(x => { const b = el('button', 'g-big'); b.type = 'button'; b.append(picEl(x.pic), el('b', '', x.t)); b.onclick = () => goalGo(x.id); g.append(b); });
 }
 function mainAsk(v, G, g) {
   const clash = goalClash(G, g.id), two = el('div', 'g-two'), a = el('section'), b = el('section', 'me-bs'), act = el('div', 'me-act');
   v.append(goalHero(g.pic, g.t), stageRoad(g, 0), two); two.append(a, b);
   const go = mBtn('me-go', 'Сделать главной целью', () => goalAct(() => { if (chooseGoal(g.id)) goalView = ''; })); go.disabled = !!clash || goalsLocked(); act.append(go);
-  a.append(el('p', 'me-text', g.x), el('p', 'me-sub', 'Сначала о цели будете знать только вы.'), clash ? el('p', 'g-clash', 'Мешает взятая цель «' + clash + '»') : '', act);
+  a.append(el('p', 'me-text', g.x), el('p', 'me-sub', 'Главная цель одна на годы вперёд. Сначала о ней будете знать только вы.'), clash ? el('p', 'g-clash', 'Мешает взятая цель «' + clash + '»') : '', act);
   b.append(bonusRow('Чем придётся платить', g.pay[1]), bonusRow('Когда о цели узнают', g.perk));
 }
 /* обмен: что страна платит сразу и что получит за результат */
 function tradeBox(x) {
   const d = el('div', 'g-trade'), row = (k, b) => { const r = el('div'); r.append(el('span', '', k), effRow(b)); d.append(r); };
-  if (x.cost && !x.paid) row('Сразу', minus(x.cost)); row('За результат', x.state === 'active' ? goalPrize(x) : x.reward); return d;
+  if (x.cost && !x.paid) row('Сразу', minus(x.cost)); row('За успех', x.state === 'active' ? goalPrize(x) : x.reward); return d;
 }
 /* приказы, которыми можно сдвинуть цель: щелчок кладёт приказ в очередь или убирает */
 function goalOrders(x) {
-  const s = el('section', 'g-ord'), on = x.state === 'active' || isMainGoal(x); s.append(el('h3', 'me-h', on ? 'Что сделать' : 'С чего можно начать'));
+  const s = el('section', 'g-ord'), on = x.state === 'active' || isMainGoal(x); s.append(el('h3', 'me-h', on ? 'Что сделать' : 'С чего начать'));
   (x.orders || []).forEach(t => {
     const q = S.pending.find(o => o.text === str(t, 240)), was = !q && (S.orders_log || []).some(o => o.text === t), b = el('button', q ? 'on' : was ? 'was' : ''); b.type = 'button'; b.disabled = !on || was || goalsLocked(); b.setAttribute('aria-pressed', !!q);
     b.append(el('span', '', t), el('em', '', q ? 'В приказах' : was ? 'Уже отдан' : on ? 'Приказать' : '')); b.onclick = () => { if (q) S.pending = S.pending.filter(o => o !== q); else addOrder(t); renderPending(); rerender(); }; s.append(b);
   });
-  if (on && !(x.log || []).length) s.append(el('p', 'me-sub', 'Можно и своими словами: приказом, разговором, решением по событию.')); return s;
-}
-/* карточка дополнительной цели: щелчок по снимку открывает её, кнопка берёт или отменяет */
-function sideCard(G, x) {
-  const on = x.state === 'active', clash = on ? '' : goalClash(G, x.id), full = secActive(G, x.sec).length >= SEC_MAX, d = el('article', 'g-card' + (on ? ' on' : clash ? ' off' : '')), b = el('button', 'g-open'), t = el('div', 'g-ct');
-  b.type = 'button'; b.onclick = () => { goalView = x.id; renderLand(); }; b.append(picEl(x.pic), el('b', '', x.title)); if (on) b.append(stampEl(x)); else b.append(el('em', x.state === 'offer' ? 'new' : '', x.until ? 'До ' + fmtDate(x.until + 'T12:00:00.000Z') : x.state === 'offer' ? 'Новая' : lvlOf(x).t));
-  if (on) t.append(tugRow(x)); t.append(el('p', '', on && x.foe ? 'Мешает: ' + x.foe.who + '. ' + x.foe.why : on && x.note ? x.note : x.text));
-  const f = el('div', 'g-cf'); t.append(tradeBox(x));
-  if (on) { if (canUndo(x)) f.append(mBtn('me-no', 'Отменить', () => goalAct(() => undoGoal(x.id)))); }
-  else if (clash) f.append(el('span', 'g-clash', 'Мешает «' + clash + '»'));
-  else if (!full && !goalsLocked()) f.append(mBtn('me-go', 'Взяться', () => goalAct(() => { if (takeSide(x.id)) goalView = x.id; })));
-  if (f.childElementCount) t.append(f); d.append(b, t); return d;
-}
-function secView(v, G) {
-  const A = secActive(G, goalSec), F = secFree(G, goalSec), ok = F.filter(x => !goalClash(G, x.id)), no = F.filter(x => goalClash(G, x.id));
-  const h = el('header', 'g-sh'); h.append(el('h3', 'me-h', secName(goalSec)), el('span', '', A.length >= SEC_MAX ? 'Взято ' + SEC_MAX + ' из ' + SEC_MAX + '. Новую можно взять, когда закончите одну из этих' : 'Взято ' + A.length + ' из ' + SEC_MAX)); v.append(h);
-  const g = el('div', 'g-grid' + (A.length >= SEC_MAX ? ' full' : '')); A.concat(ok, no).forEach(x => g.append(sideCard(G, x))); v.append(g);
-  if (!g.childElementCount) v.append(el('p', 'me-text', 'Здесь пока нет целей.'));
-  S.ui.goalSeen = (S.ui.goalSeen || []).filter(id => G.side.some(s => s.id === id)).concat(G.side.filter(s => s.sec === goalSec).map(s => s.id)).filter((x, i, a) => a.indexOf(x) === i);
+  if (on && !goalsLocked()) {
+    const f = el('form', 'g-say'), i = el('input'), b = mBtn('me-no', 'Приказать'); b.type = 'submit'; b.onclick = null; i.type = 'text'; i.maxLength = 220; i.placeholder = 'Свой приказ'; i.setAttribute('aria-label', 'Свой приказ для этой цели'); f.append(i, b); s.append(f);
+    f.onsubmit = e => { e.preventDefault(); const t = str(i.value.trim(), 240); if (!t || !addOrder(t)) return; x.orders = (x.orders || []).concat([t]).slice(-4); renderPending(); rerender(); };
+  } return s;
 }
 function sideView(v, G, x) {
   const on = x.state === 'active', facts = el('div', 'me-bs'), eff = (k, b) => { const d = el('div', 'me-bn'); d.append(el('span', '', k), effRow(b)); facts.append(d); };
   const c = sideOf(x.id), not = SIDE_ALL.filter(s => c && (c.not.includes(s.id) || s.not.includes(c.id))).map(s => s.title).concat(MAIN_GOALS.filter(g => (g.not || []).includes(x.id)).map(g => g.t));
   v.append(goalHero(x.pic, x.title, on ? x.progress || 0 : null, on && x));
-  if (x.cost && !x.paid) eff(on ? 'Со следующего хода' : 'Сразу', minus(x.cost)); if (!on) { eff('За результат', x.reward); eff('Слава, если объявите', { support: FAME.side[2][x.lvl || 1] }); }
-  if (x.done) facts.append(bonusRow('Достигнута, когда', x.done)); facts.append(x.until ? bonusRow('Срок', fmtDate(x.until + 'T12:00:00.000Z')) : bonusRow('Сколько займёт', lvlOf(x).t)); if (not.length) facts.append(bonusRow('Нельзя вместе', not.join('; ')));
-  if (on) { v.append(tugRow(x, true)); goalLife(v, x, G).append(facts); return; }
-  const clash = goalClash(G, x.id), full = secActive(G, x.sec).length >= SEC_MAX, two = el('div', 'g-two'), a = el('section'), b = el('section'), act = el('div', 'me-act'); v.append(two); two.append(a, b); b.append(facts);
-  a.append(el('p', 'me-text', x.text)); if ((x.orders || []).length) a.append(goalOrders(x));
+  if (x.cost && !x.paid) eff(on ? 'Со следующего хода' : 'Сразу', minus(x.cost)); if (!on) { eff('За успех', x.reward); eff('Слава, если объявите', { support: FAME.side[2][x.lvl || 1] }); }
+  if (x.done) facts.append(bonusRow('Достигнута, когда', x.done)); if (x.until) facts.append(bonusRow('Срок', fmtDate(x.until + 'T12:00:00.000Z'))); if (not.length) facts.append(bonusRow('Нельзя вместе', not.join('; ')));
+  if (on) { v.append(tugRow(x, true)); const life = goalLife(v, x, G); if (facts.childElementCount) life.append(facts); return; }
+  const clash = goalClash(G, x.id), full = slotsFull(G), by = goalBy(x), two = el('div', 'g-two'), a = el('section'), b = el('section'), act = el('div', 'me-act'); v.append(two); two.append(a, b); b.append(facts);
+  if (by) { const m = el('div', 'o-man'), t = el('div'); t.append(el('b', '', npcOf(by).name), el('small', '', npcOf(by).role || '')); m.append(framed(by, npcOf(by).name), t); a.append(m); } a.append(el('p', 'me-text', x.text)); if ((x.orders || []).length) a.append(goalOrders(x));
   if (clash) a.append(el('p', 'g-clash', 'Мешает взятая цель «' + clash + '»'));
-  else if (full) a.append(el('p', 'g-clash', 'В этом разделе уже взято ' + SEC_MAX + ' из ' + SEC_MAX));
-  else if (!goalsLocked()) { act.append(mBtn('me-go', 'Взяться', () => goalAct(() => takeSide(x.id)))); act.append(el('span', '', 'Сначала знать будете только вы')); act.classList.add('g-undo'); a.append(act); }
-}
-/* под главной целью: всё, что взято в разделах */
-function takenList(v, G) {
-  const A = G.side.filter(s => s.state === 'active'); if (!A.length) return;
-  const s = meHead(v, 'Дополнительные цели'), g = el('div', 'g-take'); s.append(g);
-  SECS.forEach(([k]) => A.filter(x => x.sec === k).forEach(x => { const b = el('button', 'g-row'), t = el('div'); b.type = 'button'; b.onclick = () => { goalSec = k; goalView = x.id; renderLand(); }; t.append(el('small', '', secName(k)), el('b', '', x.title), tugRow(x)); b.append(picEl(x.pic), t); g.append(b); }));
+  else if (full) a.append(el('p', 'g-clash', 'Вы уже заняты другими делами'));
+  else if (!goalsLocked()) { act.append(mBtn('me-go', 'Взяться', () => goalAct(() => takeSide(x.id)))); act.append(mBtn('me-no', 'Отказать', () => goalAct(() => { refuseSide(x.id); goalView = ''; }))); a.append(act); }
 }
 function pastList(v, G) {
   const P = G.past.filter(s => s.state === 'done' || s.state === 'failed').slice().reverse(); if (!P.length) return;

@@ -742,7 +742,7 @@ function renderLand() {
   $('#land h2').textContent = cab ? 'Кабинет' : st ? landName(st) : title; back.hidden = !cab;
   if (st) renderState(v, st); else (cab ? renderCab : renderCountry)(v); v.className = cab ? 'sv-me' : ''; back.textContent = cabInside() || title;
   /* другая страница — сверху и с мягким въездом; перерисовка той же — без движения */
-  const key = [landView, cab && cabTab, goalSec, goalView, seatOpen, selfTab, cashTab, cashOpen, playLead].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
+  const key = [landView, cab && cabTab, goalView, seatOpen, selfTab, cashTab, cashOpen, playLead].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
   if (!same && landOpen()) { v.classList.add('enter'); clearTimeout(renderLand.t); renderLand.t = setTimeout(() => v.classList.remove('enter'), 600); }
   goalMark();
 }

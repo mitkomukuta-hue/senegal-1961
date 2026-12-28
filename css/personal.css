@@ -159,3 +159,24 @@
 .g-ord+.me-h,.me-s+.me-h{margin-top:28px}.o-pay small{display:block;margin-bottom:3px;font:14.5px/1.25 var(--read);color:#b8b1a2}.o-tf{flex-wrap:wrap}.g-two .o-tools{grid-template-columns:1fr}.g-two>section>.me-s{margin:28px 0 0}.g-nav button.top{position:relative}.g-nav em.new::before{position:absolute;right:12px;top:9px;margin:0}
 @media (max-width:900px){.o-ways{grid-template-columns:1fr}.o-ways p{margin-bottom:10px}}
 .g-box>.o-tug+.me-s,.g-box>.g-road+.me-s{margin-top:26px}
+
+/* ---- цели на одном экране: главная, чем заняты, что предлагают ---- */
+.g-main{display:block;width:100%;padding:0 0 20px;border:0;background:var(--tint);color:var(--cream);text-align:left;cursor:pointer;transition:background .2s}.g-main:hover{background:rgba(241,228,199,.12)}.g-main .me-hero.g-hero{height:clamp(170px,25vh,270px)}.g-main .g-road{padding:18px 20px 0}.g-main .g-road li{padding-top:36px}
+.g-alarm{position:absolute;z-index:1;right:0;top:0;padding:9px 14px;background:#a8452f;color:#fff;font:500 15.5px/1 var(--lab)}
+.g-all>.g-main+.me-s{margin-top:30px}.g-all .g-big{height:clamp(120px,15.5vh,170px)}
+.g-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}.g-slots.n5{grid-template-columns:repeat(5,minmax(0,1fr))}.g-slots .g-open{height:132px;width:100%}
+.g-card.busy{padding:0;border:0;color:var(--cream);text-align:left;cursor:pointer;transition:background .2s}.g-card.busy:hover{background:rgba(241,228,199,.14)}.g-card.busy.hot{box-shadow:inset 0 0 0 2px #b84a32}.g-card.busy .g-ct p{flex:1;display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.g-lead{display:flex;align-items:center;gap:10px;margin-top:12px;font:400 15px/1.2 var(--lab);color:#cfc7b6}.g-lead .frame{--fw:32px;--fh:38px;flex:none}
+.g-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:230px;box-sizing:border-box;border:1.5px dashed rgba(241,228,199,.26);color:#8f897c;font:400 16px/1.2 var(--lab)}
+.g-slot.own{align-items:stretch;justify-content:flex-start;gap:12px;padding:16px;color:var(--cream)}.g-slot.own b{font:500 18.5px/1.2 var(--lab)}.g-slot textarea{flex:1;min-height:92px;padding:11px 12px;resize:none;border:1px solid rgba(241,228,199,.3);background:rgba(0,0,0,.18);color:var(--cream);font:16.5px/1.45 var(--read)}
+.g-desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.g-ask{display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;align-items:start;padding:14px 18px 16px 14px;background:var(--tint)}.g-ask>.frame{--fw:104px;--fh:130px}.g-ask>.pic{width:104px;height:130px}
+.g-at{display:flex;flex-direction:column;height:100%}.g-at small{font:500 15.5px/1.25 var(--lab);color:var(--ochre)}.g-at small i{display:block;margin-top:2px;font:14.5px/1.35 var(--read);color:#b8b1a2}
+.g-an{min-height:0;margin:9px 0 0;padding:0;border:0;background:none;color:#fff;font:500 21px/1.18 var(--lab);text-align:left;cursor:pointer}.g-an:hover{color:var(--ochre)}.g-at p{margin:6px 0 0;font:16px/1.46 var(--read);color:#d8cfbe}.g-near{margin-top:7px;font:500 15px/1.3 var(--lab);color:var(--ochre)}
+.g-ab{display:flex;gap:10px;margin-top:14px}.g-ab button{min-height:44px}.g-ask.full .g-ab .me-go{display:none}
+.g-say{display:flex;gap:10px;margin-top:9px}.g-say input{flex:1;min-width:0;min-height:46px;padding:0 14px;box-sizing:border-box;border:1px solid rgba(241,228,199,.3);background:rgba(0,0,0,.18);color:var(--cream);font:16px var(--read)}
+@media (max-width:1100px){.g-slots,.g-slots.n5{grid-template-columns:repeat(2,minmax(0,1fr))}.g-slot{min-height:180px}.g-ask{grid-template-columns:78px minmax(0,1fr);gap:14px}.g-ask>.frame{--fw:78px;--fh:98px}.g-ask>.pic{width:78px;height:98px}.g-all .g-post{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.g-desk{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){.g-slots,.g-slots.n5{grid-template-columns:minmax(0,1fr)}.g-slot{min-height:64px}.g-all .g-post{grid-template-columns:repeat(2,minmax(0,1fr))}.g-main .g-road li{padding-top:2px}.g-main .g-road{padding:16px 14px 0}}
+.g-ord .g-say button{width:auto;min-height:46px;margin:0;padding:0 18px;border:1px solid rgba(241,228,199,.34);background:none;font:500 16px/1 var(--lab)}
+@media (max-width:700px){.g-alarm{top:auto;right:auto;left:0;top:34px}.g-slot:not(.own)~.g-slot:not(.own){display:none}.g-ab button{flex:1}}
+@media (max-width:700px){.g-ab button{padding:0 8px;min-width:0}}

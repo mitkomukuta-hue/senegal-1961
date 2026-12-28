@@ -173,7 +173,7 @@ function toolsBefore(G, at) { (G.tools || []).forEach(t => { if (inOrders(str(t.
 /* ---------- экран ---------- */
 let playAsk = null, playLead = '';   /* открытый выбор: кому рассказать { id, to }; какой цели выбирают ведущего */
 const playReset = () => { playAsk = null; playLead = ''; };
-function openGoal(id) { const s = goalsNow().side.find(x => x.id === id); goalSec = s ? s.sec : ''; goalView = s ? id : ''; playReset(); renderLand(); }
+function openGoal(id) { const G = goalsNow(), s = G.side.find(x => x.id === id); goalView = s ? id : G.main && !(G.picks || []).length ? G.main.id : ''; playReset(); renderLand(); }
 function stampEl(x) { const o = OPEN[openOf(x)], d = el('span', 'o-stamp k' + openOf(x)); d.innerHTML = Ic(o.ic); d.append(el('b', '', o.stamp)); return d; }
 /* одна дорога на двоих: дело идёт слева, помехи справа */
 function tugRow(x, big) {
@@ -197,7 +197,7 @@ function knowBox(x) {
   OPEN.forEach((o, i) => { const b = el('button', (i <= now ? 'ok' : '') + (i === now ? ' now' : '') + (i === see && i !== now ? ' see' : '')); b.type = 'button'; b.innerHTML = '<i>' + Ic(o.ic) + '</i>'; b.append(el('span', '', o.t)); b.disabled = i < now || goalsLocked() || soon > 0; b.setAttribute('aria-pressed', i === see); b.onclick = () => { playAsk = i > now ? { id: x.id, to: i } : null; renderLand(); }; r.append(b); });
   s.append(el('p', 'me-text', !see && x.lead ? 'О цели знаете вы и ' + npcOf(x.lead).name + '. Больше никто не помогает и не мешает.' : OPEN[see].x)); if (x.leak && see === now) s.append(el('p', 'o-leak', 'Тайну выдали. ' + x.leak));
   const w = el('div', 'o-prize'), row = (k, b, none) => { const d = el('div'); d.append(el('span', '', k), Object.keys(b).length ? effRow(b) : el('small', '', none)); w.append(d); };
-  row(isMainGoal(x) ? 'Польза за этап' : 'Польза', goalProfit(x)); row(see === 1 ? 'Доверие своих' : 'Слава', goalFame(x, see), now === 2 ? 'Люди больше не ждут' : 'Нет: никто не узнает, что это вы задумали'); row('Если сорвётся', minus(goalFailHit(x, see)), 'Никто не заметит'); s.append(w);
+  row(isMainGoal(x) ? 'Польза за этап' : 'Польза', goalProfit(x), 'Станет ясна после хода'); row(see === 1 ? 'Доверие своих' : 'Слава', goalFame(x, see), now === 2 ? 'Люди больше не ждут' : 'Нет: никто не узнает, что это вы задумали'); row('Если сорвётся', minus(goalFailHit(x, see)), 'Никто не заметит'); s.append(w);
   if (x.cuts) s.append(el('p', 'me-sub', 'Польза меньше на ' + x.cuts * 25 + '%: вы уступили часть.'));
   if (soon) { const a = el('div', 'me-act'); a.append(mBtn('me-no', 'Отменить', () => goalAct(() => goalTell(x, soon))), el('span', '', soon === 1 ? 'Расскажете на этом ходу' : 'Объявите на этом ходу')); a.classList.add('g-undo'); s.append(a); }
   else if (ask) { const a = el('div', 'me-act'), b = mBtn('me-go', OPEN[ask].go, () => goalAct(() => { goalTell(x, ask); playAsk = null; })); b.disabled = S.pending.length >= 12; a.append(b, el('span', '', 'Назад не вернуть')); a.classList.add('g-undo'); s.append(a); }
