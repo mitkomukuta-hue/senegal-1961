@@ -547,10 +547,33 @@ function lastAsk() {
   for (let i = S.chat.length - 1; i >= 0; i--) { const m = S.chat[i]; if (m.kind === 'ask') return m.time === S.clock && !m.done ? m : null; if (m.kind === 'sum') return null; }
   return null;
 }
+/* ---------- что ещё не решено ----------
+   Светящиеся значки на карте: каждый называет одну нерешённую вещь и открывает место, где её решают. Решили — значок гаснет */
+function needsNow() {
+  polState(); const L = [], add = (ic, t, x, go, red) => L.push({ ic, t, x, go, red }), K = S.player_known; if (rulerDead()) return L;
+  const q = lastAsk(), lm = q && letterFor(q), G = goalsNow(), P = purseNow(), out = rulerOut();
+  if (q && !(lm && doorOrder(lm))) add('order', lm && !lm.letterRead ? 'Посланец ждёт ответа' : 'Штаб ждёт решения', 'Ответьте в «Донесениях», пока вас ждут.', () => openTab('desk'), true);
+  if (!out) {
+    K.courses.map(c => [c, issueDef(c.id) || {}]).filter(([c, d]) => !issueWait(c.id) && (c.hot || d.need && (!c.status || c.status === d.st) || dueOf(c, d) && dueLeft(dueOf(c, d)) < 11)).map(([c, d]) => { const due = dueOf(c, d); return [c, due ? dueLeft(due) : 99, issueOf(c), due]; }).sort((a, b) => a[1] - b[1]).slice(0, 3)
+      .forEach(([c, n, x, due]) => add((POL_CATS.find(k => k[0] === x.c) || [])[2] || 'order', x.t + (due && n >= 0 ? (n ? ': ' + n + ' ' + daysWord(n) : ': сегодня') : ''), x.x, () => { openTab('sit'); polTab = 'cases'; openCase(c.id); }, n < 4));
+    if (!G.main) add('star', 'Нет главной цели', 'Выберите, ради чего вы правите. За каждый её этап страна получает пользу.', () => goCab('goals'));
+    if (G.main && (G.picks || []).length) add('star', 'Выберите новую возможность', 'Вы прошли этап цели и можете взять одну из двух возможностей.', () => goCab('goals'));
+    const foe = [G.main].concat(sideOn(G)).find(x => x && x.foe && !wayPicked(x)); if (foe) add('star', 'Вашей цели мешают', foe.foe.who + ' мешает цели «' + goalName(foe) + '». Решите, что с этим делать.', () => { goCab('goals'); goalGo(foe.id); }, true);
+    if (P.dig && !digPicked(P)) add('treasury', 'Ищут ваши тайные деньги', P.dig.who + '. ' + P.dig.why, () => goCab('purse'), true);
+    STOCKS.forEach(x => { const v = stockNow().v[x.id]; if (v <= x.low && !S.pending.some(p => p.stk === x.id)) add(x.ic, x.l + ': ' + Math.floor(v) + ' ' + daysWord(Math.floor(v)), x.end, () => { stockOpen = x.id; renderStocks(); }, v <= x.out); });
+  }
+  const n = waiting().filter(m => m.time > addDays(S.clock, -10)).length + allMail().filter(m => (m.door === 'in' || m.door === 'wait' && m !== lm) && !m.answer && !doorOrder(m) && m.time > addDays(S.clock, -10)).length;
+  if (n) add('courier', 'Письма без ответа: ' + n, 'Вам написали и ждут ответа.', () => openTab('desk'));
+  return L.sort((a, b) => (b.red ? 1 : 0) - (a.red ? 1 : 0)).slice(0, 7);
+}
+function renderNeeds() {
+  const b = $('#needs'); if (!b) return; let L = []; try { L = busy ? [] : needsNow(); } catch (e) { L = []; } const was = renderNeeds.was || []; b.textContent = ''; b.hidden = !L.length;
+  L.forEach(x => { const c = el('button', 'need' + (x.red ? ' red' : '') + (was.length && !was.includes(x.t) ? ' new' : '')), i = el('i'); c.type = 'button'; i.innerHTML = Ic(x.ic); c.title = x.x; c.append(i, el('span', '', x.t)); c.onclick = x.go; b.append(c); }); renderNeeds.was = L.map(x => x.t);
+}
 /* слева под страной — только то, что требует внимания: нет связи с ведущим, войны, вопрос без ответа */
 function renderBoard() {
   const c = $('#askchip'), desk = document.body.classList.contains('chat-open') && curTab() === 'desk';
-  c.hidden = !lastAsk() || desk;
+  c.hidden = true; renderNeeds();
   const n = S.pending.length, o = $('#stabs [data-t=orders] b'); if (o) o.textContent = n || '';
   renderTime();
 }
@@ -585,13 +608,15 @@ function addOrder(t) { if (S.pending.length >= 12) return false; S.pending.push(
 /* чей человек: у своих ничего не пишем, у остальных — слово цветом стороны */
 const SIDE_NAME = { was: 'служил вам', net: "сеть L'Unité", enemy: 'противник', foreign: 'иностранец' };
 function sideTag(id) { const g = id && (S.world_truth.npcs || {})[id] ? grpOf(id) : ''; const k = g === 'own' ? (rulerOut() && S.world_truth.npcs[id].side !== 'own' ? 'was' : '') : g; return SIDE_NAME[k] ? el('i', 'side g-' + g, SIDE_NAME[k]) : null; }
-function dispRow(m) {
+const dispIssue = m => m.issue && !rulerOut() && polState().courses.find(c => c.id === m.issue) || null;
+function dispRow(m, iss) {
   const r = el('article', 'drow'), nid = npcIdByName(m.from), from = String(m.from || 'Штаб'), c = from.indexOf(','), g = nid ? grpOf(nid) : '';
   const f = framed(nid || '', c > 0 ? from.slice(0, c) : from), body = el('div', 'db'), h = el('div', 'dh'), w = el('div', 'dw');
   w.append(el('b', 'dfrom', c > 0 ? from.slice(0, c) : from)); const role = el('span', 'drole', c > 0 ? from.slice(c + 1).trim() : ''), sd = sideTag(nid); if (sd) { if (role.textContent) role.append(' · '); role.append(sd); } if (role.textContent) w.append(role);
   h.append(w); if (m.rel) h.append(relMeter(m.rel)); body.append(h, richText('p', m.text));
   const ft = el('div', 'dfoot'), ch = el('span', 'chn'); ch.innerHTML = Ic(channelIcon(m.channel)); ch.append(document.createTextNode(String(m.channel || 'донесение').replace(/,.*$/, '') + ', ' + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time)))); ft.append(ch, askBtn(m)); if (!m.letter && !aboutFirst(m) && canRead(m)) ft.append(letterBtn(m));
   if (nid && rosterList().some(x => x.id === nid)) { const a = el('button', 'dreply', 'Ответить'); a.type = 'button'; a.onclick = () => talkTo(nid); ft.append(a); }
+  if (iss) { const x = issueOf(iss), w = issueWait(x.id), g = el('div', 'dopts'); x.o.forEach(([t, ord]) => { const b = el('button', w && w.opt === t ? 'on' : '', t); b.type = 'button'; b.title = ord; b.disabled = busy || S.pending.length >= 12 && !w; b.setAttribute('aria-pressed', !!w && w.opt === t); b.onclick = () => { decide('issue', x.id, x.t, t, ord); renderPending(); renderBoard(); }; g.append(b); }); const own = el('button', 'more', w && !x.o.some(o => o[0] === w.opt) ? 'Вы решили по-своему' : 'Решить по-своему'); own.type = 'button'; own.onclick = () => { if (g.nextSibling && g.nextSibling.tagName === 'FORM') { g.nextSibling.remove(); return; } const f = ownBox('Что вы ответите? Напишите своими словами', 'Подписать', t => { S.pending = S.pending.filter(o => o.issue !== x.id); decide('issue', x.id, x.t, polTxt(t, 60), t); renderPending(); renderBoard(); }); g.after(f); if (w) f.put(w.text.replace(x.t + '. ', '')); }; g.append(own); body.append(g); if (w) body.append(el('p', 'dwill', 'Приказ уйдёт с кнопкой «Далее»: ' + w.text)); }
   body.append(ft); if (nid) { f.classList.add('click', 'g-' + g); f.onclick = e => { e.stopPropagation(); miniProfile(nid, f); }; }
   r.append(f, body); return r;
 }
@@ -722,12 +747,14 @@ function sumSheet(m) {
 function renderDesk(v) {
   const list = chatMsgs('disp').slice(-120), seq = m => m.seq || 0, sec = (t, cls) => { const s = el('section', cls || ''); if (t) s.append(el('h6', 'dkh', t)); return s; };
   let ti = -1; list.forEach((m, i) => { if (m.kind === 'sum') ti = i; });
-  const top = list[ti], byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y), fresh = list.slice(ti + 1).filter(m => m.kind === 'disp').sort(byTime), ask = lastAsk();
+  const top = list[ti], byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y), ask = lastAsk(); let fresh = list.slice(ti + 1).filter(m => m.kind === 'disp').sort(byTime);
   const g = el('div', 'desk'), a = el('div', 'dk-a'), b = el('div', 'dk-b'); g.append(a, b); v.append(g);
   const L = [], put = (s, side) => { if (s) L.push({ s, side }); };
   if (aiErr) put(errCard(), 'a');
   const h = sec(S.turn ? 'Что произошло' : 'Что происходит'); if (top) h.append(sumSheet(top)); put(h, 'a');
-  if (ask) { const s = sec('Нужно ваше решение', 'asks'); s.append(askCard(ask)); put(s, 'b'); }
+  /* просьбы людей решаются там же, где они их высказали: кнопки берутся из этого же дела в «Политике» */
+  const asks = fresh.filter(m => dispIssue(m)); fresh = fresh.filter(m => !asks.includes(m));
+  if (ask || asks.length) { const s = sec('Нужно ваше решение', 'asks'); if (ask) s.append(askCard(ask)); asks.forEach(m => s.append(dispRow(m, dispIssue(m)))); put(s, 'b'); }
   put(mailBox(ask), 'b'); if (top && top.rep) repParts(top.rep, true).forEach(s => put(s));
   /* что пришло извне и что сдвинулось: списки открываются на карте */
   const mc = curChanges(), ini = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired'), nw = ini.filter(i => i.status === 'new').length;
@@ -899,7 +926,7 @@ function pushMsg(m) {
   if (staffView === 'main' ? t !== 'gm' : t === staffView) renderStaff(staffView === 'main' && m.kind !== 'me' && !chatMsgs(curChat().id).includes(m));
   else { if (staffView === 'people') renderStaff(true); renderClist(); renderBoard(); renderStaffTabs(); }
 }
-function renderPending() { if (staffView === 'orders') renderStaff(true); else { renderBoard(); renderStaffTabs(); } }
+function renderPending() { renderNeeds(); if (staffView === 'orders') renderStaff(true); else { renderBoard(); renderStaffTabs(); } }
 function renderChips() {
   const c = $('#chips'); c.textContent = '';
   if (S.turn > 0 || staffView !== 'main' || curChat().id === 'disp') return;
@@ -1094,7 +1121,7 @@ async function advance() {
     const dupD = t => { const a = wset(t); if (a.size < 4) return false; return seenD.some(b => { let k = 0; a.forEach(w => { if (b.has(w)) k++; }); return k / Math.min(a.size, b.size) >= 0.85; }); };
     const pushD = m => { if (deadName(m.from)) { S.hidden_log.push({ t: newClock, what: 'Проверка: донесение от выбывшего человека не показано (' + str(m.from, 60) + ')' }); return; } mapCheck(m.text, newClock); if (dupD(m.text)) { S.hidden_log.push({ t: newClock, what: 'Повтор донесения не показан: ' + str(m.text, 120) }); return; } seenD.push(wset(m.text)); pushMsg(m); };
     (Array.isArray(r.dispatches) ? r.dispatches : []).slice(0, (() => { const dd = (Date.parse(newClock) - Date.parse(prevClock)) / 864e5; return dd > 8 ? 32 : dd > 1.5 ? 16 : 8; })()).forEach(d => {   /* за месяц донесений больше, чем за день */
-      if (d && d.text) pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600), letter: normLetter(d.letter) || undefined });
+      if (d && d.text) pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: str(d.from || 'Донесение', 80), channel: str(d.channel, 24), rel: str(d.reliability, 48), text: str(d.text, 600), letter: normLetter(d.letter) || undefined, issue: d.issue && S.player_known.courses.some(c => c.id === d.issue) ? d.issue : undefined });
     });
     (mech && mech.dispatches || []).forEach(d => pushD({ kind: 'disp', time: newClock, from: d.from, channel: d.channel, rel: d.reliability, text: d.text }));
     (npcOut && npcOut.dispatches || []).forEach(d => pushD({ kind: 'disp', time: inPeriod(d.time, prevClock, newClock), from: d.from, channel: d.channel, rel: d.rel, text: d.text, npc: d.npc }));
@@ -1357,11 +1384,20 @@ function showNextEvent() {
       else if (choiceAct(o)) { }
       else if (!o.act && (opts.length > 1 || o.order)) addChoice('Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label), o);
       if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40);
-      const w = $('#evwin'); setTimeout(() => w.classList.remove('in'), 240); setTimeout(() => { w.hidden = true; box.classList.remove('done'); save(); renderBoard(); renderStaffTabs(); if (/^(goals|circle|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; if (o.seat) seatOpen = o.seat; renderLand(); } else if (o.goal != null) openGoal(o.goal); } showNextEvent(); }, 500);
+      closeEv(o);
     };
     r.append(bt);
   });
   bd.append(r);
+  /* поступить по-своему можно почти всегда: ответ оценит ведущий */
+  const free = opts.length > 1 && !rulerDead() && !opts.some(o => ['new', 'door', 'tool'].includes(o.act));
+  if (free) bd.append(ownBox(ev.lt ? 'Или ответьте своими словами…' : 'Или поступите по-своему…', ev.lt ? 'Ответить' : 'Приказать', t => {
+    if (box.classList.contains('done')) return; const m = ev.lt && letBy(ev.lk), ok = m ? !m.answer && addOrder(letPre(m) + t) : addOrder('Решение по событию «' + str(ev.title, 60) + '»: ' + t); if (!ok) return;
+    if (m) m.answer = t; if (opts.some(o => o.act === 'image')) imageNow().ask = null; box.classList.add('done'); S.ev_queue.shift(); S.ev_log = (S.ev_log || []).concat([{ t: S.clock, title: ev.title, choice: t }]).slice(-40); closeEv({});
+  }, S.pending.length >= 12));
+  function closeEv(o) {
+      const w = $('#evwin'); setTimeout(() => w.classList.remove('in'), 240); setTimeout(() => { w.hidden = true; box.classList.remove('done'); save(); renderBoard(); renderStaffTabs(); if (/^(goals|circle|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; if (o.seat) seatOpen = o.seat; renderLand(); } else if (o.goal != null) openGoal(o.goal); } showNextEvent(); }, 500);
+  }
   const w = $('#evwin'); w.hidden = false; void w.offsetWidth; w.classList.add('in');
 }
 

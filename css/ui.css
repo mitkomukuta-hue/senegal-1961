@@ -657,3 +657,13 @@ body.kbd :is(input,textarea){scroll-margin:12px 0 66px}
 @media (min-width:851px) and (max-width:1300px){.metric{column-gap:5px!important;padding:3px 6px 3px 7px!important}.metric .mi .ic{width:24px!important;height:24px!important}.metric .mv{font-size:18px!important}.metric .md{font-size:12px!important;white-space:nowrap}.metric .bar i{width:4px!important}.stk{padding:3px 6px!important;gap:5px!important}.stk .mi .ic{width:20px!important;height:20px!important}.stk b{font-size:15px!important}}
 @media (min-width:1301px) and (max-width:1700px){.metric{column-gap:6px!important;padding:3px 7px!important}.metric .mi .ic{width:25px!important;height:25px!important}.metric .mv{font-size:19px!important}.metric .md{font-size:12px!important;white-space:nowrap}.metric .bar i{width:4px!important}.stk{padding:3px 8px!important}}
 @media (min-width:701px) and (max-width:1100px){.metric .md{grid-column:2/5!important;grid-row:3!important;font-size:11px!important;line-height:1!important;min-height:11px}}
+
+/* ===== что ещё не решено: светящиеся значки на карте ===== */
+#needs{display:flex;flex-direction:column;align-items:flex-start;gap:6px}#needs[hidden]{display:none}
+.need{display:flex;align-items:center;gap:10px;max-width:300px;min-height:40px;padding:4px 14px 4px 4px;border:0;background:rgba(27,32,48,.94);color:var(--cream);font:500 15px/1.2 var(--lab);text-align:left;box-shadow:var(--drop);cursor:pointer}
+.need i{flex:none;display:grid;place-items:center;width:34px;height:34px;background:#d9b45b;color:#1b2030;--i2:#1b2030;animation:needglow 2.8s ease-in-out infinite}.need i .ic{width:21px;height:21px}.need.red i{background:#c9573a;color:#fff3e0;--i2:#fff3e0}.need:hover{background:#2c3448}.need.new{animation:needin .5s var(--ease)}
+@keyframes needglow{50%{box-shadow:0 0 0 3px rgba(217,180,91,.28)}}@keyframes needin{from{opacity:0;transform:translateX(-24px)}}@media (prefers-reduced-motion:reduce){.need i,.need.new{animation:none}}
+.dopts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.dopts button{min-height:42px;padding:8px 14px;border:1px solid rgba(241,228,199,.32);background:none;color:var(--cream);font:500 16px/1.2 var(--lab);cursor:pointer}.dopts button:hover{border-color:#d9b45b}.dopts button.on{background:#d9b45b;border-color:#d9b45b;color:#1b2030}.dopts button.more{border-color:transparent;color:#d9b45b;padding:8px 6px}.dopts button:disabled{opacity:.5}.drow p.dwill{color:#cfc6b4;font-size:15px}
+#sview .asks .drow{border-left:3px solid #d9b45b}#sview .asks>*+.drow{margin-top:12px}
+@media (max-width:1300px){#sview .desk .hero .pic{height:clamp(130px,19vh,170px)}}
+@media (max-width:700px){.need:nth-child(n+5){display:none}}
