@@ -34,6 +34,7 @@ function choiceAct(o) {
   else if (o.act === 'dig') { const P = purseNow(), w = P.dig && P.dig.ways.find(w => w.k === o.k); if (w && digPicked(P) !== w) digWay(w); }
   else if (o.act === 'tool') toolTake(G, o.i);
   else if (o.act === 'court') courtAct(o);
+  else if (o.act === 'stock') { const w = S.pending.find(p => p.stk === o.id); if (!w || w.opt !== o.label) stockDecide(o.id, o.label); }
   else return false;
   renderPending(); renderTop(); return true;
 }

@@ -90,7 +90,7 @@ function flyPaper(from, to) {
 /* ночь опускается на карту, пока идёт ход; с новым днём её сменяет рассвет */
 function dayNight(k) { const m = $('#mapwrap'); m.classList.remove('dusk', 'dawn'); if (k && !stillMode()) { void m.offsetWidth; m.classList.add(k); if (k === 'dawn') setTimeout(() => m.classList.remove('dawn'), 2300); } }
 function renderTop() {
-  rulerUI();
+  rulerUI(); renderStocks();
   const K = S.player_known;
   METRICS.forEach(m => {
     const d = $('#m-' + m.k), v = K.metrics[m.k], note = (K.metric_notes || {})[m.k];
@@ -1068,6 +1068,7 @@ async function advance() {
     /* свержение, гибель или возвращение Сарра */
     const turned = applyRuler(r.ruler, newClock, before, r);
     bonusLed = {}; ledger('цели', () => applyGoals(r.goals, prevClock, newClock));
+    if (!rulerDead()) ledger('запасы', () => applyStocks(r.stock, S.pending, Array.isArray(r.orders_status) ? r.orders_status : [], prevClock, newClock));
     if (!rulerDead()) { ledger('ближний круг', () => applyCircle(r.circle, prevClock, newClock)); ledger('тайные деньги', () => applyPurse(r.purse, prevClock, newClock)); ledger('ваш характер', () => applyCharacter(r.character, r.nickname, newClock)); if (!rulerOut()) ledger('ваш образ', () => applySelf(r.image, newClock)); }
     if (typeof applyChronicle === 'function') applyChronicle(r, newClock);
     try { WarSim.reconcile(); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Перестройка фронта не удалась: ' + str(e && e.message, 120) }); }

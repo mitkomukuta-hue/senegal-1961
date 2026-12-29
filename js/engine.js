@@ -106,7 +106,7 @@ function applyCommon(r, stampISO) {
   }
   if (r.appointments) applyAppointments(r.appointments, stampISO || S.clock);
   if (r.country && typeof applyCountry === 'function') applyCountry(r.country, stampISO || S.clock);
-  if (r.politics && typeof r.politics === 'object') { applyBlocs(r.politics.blocs, stampISO || S.clock); applyPromises(r.politics.promises, stampISO || S.clock); applySpecial(r.politics.orders, stampISO || S.clock); }
+  if (r.politics && typeof r.politics === 'object') { applyBlocs(r.politics.blocs, stampISO || S.clock); applyCapitals(r.politics.capitals, stampISO || S.clock); applyPromises(r.politics.promises, stampISO || S.clock); applySpecial(r.politics.orders, stampISO || S.clock); }
   if (Array.isArray(r.hidden_log_add)) {
     r.hidden_log_add.forEach(x => {
       const what = typeof x === 'string' ? x : (x && x.what);
