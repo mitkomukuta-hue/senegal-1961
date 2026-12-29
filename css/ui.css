@@ -653,3 +653,7 @@ body.kbd :is(input,textarea){scroll-margin:12px 0 66px}
 /* телеграмму печатают на машинке, тайную записку пишут на клочке */
 #evbox.via-wire .evbody>p:not(.lt-by),#winbox.via-wire .wb.lt>p:not(.lt-by){font:17px/1.6 var(--type)}#evbox.via-hid{max-width:560px}#winbox.via-hid{max-width:600px}
 .ask-on{margin:10px 0 0;font:15px/1.4 var(--read);color:#d9b45b}.askopts .evopt.on{border-color:#d9b45b;box-shadow:inset 3px 0 0 #d9b45b}.askopts .evopt.on b{color:#f0cf7c}
+/* стрелка изменения не налезает на соседний показатель */
+@media (min-width:851px) and (max-width:1300px){.metric{column-gap:5px!important;padding:3px 6px 3px 7px!important}.metric .mi .ic{width:24px!important;height:24px!important}.metric .mv{font-size:18px!important}.metric .md{font-size:12px!important;white-space:nowrap}.metric .bar i{width:4px!important}.stk{padding:3px 6px!important;gap:5px!important}.stk .mi .ic{width:20px!important;height:20px!important}.stk b{font-size:15px!important}}
+@media (min-width:1301px) and (max-width:1700px){.metric{column-gap:6px!important;padding:3px 7px!important}.metric .mi .ic{width:25px!important;height:25px!important}.metric .mv{font-size:19px!important}.metric .md{font-size:12px!important;white-space:nowrap}.metric .bar i{width:4px!important}.stk{padding:3px 8px!important}}
+@media (min-width:701px) and (max-width:1100px){.metric .md{grid-column:2/5!important;grid-row:3!important;font-size:11px!important;line-height:1!important;min-height:11px}}
