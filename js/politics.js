@@ -126,7 +126,7 @@ function applyCourses(list, at) {
     if (c.cat && POL_CATS.some(x => x[0] === c.cat)) o.cat = c.cat;
     if (!D && (c.picture || c.find || !o.pic)) o.pic = wantPic(c.find, pictureId(c.picture) || libPic(o.pic) || pictureFor({ title: o.title, text: o.note }));
     const op = polOpts(c.options); if (op.length > 1) o.options = op;
-    if (c.hot != null) { if (c.hot) o.hot = true; else delete o.hot; }
+    if (c.hot != null) { if (c.hot) { o.hot = true; if (o.done) o.again = 1; } else delete o.hot; }
     o.upd = at; S.ui.polNew = (S.ui.polNew || []).filter(x => x !== id).concat(id);
   });
 }
@@ -158,7 +158,7 @@ function politicsFromOrders(pending, status, at) {
   capitalsFromOrders(pending, status, at);
   const K = polState(); (pending || []).forEach((o, i) => {
     const st = polTxt((status[i] || {}).status || 'отдан', 40), note = polTxt((status[i] || {}).note, 160);
-    if (o.issue) { const c = K.courses.find(x => x.id === o.issue) || K.closed.find(x => x.id === o.issue); if (c) c.done = { t: o.opt, st, note, at }; }
+    if (o.issue) { const c = K.courses.find(x => x.id === o.issue) || K.closed.find(x => x.id === o.issue); if (c) { c.done = { t: o.opt, st, note, at }; delete c.again; } }
     if (o.bloc) { const b = K.blocs[o.bloc] = K.blocs[o.bloc] || {}; b.done = { t: o.opt, st, note, at }; }
   });
 }

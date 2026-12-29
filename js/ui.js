@@ -153,7 +153,7 @@ function openSettings() {
     const ng = el('button', 'btn danger', 'Новая игра'); ng.type = 'button'; let armed = false;
     ng.onclick = () => {
       if (!armed) { armed = true; ng.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { armed = false; ng.textContent = 'Новая игра'; }, 3500); return; }
-      S = newGame(); WorldSim.restore(); staffView = 'main'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
+      S = newGame(); setTimeout(openingEvent, 1600); WorldSim.restore(); staffView = 'main'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
     };
     row.append(ng); g.append(row);
     /* прежнее меню лежит рядом на сайте и открывает ту же партию */
@@ -551,19 +551,21 @@ function lastAsk() {
    Светящиеся значки на карте: каждый называет одну нерешённую вещь и открывает место, где её решают. Решили — значок гаснет */
 function needsNow() {
   polState(); const L = [], add = (ic, t, x, go, red) => L.push({ ic, t, x, go, red }), K = S.player_known; if (rulerDead()) return L;
-  const q = lastAsk(), lm = q && letterFor(q), G = goalsNow(), P = purseNow(), out = rulerOut();
-  if (q && !(lm && doorOrder(lm))) add('order', lm && !lm.letterRead ? 'Посланец ждёт ответа' : 'Штаб ждёт решения', 'Ответьте в «Донесениях», пока вас ждут.', () => openTab('desk'), true);
+  const G = goalsNow(), P = purseNow(), out = rulerOut(), q = lastAsk(), late = addDays(S.clock, -10), post = allMail().filter(m => m.time > late && !m.answer), answered = allMail().filter(m => m.answer);
+  const door = S.chat.concat(S.mail || []).filter(m => m.door === 'wait' && !doorOrder(m)).pop(); if (door) add('dip', 'Посланец ждёт ответа', doorText(door), () => doorEvent(door, true), true);
+  if (q) add('order', 'Штаб ждёт решения', askText(q), () => askEvent(q, true), true);
   if (!out) {
-    K.courses.map(c => [c, issueDef(c.id) || {}]).filter(([c, d]) => !issueWait(c.id) && (c.hot || d.need && (!c.status || c.status === d.st) || dueOf(c, d) && dueLeft(dueOf(c, d)) < 11)).map(([c, d]) => { const due = dueOf(c, d); return [c, due ? dueLeft(due) : 99, issueOf(c), due]; }).sort((a, b) => a[1] - b[1]).slice(0, 3)
-      .forEach(([c, n, x, due]) => add((POL_CATS.find(k => k[0] === x.c) || [])[2] || 'order', x.t + (due && n >= 0 ? (n ? ': ' + n + ' ' + daysWord(n) : ': сегодня') : ''), x.x, () => { openTab('sit'); polTab = 'cases'; openCase(c.id); }, n < 4));
+    K.courses.map(c => [c, issueDef(c.id) || {}]).filter(([c, d]) => !issueWait(c.id) && (!c.done || c.again) && !post.concat(answered).some(m => m.letter.issue === c.id) && (c.hot || d.need && (!c.status || c.status === d.st) || dueOf(c, d) && dueLeft(dueOf(c, d)) < 11)).map(([c, d]) => { const due = dueOf(c, d); return [c, due ? dueLeft(due) : 99, issueOf(c), due]; }).sort((a, b) => a[1] - b[1]).slice(0, 3)
+      .forEach(([c, n, x, due]) => add((POL_CATS.find(k => k[0] === x.c) || [])[2] || 'order', x.t + (due && n >= 0 ? (n ? ': ' + n + ' ' + daysWord(n) : ': сегодня') : ''), x.x, () => issueEvent(c, true), n < 4));
     if (!G.main) add('star', 'Нет главной цели', 'Выберите, ради чего вы правите. За каждый её этап страна получает пользу.', () => goCab('goals'));
     if (G.main && (G.picks || []).length) add('star', 'Выберите новую возможность', 'Вы прошли этап цели и можете взять одну из двух возможностей.', () => goCab('goals'));
     const foe = [G.main].concat(sideOn(G)).find(x => x && x.foe && !wayPicked(x)); if (foe) add('star', 'Вашей цели мешают', foe.foe.who + ' мешает цели «' + goalName(foe) + '». Решите, что с этим делать.', () => { goCab('goals'); goalGo(foe.id); }, true);
     if (P.dig && !digPicked(P)) add('treasury', 'Ищут ваши тайные деньги', P.dig.who + '. ' + P.dig.why, () => goCab('purse'), true);
     STOCKS.forEach(x => { const v = stockNow().v[x.id]; if (v <= x.low && !S.pending.some(p => p.stk === x.id)) add(x.ic, x.l + ': ' + Math.floor(v) + ' ' + daysWord(Math.floor(v)), x.end, () => { stockOpen = x.id; renderStocks(); }, v <= x.out); });
   }
-  const n = waiting().filter(m => m.time > addDays(S.clock, -10)).length + allMail().filter(m => (m.door === 'in' || m.door === 'wait' && m !== lm) && !m.answer && !doorOrder(m) && m.time > addDays(S.clock, -10)).length;
-  if (n) add('courier', 'Письма без ответа: ' + n, 'Вам написали и ждут ответа.', () => openTab('desk'));
+  const mine = post.filter(m => m.door === 'in' || !m.door), say = waiting().filter(m => m.time > late);
+  mine.slice(0, 2).forEach(m => add('courier', (viaOf(m) === 'hid' ? 'Записка: ' : viaOf(m) === 'wire' ? 'Телеграмма: ' : 'Письмо: ') + letName(m).split(',')[0], m.about || 'Ждёт вашего ответа.', () => { letterEvent(m, true); showNextEvent(); }));
+  if (say.length) add('people', 'Вам пишут: ' + say.length, 'Люди ждут ответа в переписке.', () => say.length === 1 ? talkTo(say[0].thr) : openTab('main'));
   return L.sort((a, b) => (b.red ? 1 : 0) - (a.red ? 1 : 0)).slice(0, 7);
 }
 function renderNeeds() {
@@ -609,14 +611,14 @@ function addOrder(t) { if (S.pending.length >= 12) return false; S.pending.push(
 const SIDE_NAME = { was: 'служил вам', net: "сеть L'Unité", enemy: 'противник', foreign: 'иностранец' };
 function sideTag(id) { const g = id && (S.world_truth.npcs || {})[id] ? grpOf(id) : ''; const k = g === 'own' ? (rulerOut() && S.world_truth.npcs[id].side !== 'own' ? 'was' : '') : g; return SIDE_NAME[k] ? el('i', 'side g-' + g, SIDE_NAME[k]) : null; }
 const dispIssue = m => m.issue && !rulerOut() && polState().courses.find(c => c.id === m.issue) || null;
-function dispRow(m, iss) {
+function dispRow(m) {
   const r = el('article', 'drow'), nid = npcIdByName(m.from), from = String(m.from || 'Штаб'), c = from.indexOf(','), g = nid ? grpOf(nid) : '';
   const f = framed(nid || '', c > 0 ? from.slice(0, c) : from), body = el('div', 'db'), h = el('div', 'dh'), w = el('div', 'dw');
   w.append(el('b', 'dfrom', c > 0 ? from.slice(0, c) : from)); const role = el('span', 'drole', c > 0 ? from.slice(c + 1).trim() : ''), sd = sideTag(nid); if (sd) { if (role.textContent) role.append(' · '); role.append(sd); } if (role.textContent) w.append(role);
   h.append(w); if (m.rel) h.append(relMeter(m.rel)); body.append(h, richText('p', m.text));
   const ft = el('div', 'dfoot'), ch = el('span', 'chn'); ch.innerHTML = Ic(channelIcon(m.channel)); ch.append(document.createTextNode(String(m.channel || 'донесение').replace(/,.*$/, '') + ', ' + (String(m.time).slice(0, 10) === String(S.clock).slice(0, 10) ? fmtTime(m.time) : fmtDT(m.time)))); ft.append(ch, askBtn(m)); if (!m.letter && !aboutFirst(m) && canRead(m)) ft.append(letterBtn(m));
   if (nid && rosterList().some(x => x.id === nid)) { const a = el('button', 'dreply', 'Ответить'); a.type = 'button'; a.onclick = () => talkTo(nid); ft.append(a); }
-  if (iss) { const x = issueOf(iss), w = issueWait(x.id), g = el('div', 'dopts'); x.o.forEach(([t, ord]) => { const b = el('button', w && w.opt === t ? 'on' : '', t); b.type = 'button'; b.title = ord; b.disabled = busy || S.pending.length >= 12 && !w; b.setAttribute('aria-pressed', !!w && w.opt === t); b.onclick = () => { decide('issue', x.id, x.t, t, ord); renderPending(); renderBoard(); }; g.append(b); }); const own = el('button', 'more', w && !x.o.some(o => o[0] === w.opt) ? 'Вы решили по-своему' : 'Решить по-своему'); own.type = 'button'; own.onclick = () => { if (g.nextSibling && g.nextSibling.tagName === 'FORM') { g.nextSibling.remove(); return; } const f = ownBox('Что вы ответите? Напишите своими словами', 'Подписать', t => { S.pending = S.pending.filter(o => o.issue !== x.id); decide('issue', x.id, x.t, polTxt(t, 60), t); renderPending(); renderBoard(); }); g.after(f); if (w) f.put(w.text.replace(x.t + '. ', '')); }; g.append(own); body.append(g); if (w) body.append(el('p', 'dwill', 'Приказ уйдёт с кнопкой «Далее»: ' + w.text)); }
+  if (dispIssue(m) && !issueWait(m.issue) && !busy) { const a = el('button', 'dreply'); a.type = 'button'; a.textContent = 'Решить'; a.onclick = () => issueEvent(dispIssue(m), true); ft.append(a); }
   body.append(ft); if (nid) { f.classList.add('click', 'g-' + g); f.onclick = e => { e.stopPropagation(); miniProfile(nid, f); }; }
   r.append(f, body); return r;
 }
@@ -747,15 +749,12 @@ function sumSheet(m) {
 function renderDesk(v) {
   const list = chatMsgs('disp').slice(-120), seq = m => m.seq || 0, sec = (t, cls) => { const s = el('section', cls || ''); if (t) s.append(el('h6', 'dkh', t)); return s; };
   let ti = -1; list.forEach((m, i) => { if (m.kind === 'sum') ti = i; });
-  const top = list[ti], byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y), ask = lastAsk(); let fresh = list.slice(ti + 1).filter(m => m.kind === 'disp').sort(byTime);
+  const top = list[ti], byTime = (x, y) => Date.parse(y.time) - Date.parse(x.time) || seq(x) - seq(y), fresh = list.slice(ti + 1).filter(m => m.kind === 'disp').sort(byTime);
   const g = el('div', 'desk'), a = el('div', 'dk-a'), b = el('div', 'dk-b'); g.append(a, b); v.append(g);
   const L = [], put = (s, side) => { if (s) L.push({ s, side }); };
   if (aiErr) put(errCard(), 'a');
   const h = sec(S.turn ? 'Что произошло' : 'Что происходит'); if (top) h.append(sumSheet(top)); put(h, 'a');
-  /* просьбы людей решаются там же, где они их высказали: кнопки берутся из этого же дела в «Политике» */
-  const asks = fresh.filter(m => dispIssue(m)); fresh = fresh.filter(m => !asks.includes(m));
-  if (ask || asks.length) { const s = sec('Нужно ваше решение', 'asks'); if (ask) s.append(askCard(ask)); asks.forEach(m => s.append(dispRow(m, dispIssue(m)))); put(s, 'b'); }
-  put(mailBox(ask), 'b'); if (top && top.rep) repParts(top.rep, true).forEach(s => put(s));
+  put(mailBox(), 'b'); if (top && top.rep) repParts(top.rep, true).forEach(s => put(s));
   /* что пришло извне и что сдвинулось: списки открываются на карте */
   const mc = curChanges(), ini = Object.values(KP().initiatives || {}).filter(i => i.status !== 'expired'), nw = ini.filter(i => i.status === 'new').length;
   const K = el('div', 'dlinks'), lk = (ic, t, n, fn) => { const x = el('button', 'dlink'); x.type = 'button'; x.innerHTML = Ic(ic); x.append(el('span', '', t), el('b', '', String(n))); x.onclick = fn; K.append(x); };
@@ -765,7 +764,7 @@ function renderDesk(v) {
   const cut = fresh.length > 3 ? Math.ceil(fresh.length / 2) : fresh.length; [fresh.slice(0, cut), fresh.slice(cut)].forEach((F, i) => { if (!F.length && (i || S.turn === 0)) return; const s = sec(i ? 'Другие донесения' : 'Вам докладывают', 'disps'); if (!F.length) s.append(el('p', 'oempty', 'За этот ход никто не докладывал.')); F.forEach(m => s.append(dispRow(m))); put(s); });
   /* высоту меряем в столбце: оба одной ширины, поэтому она не зависит от стороны */
   L.forEach(x => a.append(x.s));
-  if (!matchMedia('(max-width:1300px)').matches) {
+  if (!matchMedia('(max-width:1500px)').matches) {
     const H = L.map(x => x.s.offsetHeight + 26), M = L.map((x, i) => i).filter(i => !L[i].side); let best = null, bd = 1e9;
     for (let k = 0; k < 1 << M.length; k++) { let d = 0; L.forEach((x, i) => { const q = M.indexOf(i), B = x.side ? x.side === 'b' : !!(k >> q & 1); d += B ? H[i] : -H[i]; }); if (Math.abs(d) < bd - 12) { bd = Math.abs(d); best = k; } }
     L.forEach((x, i) => { const q = M.indexOf(i); if (x.side ? x.side === 'b' : best >> q & 1) b.append(x.s); });
@@ -804,7 +803,7 @@ function renderLand() {
   /* другая страница — сверху и с мягким въездом; перерисовка той же — без движения */
   const key = [landView, cab && cabTab, goalView, seatOpen, seatSwap, imageSwap, playLead].join('|'), same = renderLand.key === key; renderLand.key = key; v.scrollTop = same ? top : 0;
   if (!same && landOpen()) { v.classList.add('enter'); clearTimeout(renderLand.t); renderLand.t = setTimeout(() => v.classList.remove('enter'), 600); }
-  goalMark();
+  goalMark(); renderNeeds();
 }
 /* ---- мир: лента по месяцам, фильтр по типу событий, страна — ссылка на карту ---- */
 let worldKind = '', worldN = 40;
@@ -1165,7 +1164,7 @@ async function advance() {
     } catch (e) { }
     if (turned) rulerEvent(newClock, r.event);
     else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: normOpts(r.event.options) });
-    { const q = lastAsk(); fromMail.slice(0, 4).forEach(m => letterArrive(m, q)); } await doorsRun(doors, prevClock, newClock);
+    { const q = lastAsk(); fromMail.slice(0, 4).forEach(m => letterArrive(m, q)); if (lastAsk()) askEvent(lastAsk()); } await doorsRun(doors, prevClock, newClock);
     try { sm.rep = turnReport(JSON.parse(snap), r, ord, newClock); } catch (e) { sm.rep = { from: prevClock, orders: ord.now, old: ord.old, met: [], items: [] }; S.hidden_log.push({ t: newClock, what: 'Полный итог не собрался: ' + str(e && e.message, 160) }); } bonusLed = null;
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
@@ -1373,17 +1372,17 @@ function showNextEvent() {
   bd.append(el('div', 'evdate', (ev.lt ? (letBy(ev.lk) ? viaName(letBy(ev.lk)) : 'Письмо') + ', ' : '') + fmtDT(ev.t || S.clock)), el('h2', '', ev.title || 'Событие')); { const m = ev.lt && letBy(ev.lk); if (m && m.letter.by) bd.append(el('p', 'lt-by', m.letter.by)); } String(ev.text || '').split(/\n+/).filter(Boolean).forEach(t => bd.append(richText('p', t))); if (ev.npc && (REAL_PHOTO[ev.npc] || portraitFor(ev.npc))) { const h = el('div', 'evwho'), t = el('div'); t.append(...[...bd.children].slice(0, 2)); h.append(framed(ev.npc, ev.title || '', 'sm'), t); bd.prepend(h); } if (ev.lt) box.append(bd); else box.append(pc, bd);
   const opts = Array.isArray(ev.options) && ev.options.length ? ev.options : [{ label: 'Понятно' }];
   const r = el('div', 'evopts');
-  opts.slice(0, 4).forEach(o => {
+  opts.slice(0, 5).forEach(o => {
     if (o.act === 'image') o = imageOpt(o.i) || o;
     const bt = choiceBtn(o, opts.length > 1 ? r.children.length + 1 : 0);
     bt.onclick = () => {
       if (box.classList.contains('done')) return; box.classList.add('done'); bt.classList.add('picked');
       S.ev_queue.shift();
-      if (o.act === 'new') { S = newGame(); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
+      if (o.act === 'new') { S = newGame(); setTimeout(openingEvent, 1600); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
       else if (o.act === 'image') { imageAnswer(o.i); renderTop(); }
       else if (choiceAct(o)) { }
       else if (!o.act && (opts.length > 1 || o.order)) addChoice('Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label), o);
-      if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40);
+      if (o.act !== 'new') (S.ev_log = S.ev_log || []).push({ t: S.clock, title: ev.title, choice: o.label }); S.ev_log = (S.ev_log || []).slice(-40); renderNeeds();
       closeEv(o);
     };
     r.append(bt);
@@ -1392,8 +1391,8 @@ function showNextEvent() {
   /* поступить по-своему можно почти всегда: ответ оценит ведущий */
   const free = opts.length > 1 && !rulerDead() && !opts.some(o => ['new', 'door', 'tool'].includes(o.act));
   if (free) bd.append(ownBox(ev.lt ? 'Или ответьте своими словами…' : 'Или поступите по-своему…', ev.lt ? 'Ответить' : 'Приказать', t => {
-    if (box.classList.contains('done')) return; const m = ev.lt && letBy(ev.lk), ok = m ? !m.answer && addOrder(letPre(m) + t) : addOrder('Решение по событию «' + str(ev.title, 60) + '»: ' + t); if (!ok) return;
-    if (m) m.answer = t; if (opts.some(o => o.act === 'image')) imageNow().ask = null; box.classList.add('done'); S.ev_queue.shift(); S.ev_log = (S.ev_log || []).concat([{ t: S.clock, title: ev.title, choice: t }]).slice(-40); closeEv({});
+    if (box.classList.contains('done')) return; const m = ev.lt && letBy(ev.lk), cs = ev.issue && S.player_known.courses.find(c => c.id === ev.issue), q = ev.ask != null && S.chat.find(x => x.kind === 'ask' && x.seq === ev.ask), ok = m ? !m.answer && addOrder(letPre(m) + t) : cs ? (S.pending = S.pending.filter(p => p.issue !== cs.id), decide('issue', cs.id, issueOf(cs).t, polTxt(t, 60), t), true) : q ? askTake(q, { label: t }, letterFor(q)) : addOrder('Решение по событию «' + str(ev.title, 60) + '»: ' + t); if (!ok) return;
+    if (m) m.answer = t; if (opts.some(o => o.act === 'image')) imageNow().ask = null; box.classList.add('done'); S.ev_queue.shift(); S.ev_log = (S.ev_log || []).concat([{ t: S.clock, title: ev.title, choice: t }]).slice(-40); renderNeeds(); closeEv({});
   }, S.pending.length >= 12));
   function closeEv(o) {
       const w = $('#evwin'); setTimeout(() => w.classList.remove('in'), 240); setTimeout(() => { w.hidden = true; box.classList.remove('done'); save(); renderBoard(); renderStaffTabs(); if (/^(goals|circle|char|self|purse)$/.test(o.act || '')) { openLand(true, 'cab'); if (o.act !== 'goals') { cabTab = o.act; if (o.seat) seatOpen = o.seat; renderLand(); } else if (o.goal != null) openGoal(o.goal); } showNextEvent(); }, 500);
@@ -1402,6 +1401,8 @@ function showNextEvent() {
 }
 
 
+/* новая игра начинается с первого вопроса на экране. Кто уже видел его и отложил, найдёт его среди значков на карте */
+function openingEvent() { if (S.turn || S.opened || S.pending.length) return; S.opened = 1; const m = S.chat.find(q => q.door === 'wait'); if (m) doorEvent(m, true); save(); }
 /* ---------- запуск ---------- */
 async function initAI() {
   try { AI = await resolveAI(); } catch (e) { AI = null; }
@@ -1423,7 +1424,7 @@ function boot(data) {
   buildTop(); buildTime(); initMap();
   /* игра открывается на донесениях */
   staffView = 'main'; S.ui.talkTo = 'disp';
-  renderAll(); renderChat();
+  renderAll(); renderChat(); setTimeout(openingEvent, 1400);
 
   $('#ctryBtn').onclick = () => openLand(!landOpen() || /^st:/.test(landView)); $('#landClose').onclick = () => openLand(false);
   $('#landBack').onclick = () => { if (cabInside()) { goalView = ''; } else { landView = ''; document.body.classList.remove('cab-open'); } renderLand(); };

@@ -29,7 +29,7 @@ function geminiError(e, status, body) {
 /* одна постоянная модель: игра всегда работает на ней, выбирать ничего не нужно */
 const GEMINI_MODEL = 'gemini-3.8-flash', GEMINI_LABEL = 'Gemini 3.8 Flash';
 /* запасные бесплатные модели Gemini: у каждой свой дневной лимит. Основная — первая; когда её лимит на сегодня кончился, ход идёт на следующей */
-const GEMINI_CHAIN = [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite']];
+const GEMINI_CHAIN = [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite']];
 let GEMINI_CUR = GEMINI_CHAIN[0];
 /* разговор с людьми — быстрая лёгкая модель; ход — умнее */
 const GEMINI_CHAT_DEF = 'gemini-3.5-flash-lite', GEMINI_TURN_DEF = 'gemini-3.8-flash';
@@ -48,9 +48,12 @@ function spentModels() { try { const o = JSON.parse(localStorage.getItem('senega
 function markSpent(id) { const m = spentModels(); m[id] = Date.now(); try { localStorage.setItem('senegal61_ai_spent', JSON.stringify({ day: quotaDay(), m })); } catch (e) { } }
 /* дневной ли это лимит: только по идентификатору нарушенной квоты в ответе Google, а не по любому слову в тексте */
 function isDailyQuota(body) {
-  try { const j = JSON.parse(body); const ids = []; ((j.error && j.error.details) || []).forEach(d => (d.violations || []).forEach(v => ids.push(String(v.quotaId || v.quotaMetric || '')))); if (ids.length) return ids.every(x => /PerDay/i.test(x)); } catch (e) { }
-  return /PerDay/.test(body || '') && !/PerMinute/.test(body || '');
+  try { const j = JSON.parse(body); const ids = []; ((j.error && j.error.details) || []).forEach(d => (d.violations || []).forEach(v => ids.push(String(v.quotaId || v.quotaMetric || '')))); if (ids.length) return ids.some(x => /PerDay/i.test(x)); } catch (e) { }
+  const m = /"retryDelay"\s*:\s*"(\d+)/.exec(body || '');   /* просят ждать часами — это тоже дневной */
+  return /PerDay/.test(body || '') || !!m && +m[1] > 600;
 }
+/* какой именно минутный лимит сработал: число запросов или объём текста */
+function minuteQuota(body) { return /token/i.test(String(body || '').replace(/[\s\S]*?"violations"/, '')) && /TokenCount|InputToken|input_token/i.test(body) ? 'объём текста в минуту' : 'число запросов в минуту'; }
 /* проверка ключа — один короткий запрос к этой модели */
 async function geminiCheck(key) {
   let r;
@@ -113,13 +116,12 @@ function makeGemini(key, model) {
     if (res.status === 400 && think && /thinking/i.test(body)) { GEMINI_NO_THINK.add(model + '|' + think); ({ res, body } = await once(prompt, opts)); }
     /* перегрузка на стороне Google — одна повторная попытка через пару секунд */
     if (res.status === 503 || res.status === 500) { await new Promise(r => setTimeout(r, 2500)); ({ res, body } = await once(prompt, opts, GEMINI_NO_THINK.has(model + '|' + think) ? null : think)); }
-    /* лимит в минуту: Google сам говорит, сколько подождать — ждём и повторяем; дневной лимит — сразу честная ошибка */
-    for (let tries = 0; res.status === 429 && tries < 2; tries++) {
-      if (isDailyQuota(body)) throw new Error('Gemini: исчерпан дневной лимит бесплатного ключа. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
-      const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), wait = Math.min(65, m ? +m[1] + 1 : 30); gqHit(wait);
-      for (let left = Math.ceil(wait); left > 0; left--) { if (typeof setBusy === 'function') setBusy(true, 'Gemini: лимит запросов в минуту, жду ' + left + ' с…'); await new Promise(r => setTimeout(r, 1000)); }
-      ({ res, body } = await once(prompt, opts, GEMINI_NO_THINK.has(model + '|' + think) ? null : think));
+    if (res.status === 429 && !isDailyQuota(body)) {
+      /* лимит в минуту: у каждой модели он свой, поэтому решает цепочка — взять другую модель или подождать */
+      const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body), x = new Error('Gemini: сработал лимит на ' + minuteQuota(body) + ' (' + model + ')');
+      x.wait = Math.min(65, m ? +m[1] + 1 : 30); throw x;
     }
+    if (res.status === 503 || res.status === 500) { const x = new Error(geminiError(null, res.status, body)); x.over = true; throw x; }
     if (!res.ok) throw new Error(geminiError(null, res.status, body));
     const j = JSON.parse(body), c = (j.candidates || [])[0];
     if (!c) throw new Error('Gemini: пустой ответ' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : ''));
@@ -133,15 +135,23 @@ function makeGemini(key, model) {
     /* своя модель для ходов и для разговоров (настройка); остальные — запасные */
     const want = modelFor((opts && opts.role) || 'long');
     const order = [GEMINI_CHAIN.find(m => m[0] === want) || GEMINI_CHAIN[0]].concat(GEMINI_CHAIN.filter(m => m[0] !== want));
-    for (const m of order) {
-      if (spentModels()[m[0]]) continue;
-      GEMINI_CUR = m; model = m[0];
-      try { return await single(prompt, opts); }
-      catch (e) {
-        last = e;
-        if (/дневной лимит|недоступна/.test(e.message)) { markSpent(m[0]); continue; }
-        throw e;
-      } finally { model = null; }
+    /* у каждой модели свои лимиты: упёрлись в одной — сразу пробуем следующую. Ждём, только если заняты все */
+    for (let round = 0; round < 2; round++) {
+      let wait = 0;
+      for (const m of order) {
+        if (spentModels()[m[0]]) continue;
+        GEMINI_CUR = m; model = m[0];
+        try { return await single(prompt, opts); }
+        catch (e) {
+          last = e;
+          if (/дневной лимит|недоступна/.test(e.message)) markSpent(m[0]);
+          else if (e.wait) wait = wait ? Math.min(wait, e.wait) : e.wait;
+          else if (!e.over) throw e;
+        } finally { model = null; }
+      }
+      if (!wait || round) break;
+      gqHit(wait);
+      for (let left = Math.ceil(wait); left > 0; left--) { if (typeof setBusy === 'function') setBusy(true, 'Gemini: лимит в минуту, жду ' + left + ' с…'); await new Promise(r => setTimeout(r, 1000)); }
     }
     throw last || new Error('Gemini: исчерпан дневной лимит у всех бесплатных моделей. Он сбросится около 10:00 по Киеву, либо создайте ключ в новом проекте на aistudio.google.com');
   };
@@ -172,7 +182,7 @@ function openAISettings() {
     AI_ROLES.forEach(([role, label, rec]) => {
       const r = el('div', 'aimrow'); r.append(el('span', '', label));
       const seg = el('div', 'aiseg'), cur = ((aiCfg().models || {})[role]) || rec;
-      const opts = (role === 'long' ? [['auto', 'Адаптивный']] : []).concat(GEMINI_CHAIN.map(m => [m[0], m[1].replace('Gemini ', '')]));
+      const opts = (role === 'long' ? [['auto', 'Адаптивный']] : []).concat(GEMINI_CHAIN.slice(0, 3).map(m => [m[0], m[1].replace('Gemini ', '')]));
       opts.forEach(([v, t]) => {
         const b = el('button', (v === rec ? 'rec' : '') + (v === cur ? ' on' : ''), t); b.type = 'button';
         b.onclick = () => { sels[role] = v; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };

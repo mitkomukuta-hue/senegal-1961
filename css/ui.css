@@ -667,3 +667,37 @@ body.kbd :is(input,textarea){scroll-margin:12px 0 66px}
 #sview .asks .drow{border-left:3px solid #d9b45b}#sview .asks>*+.drow{margin-top:12px}
 @media (max-width:1300px){#sview .desk .hero .pic{height:clamp(130px,19vh,170px)}}
 @media (max-width:700px){.need:nth-child(n+5){display:none}}
+/* ===== размеры =====
+   Один масштаб на все меню: строка сверху и рельс справа тихие, крупным остаётся только заголовок и то, что читают.
+   Меньше 34 px по высоте кнопки не делаем: на планшете в них надо попасть пальцем */
+@media (min-width:701px){
+  :root{--top:50px!important;--railw:88px!important;--nexth:78px}
+  .tflag{width:46px!important;height:31px!important;margin-right:10px!important}.ctry b{font-size:16px!important}
+  .metric{column-gap:6px!important;padding:2px 11px 2px 9px!important;min-width:0!important}.metric .mi .ic{width:19px!important;height:19px!important}.metric .ml{font-size:11px!important;color:#9f998c!important}.metric .mv{font-size:15.5px!important;font-weight:500!important}.metric .md{font-size:11px!important;font-weight:500!important}
+  .metric .bar{height:2px!important;margin-top:1px!important}.metric .bar i{width:5px!important;height:2px!important;margin:0!important}
+  #stocks{border-left-width:1px;margin-left:4px}.stk{gap:7px!important;min-height:36px!important;padding:2px 10px!important}.stk .mi .ic{width:17px!important;height:17px!important}.stk small{font-size:11px!important;color:#9f998c!important}.stk b{font-size:14.5px!important;font-weight:500!important}
+  #cdate b{font-size:25px!important;font-weight:500!important}#clock #cdate{font-size:13px!important;column-gap:8px!important}#cdate small{font-size:11.5px!important}#ctime{font-size:14px!important}#setBtn{font-size:11.5px!important;padding:2px 11px 0!important}#setBtn .ic{width:18px!important;height:18px!important}
+  #stabs button{height:clamp(46px,7vh,62px)!important;gap:4px!important;font-size:12.5px!important}#stabs button .ic{width:21px!important;height:21px!important}#stabs button.on::before{width:3px}
+  #mapmode button{height:32px!important;gap:7px!important;padding:0 6px 0 10px!important;font-size:12px!important}#mapmode .ic{width:16px!important;height:16px!important}
+  #nextBtn .sun{width:52px!important;height:27px!important;border-bottom-width:2px!important}#nextBtn .sun svg{width:52px!important;height:52px!important;transform:translateY(4px)!important}#nextBtn span{font-size:18px!important}#nextBtn small{font-size:11px!important}
+  #warbar .warb{min-height:30px!important;height:30px!important;padding:0 11px 0 8px!important;font-size:12.5px!important;gap:7px!important}#warbar .warb .ic{width:16px!important;height:16px!important}
+  #needs{gap:4px}.need{gap:8px;min-height:30px;padding:3px 11px 3px 3px;font-size:13px;font-weight:400}.need i{width:25px;height:25px}.need i .ic{width:15px;height:15px}#alerts{gap:5px!important;left:10px!important;top:calc(var(--top) + 9px)!important}
+  /* внутри меню */
+  .ptabs{margin-bottom:14px!important}.ptabs button{height:42px!important;gap:8px!important;font-size:14.5px!important}.ptabs button .ic{width:17px!important;height:17px!important}
+  .pfilt button{min-height:34px!important;padding:0 11px!important;font-size:13.5px!important}.p-pills button,.p-chips button{min-height:36px!important;font-size:14px!important;padding:0 12px!important}.p-pills .ic{width:17px!important;height:17px!important}
+  .act,.me-go,.me-no,.pown .act{min-height:36px!important;height:auto!important;padding:0 15px!important;font-size:14px!important}.pown textarea{min-height:42px!important;padding:9px 13px!important;font-size:15.5px!important}
+  .pchoice button{min-height:0!important;padding:11px 14px!important}.pchoice b{font-size:16.5px!important}.pchoice span{margin-top:3px!important;font-size:14.5px!important}
+  .askcard{padding:13px 15px 14px!important}.askcard p{font-size:16px!important;margin-bottom:9px!important}.askopts{gap:0!important}
+  .askopts .evopt{min-height:36px!important;gap:10px!important;border-width:1px 0 0!important;border-color:var(--line2)!important;font-size:15px!important}.askopts .evopt i{width:24px!important;background:none!important;color:#d9b45b!important;font-size:14px!important;font-weight:500!important}.askopts .evopt .ev-t{padding:8px 0!important}.askopts .evopt.on{box-shadow:none!important;background:rgba(219,169,79,.13)!important}.askopts .ev-x,.askopts .ev-in{font-size:14px!important}
+  #evbox .evopt{min-height:38px;font-size:15px}#evbox .evopt i{width:36px;font-size:14px}#evbox .evopt .ev-t{padding:8px 0 8px 2px}
+}
+/* ответ на просьбу человека — строка под его словами, а не ряд больших кнопок */
+.dopts{gap:0 18px!important;margin:9px 0 0!important;padding-top:4px;border-top:1px solid rgba(241,228,199,.13)}
+.dopts button{position:relative;min-height:36px!important;padding:6px 0!important;border:0!important;color:#e9c983!important;font:400 15px/1.25 var(--lab)!important;text-align:left}
+.dopts button:hover{color:#fff!important}.dopts button.on{background:none!important;color:#fff!important;font-weight:500!important}.dopts button.on::before{content:'✓ ';color:#8fc79f}
+.dopts button.more{color:#a9a293!important}.drow p.dwill{margin-top:2px!important;font-size:14.5px!important;color:#a9a293!important}
+/* донесения: один столбец, пока панель уже 800 px: узкие столбцы рвут текст и оставляют пустоту */
+@media (min-width:1301px) and (max-width:1500px){#sview .desk,#sview .olddays{grid-template-columns:minmax(0,1fr)}#sview .desk>.dk-b{grid-column:1;grid-row:auto;padding-left:0;border-left:0}#sview .desk>.dk-b[hidden]{display:none}#sview .desk .hero .pic{height:clamp(130px,19vh,180px)}}
+@media (min-width:701px){.drow{gap:14px!important;padding:11px 14px 9px 11px!important;margin-bottom:9px!important}.drow .dfrom{font-size:16.5px!important}.drow p{font-size:15px!important}.drole,.dfoot,.dreply{font-size:13.5px!important}.drow .frame{--fw:58px!important;--fh:70px!important}}
+@media (min-width:701px){#goalN{left:39px!important;right:auto!important;top:3px!important;min-width:15px!important;height:15px!important;padding:0 3px!important;font:600 10px/15px var(--lab)!important}.ctry{padding-left:5px}}
+@media (min-width:701px) and (max-width:1100px){.metric .md{grid-column:1/5!important;justify-self:center!important;font-size:10px!important;margin:0!important}.metric .md svg{width:7px!important}}

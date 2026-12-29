@@ -37,6 +37,8 @@ function choiceAct(o) {
   else if (o.act === 'dig') { const P = purseNow(), w = P.dig && P.dig.ways.find(w => w.k === o.k); if (w && digPicked(P) !== w) digWay(w); }
   else if (o.act === 'tool') toolTake(G, o.i);
   else if (o.act === 'court') courtAct(o);
+  else if (o.act === 'askopt') { const q = S.chat.find(m => m.kind === 'ask' && m.seq === o.q); if (q && !q.done) askTake(q, o, letterFor(q)); }
+  else if (o.act === 'iss') { const c = S.player_known.courses.find(c => c.id === o.id), x = c && issueOf(c), p = x && x.o.find(q => q[0] === o.label), w = x && issueWait(x.id); if (p && !(w && w.opt === p[0])) decide('issue', x.id, x.t, p[0], p[1]); }
   else if (o.act === 'lans') letterAnswer(o);
   else if (o.act === 'lburn') letterBurn(letBy(o.lk));
   else if (o.act === 'door') { const m = letBy(o.lk); if (m) { const w = doorOrder(m); if (!w || !!w.ok !== !!o.ok) doorPick(m, o.ok); } }
@@ -103,7 +105,7 @@ const needDoor = m => m.letter && m.letter.via ? m.letter.via === 'man' : isFoe(
 const shut = m => ['wait', 'road', 'out', 'ash'].includes(m.door);
 const letName = m => m.letter ? m.letter.from.replace(/[.]+$/, '') : 'автор ещё не назван';
 const isStart = L => !!L && L.text.startsWith(START_LETTER.slice(0, 60));
-const START_DOOR = 'В Тамбакунде ждёт человек от Мамаду Диа. Он пришёл с белым флагом, без оружия, и принёс вам письмо. Примете его?';
+const START_DOOR = 'Мамаду Диа, которого вы прогнали из Дакара, прислал в Тамбакунду своего человека. Тот пришёл с белым флагом, без оружия, и принёс вам письмо. Подполковник Конате держит его под охраной и ждёт вашего слова.';
 const doorText = m => m.letter && isStart(m.letter) ? START_DOOR : (m.letter && m.letter.by ? m.letter.by.replace(/([^.!?])$/, '$1.') + ' ' : 'К вам пришёл посланец с письмом. ') + (m.letter ? 'Автор письма: ' + letName(m) + '. ' : '') + 'Примете посланца?';
 function doorOpts(m) {
   return [{ label: 'Принять посланца', act: 'door', lk: letId(m), ok: 1, x: roadH(m) ? 'Посланец поедет к вам, дорога займёт около ' + (roadH(m) >= 48 ? Math.round(roadH(m) / 24) + ' дней' : roadH(m) + ' часов') + '. Когда он доберётся, письмо откроется перед вами, и вы решите, что ответить.' : 'Письмо откроется перед вами, когда вы сделаете ход. Тогда и решите, что ответить.' },
@@ -143,9 +145,20 @@ function letterEvent(m, now) {
   if (now) S.ev_queue = [ev].concat(S.ev_queue || []); else queueEvent(ev);
 }
 /* письмо только что пришло: посланец у дверей или сразу конверт на столе. Если о нём же спрашивает штаб, посланца принимают там */
-function letterArrive(m, ask) { if (m.door || m.letterRead) return; if (needDoor(m)) { m.door = 'wait'; if (!ask || letterFor(ask) !== m) doorEvent(m); } else { m.door = 'in'; if (ask && letterFor(ask) === m) ask.done = true; letterEvent(m); } }
+function letterArrive(m, ask) { if (m.door || m.letterRead) return; if (ask && letterFor(ask) === m) ask.done = true; if (needDoor(m)) { m.door = 'wait'; doorEvent(m); } else { m.door = 'in'; letterEvent(m); } }
 function letterAnswer(o) { const m = letBy(o.lk); if (!m || m.answer) return; if (addChoice(isStart(m.letter) && o.order ? o.order : letPre(m) + (o.order || o.label), o)) m.answer = o.label; }
-function doorEvent(m, now) { const ev = { t: m.time, npc: letFace(m) || undefined, title: 'К вам посланец', text: doorText(m), options: doorOpts(m) }; if (now) { S.ev_queue = [ev].concat(S.ev_queue || []); showNextEvent(); } else queueEvent(ev); }
+function doorEvent(m, now) { const ev = { t: m.time, npc: letFace(m) || undefined, title: 'К вам посланец', text: doorText(m), options: doorOpts(m).concat([{ label: 'Решить позже', act: 'look', x: 'Посланец подождёт. Значок на карте напомнит о нём.' }]) }; if (now) { S.ev_queue = [ev].concat(S.ev_queue || []); showNextEvent(); } else queueEvent(ev); }
+/* Вопрос штаба и просьба по делу — такие же события на главном экране. Отложили — значок на карте откроет их снова */
+const LATER = { label: 'Решить позже', act: 'look', x: 'Значок на карте напомнит об этом.' };
+function evNow(ev, now) { if (now) { S.ev_queue = [ev].concat(S.ev_queue || []); showNextEvent(); } else queueEvent(ev); }
+function askEvent(q, now) {
+  const m = letterFor(q); if (m && !m.letterRead && m.door !== 'in' && needDoor(m)) { m.door = 'wait'; q.done = true; return doorEvent(m, now); }
+  evNow({ t: q.time, title: 'Штаб ждёт вашего слова', text: askAsks(q, m), ask: q.seq, options: answersFor(q, m).slice(0, 3).map(o => Object.assign({}, o, { act: 'askopt', q: q.seq })).concat([LATER]) }, now);
+}
+function issueEvent(c, now) {
+  const x = issueOf(c), says = S.chat.slice(-60).filter(m => m.kind === 'disp' && m.issue === c.id).pop(), id = says && npcIdByName(says.from);
+  evNow({ t: says ? says.time : S.clock, pic: x.pic, title: x.t, npc: id || undefined, issue: c.id, text: says ? '«' + says.text + '»\n' + says.from.split(',')[0] + (says.from.includes(',') ? ', ' + says.from.split(',').slice(1).join(',').trim() : '') : x.x, options: x.o.slice(0, 4).map(o => ({ label: o[0], x: o[1] + '.', act: 'iss', id: c.id })).concat([LATER]) }, now);
+}
 function letterBtn(m, cls) {
   const door = !m.letter && needDoor(m), b = el('button', cls || 'dreply lt-open', door ? (doorOrder(m) ? 'Решение о посланце' : 'Принять посланца?') : m.letterRead ? 'Перечитать письмо' : 'Прочитать письмо'); b.type = 'button';
   b.onclick = async () => { if (m.letter) return openLetter(m); if (busy) return; if (door) return doorEvent(m, true); b.disabled = true; b.textContent = 'Письмо вскрывают…'; if (await letFetch(m)) { m.door = 'in'; letterEvent(m, true); renderStaff(true); showNextEvent(); } else { b.disabled = false; b.textContent = 'Не вышло прочитать. Ещё раз'; } }; return b;

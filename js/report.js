@@ -96,6 +96,7 @@ const addDays = (t, n) => new Date(Date.parse(t) + n * 864e5).toISOString();
 function openMail() { openWin(box => { box.append(winHead('Письма')); const b = el('div', 'wb maillist'); allMail().forEach(m => b.append(mailRow(m))); box.append(b); }); }
 /* прежние партии: письмо Диа, которое игра приписала тому, кто о нём доложил */
 function mailMigrate() {
+  setTimeout(() => S.chat.concat(S.mail || []).forEach(m => { if (m.letter && !m.door && !m.letterRead && !m.answer && needDoor(m)) m.door = 'wait'; }), 0);
   const first = S.chat.find(m => m.kind === 'disp' && /^Мамаду Диа прислал к нам человека с письмом/.test(m.text || '')); if (first && !first.letter) first.letter = { from: 'Мамаду Диа', text: START_LETTER };
   S.chat.forEach(m => { if (m === first || !m.letter || !/Диа/.test(m.text || '') || !LETTER_RX.test(m.text || '')) return; const w = m.letter.from.split(/\s+/).pop(); if (w && !/Диа/.test(m.letter.from) && String(m.from || '').includes(w)) { delete m.letter; delete m.letterRead; } });
 }
