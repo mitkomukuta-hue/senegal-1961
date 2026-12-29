@@ -79,8 +79,8 @@ function mailTake(L, from, at) {
   (Array.isArray(L) ? L : []).slice(0, 4).forEach(x => { const n = normLetter(x); if (!n || deadName(n.from) || allMail().some(m => m.letter.text === n.text)) return; const id = x.id && aliveNpc(x.id) ? x.id : npcIdByName(n.from) || ''; S.mail = (S.mail || []).concat([{ letter: n, about: str(x.about, 70), npc: id || undefined, time: inPeriod(x.time, from, at) }]).slice(-60); });
 }
 function mailRow(m) {
-  const b = el('button', 'mail' + (m.letterRead ? '' : ' new')), id = m.npc || npcIdByName(m.letter.from), t = el('div'), i = el('span', 'mail-i'); b.type = 'button'; i.innerHTML = Ic('courier');
-  t.append(el('b', '', m.letter.from), el('span', '', m.about || m.letter.text.replace(/\s+/g, ' ').replace(/^[^.!?,]{0,40}[.!,]\s*/, '').slice(0, 90) + '…')); b.append(id && portraitFor(id) ? framed(id, m.letter.from, 'sm') : i, t, el('em', '', m.answer ? 'вы ответили' : m.letterRead ? 'ждёт ответа' : 'новое')); b.onclick = () => openLetter(m); return b;
+  const b = el('button', 'mail' + (m.letterRead ? '' : ' new')), id = letFace(m), t = el('div'), i = el('span', 'mail-i'); b.type = 'button'; i.innerHTML = Ic('courier');
+  t.append(el('b', '', m.letter.from), el('span', '', m.about || m.letter.text.replace(/\s+/g, ' ').replace(/^[^.!?,]{0,40}[.!,]\s*/, '').slice(0, 90) + '…')); b.append(id ? framed(id, m.letter.from, 'sm') : i, t, el('em', '', m.door === 'road' ? 'в дороге' : m.door === 'ash' ? 'сожжено' : m.door === 'out' ? 'вы не приняли' : m.door === 'wait' ? (doorOrder(m) ? (doorOrder(m).ok ? 'примете этим ходом' : 'отправите назад') : 'посланец ждёт') : m.answer ? 'вы ответили' : m.letterRead ? 'ждёт ответа' : 'новое')); if (shut(m)) t.lastChild.textContent = m.door === 'road' ? 'Посланец едет к вам, будет ' + fmtDT(m.eta) : m.door === 'ash' ? 'Записки больше нет' : m.door === 'out' ? 'Письмо вернулось нераспечатанным' : 'Принёс письмо для вас'; else if (viaOf(m)) t.firstChild.after(el('small', 'mail-v', viaName(m))); b.disabled = m.door === 'road' || m.door === 'out' || m.door === 'ash'; b.onclick = () => { if (m.door === 'wait') { doorEvent(m, true); } else openLetter(m); }; return b;
 }
 /* человек написал сам, и Сарр ещё не ответил */
 const waiting = () => { const L = []; S.chat.forEach(m => { if (m.kind === 'npc' && m.first && m.thr && aliveNpc(m.thr) && threadOf(m.thr).filter(q => q.kind !== 'sys').slice(-1)[0] === m) L.push(m); }); return L; };
@@ -88,7 +88,7 @@ function sayRow(m) {
   const fresh = chatUnread(m.thr) > 0, b = el('button', 'mail' + (fresh ? ' new' : '')), t = el('div'); b.type = 'button'; t.append(el('b', '', m.who), el('span', '', m.text)); b.append(framed(m.thr, m.who, 'sm'), t, el('em', '', fresh ? 'новое' : 'ждёт ответа')); b.onclick = () => talkTo(m.thr); return b;
 }
 function mailBox(ask) {
-  const skip = ask && letterFor(ask), all = allMail(), near = m => m.time > addDays(S.clock, -10), L = all.filter(m => m !== skip && (!m.letterRead || !m.answer && near(m))), W = waiting().filter(near), rows = L.map(m => [m.time, () => mailRow(m)]).concat(W.map(m => [m.time, () => sayRow(m)])).sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).slice(0, 6);
+  const skip = ask && letterFor(ask), all = allMail(), near = m => m.time > addDays(S.clock, -10), L = all.filter(m => m !== skip && m.door !== 'out' && m.door !== 'ash' && (!m.letterRead || !m.answer && near(m))), W = waiting().filter(near), rows = L.map(m => [m.time, () => mailRow(m)]).concat(W.map(m => [m.time, () => sayRow(m)])).sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).slice(0, 6);
   if (!rows.length && !all.length) return null; const s = el('section', 'mailbox'); s.append(repHead('Вам пишут')); rows.forEach(r => s.append(r[1]()));
   const old = all.length - L.length - (skip ? 1 : 0); if (old > 0 || !rows.length) { const a = el('button', 'mail-all', 'Все письма: ' + all.length); a.type = 'button'; a.onclick = openMail; s.append(a); } return s;
 }
@@ -100,4 +100,4 @@ function mailMigrate() {
   S.chat.forEach(m => { if (m === first || !m.letter || !/Диа/.test(m.text || '') || !LETTER_RX.test(m.text || '')) return; const w = m.letter.from.split(/\s+/).pop(); if (w && !/Диа/.test(m.letter.from) && String(m.from || '').includes(w)) { delete m.letter; delete m.letterRead; } });
 }
 /* в сообщении речь о том самом первом письме Диа */
-const aboutFirst = m => /Диа/.test(m.text || '') && /конверт|пакет|парламент|ультиматум|письм/i.test(m.text || '') ? S.chat.find(q => q.letter && q.letter.text === START_LETTER && !q.answer && q !== m) : null;
+const aboutFirst = m => /Диа/.test(m.text || '') && /конверт|пакет|парламент|ультиматум|письм/i.test(m.text || '') ? S.chat.find(q => isStart(q.letter) && !q.answer && q !== m) : null;

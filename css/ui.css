@@ -644,3 +644,12 @@ body.kbd :is(input,textarea){scroll-margin:12px 0 66px}
 .sk-o{display:grid;gap:7px}.sk-o button{display:block;width:100%;min-height:44px;padding:10px 14px;border:1px solid rgba(241,228,199,.26);border-radius:0;background:none;color:var(--cream);text-align:left;cursor:pointer}.sk-o button:hover:not(:disabled){background:rgba(241,228,199,.08)}.sk-o .on{border-color:var(--ochre);background:rgba(219,169,79,.18)}.sk-o button>b{display:block;margin-bottom:3px;font:500 16.5px/1.25 var(--lab);color:#fff}.sk-o em{display:block;margin-top:4px;font:500 14.5px/1.2 var(--lab);font-style:normal;color:var(--ochre)}
 .stk-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 18px}.stk-m .stk{flex-direction:column;gap:4px;padding:8px 2px;border:0;background:rgba(241,228,199,.07);text-align:center}
 @media (max-width:1300px){.stk{gap:6px;padding:3px 8px}.stk .mi .ic{width:23px;height:23px}.stk b{font-size:16px}}@media (max-width:850px){.stk .mi{display:none}.stk small{font-size:11px}.stk b{font-size:14px}}@media (max-width:700px){#stocks{display:none}#stockbox{left:8px!important;top:64px!important}}
+
+/* ===== письмо как событие ===== */
+.evwho{display:flex;gap:16px;align-items:center;margin-bottom:12px}.evwho h2{margin-bottom:0!important}.evlt .evbody{padding-top:26px}.evlt .evbody>p{margin:0 0 12px;font:18px/1.55 var(--read)}.ask-no{margin:8px 0 0;font:15px/1.4 var(--read);color:#ea8a72}.ask-no:empty{display:none}
+.sk-x{display:block;margin:0 0 4px;font:15px/1.35 var(--read);color:#cfc6b4}
+.lt-by{margin:0 0 12px;font:italic 15.5px/1.45 var(--read);color:#b8ab93}.mail-v{display:block;font:14px/1.3 var(--read);color:#d9b45b}
+#evbox .evbody>p.lt-by{margin:0 0 14px;font:italic 15.5px/1.45 var(--read);color:#6d5f45}.wb.lt p.lt-by{font:italic 15.5px/1.45 var(--read);color:#6d5f45}
+/* телеграмму печатают на машинке, тайную записку пишут на клочке */
+#evbox.via-wire .evbody>p:not(.lt-by),#winbox.via-wire .wb.lt>p:not(.lt-by){font:17px/1.6 var(--type)}#evbox.via-hid{max-width:560px}#winbox.via-hid{max-width:600px}
+.ask-on{margin:10px 0 0;font:15px/1.4 var(--read);color:#d9b45b}.askopts .evopt.on{border-color:#d9b45b;box-shadow:inset 3px 0 0 #d9b45b}.askopts .evopt.on b{color:#f0cf7c}

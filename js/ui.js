@@ -117,7 +117,7 @@ function renderTop() {
 /* ---------- окна ---------- */
 /* окно: по центру с затемнением, или (side) — выдвижная панель слева во всю высоту, карта рядом остаётся живой */
 function openWin(build, opt) {
-  const box = $('#winbox'), ov = $('#overlay'); box.textContent = ''; build(box);
+  const box = $('#winbox'), ov = $('#overlay'); box.textContent = ''; box.classList.remove('via-man', 'via-post', 'via-wire', 'via-hid', 'via-hand'); build(box);
   const side = !!(opt && opt.side);
   ov.classList.toggle('side', side); document.body.classList.toggle('lside-open', side);
   ov.hidden = false; ov.classList.remove('in'); void ov.offsetWidth; ov.classList.add('in');
@@ -564,8 +564,13 @@ function errCard() {
 }
 /* вопрос, который ждёт решения: ответить можно прямо здесь */
 function askCard(ask) {
-  const lm = letterFor(ask), c = el('section', 'askcard'), gate = lm && !lm.letterRead && !ask.blind, L = answersFor(ask, lm); c.append(el('h5', '', 'Ждёт вашего решения'), richText('p', gate ? askText(ask) : askAsks(ask, lm)));
-  if (lm) { const w = el('div', 'brow ask-lt'); w.append(letterBtn(lm, gate ? 'act main' : 'act')); if (gate) { const n = el('button', 'act', 'Решить, не читая'); n.type = 'button'; n.onclick = () => { ask.blind = true; renderStaff(true); }; w.append(n); } c.append(w); if (gate) return c; }
+  const lm = letterFor(ask), c = el('section', 'askcard'), gate = lm && !lm.letterRead && lm.door !== 'in', L = answersFor(ask, lm); c.append(el('h5', '', 'Ждёт вашего решения'), richText('p', gate ? doorText(lm) : askAsks(ask, lm)));
+  /* посланец ждёт: сначала принять его или нет. Письмо откроется отдельным событием */
+  if (gate) {
+    const w = el('div', 'evopts askopts'), no = el('p', 'ask-no'), cur = doorOrder(lm); doorOpts(lm).forEach((o, n) => { const b = choiceBtn(o, n + 1, () => { if (busy) return; if (!doorPick(lm, o.ok)) { no.textContent = 'В очереди уже 12 приказов.'; return; } renderStaff(true); renderPending(); renderBoard(); }); if (cur && !!cur.ok === !!o.ok) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); } w.append(b); });
+    c.append(w, no); if (cur) c.append(el('p', 'ask-on', cur.ok ? (roadH(lm) ? 'Посланец выедет к вам, когда вы сделаете ход.' : 'Посланец войдёт к вам, когда вы сделаете ход.') + ' Чтобы отменить, нажмите ещё раз.' : 'Посланец уедет, когда вы сделаете ход. Чтобы отменить, нажмите ещё раз.')); return c;
+  }
+  if (lm) { const w = el('div', 'brow ask-lt'); w.append(letterBtn(lm, 'act')); c.append(w); }
   if (L.length) { const w = el('div', 'evopts askopts'); L.forEach((o, n) => w.append(choiceBtn(o, n + 1, () => askTake(ask, o, lm)))); c.append(w); }
   const i = el('textarea'); i.rows = 2; i.id = 'askin'; i.placeholder = L.length ? 'Или решите по-своему…' : 'Ваше решение…'; i.value = askCard.draft && askCard.seq === ask.seq ? askCard.draft : '';
   i.oninput = () => { askCard.seq = ask.seq; askCard.draft = i.value; };
@@ -1077,7 +1082,7 @@ async function advance() {
     const ost = Array.isArray(r.orders_status) ? r.orders_status : [];
     const ord = ordersReport(ost, r.orders_update, newClock);
     countryFromOrders(S.pending, ost, newClock); politicsFromOrders(S.pending, ost, newClock);
-    ledger('ваши решения', pendingFx); S.pending = [];
+    const doors = S.pending.filter(p => p.door); ledger('ваши решения', pendingFx); S.pending = [];
     if (Array.isArray(r.glossary)) { S.glossary = S.glossary || {}; r.glossary.slice(0, 12).forEach(g => { const k = str(g && g.term, 40).trim(), v = str(g && g.note, 220).trim(); if (k.length > 1 && v && !/[<>]/.test(k)) S.glossary[k] = v; }); const ks = Object.keys(S.glossary); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete S.glossary[k]); }
     const sm = { kind: 'sum', src, time: newClock, headline: str(r.headline, 80), topic: str(r.picture, 20), text: str(r.summary, 1200) || 'Существенных событий не отмечено.' };
     /* картинка запоминается за итогом и не повторяет картинки восьми прошлых */
@@ -1120,6 +1125,7 @@ async function advance() {
     /* конференция по ходу событий: ведущий собрал людей — в штабе появляется групповой чат */
     applyGroupChat(r); mailTake(r.letters, prevClock, newClock);
     if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200), options: normOpts(r.prompt_options) });
+    const fromMail = S.chat.slice(-60).concat(S.mail || []).filter(m => m.letter && !m.door && !m.letterRead && m.time > prevClock && m.time <= newClock);
     /* война кончилась — событие на экране */
     try {
       const now = ourWars().map(w => w.id);
@@ -1132,6 +1138,7 @@ async function advance() {
     } catch (e) { }
     if (turned) rulerEvent(newClock, r.event);
     else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: normOpts(r.event.options) });
+    { const q = lastAsk(); fromMail.slice(0, 4).forEach(m => letterArrive(m, q)); } await doorsRun(doors, prevClock, newClock);
     try { sm.rep = turnReport(JSON.parse(snap), r, ord, newClock); } catch (e) { sm.rep = { from: prevClock, orders: ord.now, old: ord.old, met: [], items: [] }; S.hidden_log.push({ t: newClock, what: 'Полный итог не собрался: ' + str(e && e.message, 160) }); } bonusLed = null;
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
@@ -1335,7 +1342,8 @@ function showNextEvent() {
   const q = S.ev_queue || []; if (!q.length || !$('#evwin').hidden) return;
   const ev = q[0], box = $('#evbox'); box.textContent = '';
   const pc = picEl(ev.pic || pictureFor({ title: ev.title, text: ev.text, topic: ev.picture, iso: ev.iso }));
-  const bd = el('div', 'evbody'); bd.append(el('div', 'evdate', fmtDT(ev.t || S.clock)), el('h2', '', ev.title || 'Событие'), richText('p', ev.text || '')); box.append(pc, bd);
+  const bd = el('div', 'evbody'); box.classList.toggle('evlt', !!ev.lt); ['man', 'post', 'wire', 'hid', 'hand'].forEach(k => box.classList.toggle('via-' + k, !!ev.lt && !!letBy(ev.lk) && viaOf(letBy(ev.lk)) === k)); if (ev.lt) { const m = letBy(ev.lk); if (m && !m.letterRead) m.letterRead = S.clock; }
+  bd.append(el('div', 'evdate', (ev.lt ? (letBy(ev.lk) ? viaName(letBy(ev.lk)) : 'Письмо') + ', ' : '') + fmtDT(ev.t || S.clock)), el('h2', '', ev.title || 'Событие')); { const m = ev.lt && letBy(ev.lk); if (m && m.letter.by) bd.append(el('p', 'lt-by', m.letter.by)); } String(ev.text || '').split(/\n+/).filter(Boolean).forEach(t => bd.append(richText('p', t))); if (ev.npc && (REAL_PHOTO[ev.npc] || portraitFor(ev.npc))) { const h = el('div', 'evwho'), t = el('div'); t.append(...[...bd.children].slice(0, 2)); h.append(framed(ev.npc, ev.title || '', 'sm'), t); bd.prepend(h); } if (ev.lt) box.append(bd); else box.append(pc, bd);
   const opts = Array.isArray(ev.options) && ev.options.length ? ev.options : [{ label: 'Понятно' }];
   const r = el('div', 'evopts');
   opts.slice(0, 4).forEach(o => {
