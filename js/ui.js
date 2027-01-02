@@ -980,6 +980,7 @@ async function sendGM(text) {
 async function sendChat() {
   const inp = $('#chatin'), text = inp.value.trim();
   if (busy || !text) return;
+  voiceStop();
   if (staffView === 'gm') { inp.value = ''; return sendGM(text); }
   const cc = curChat(), to = cc.id || '', toName = to ? cc.name : '', thr = to || '*';
   inp.value = ''; pushMsg({ kind: 'me', text, to: toName, thr });
@@ -1285,33 +1286,56 @@ function punctRu(t) {
   }
   return t;
 }
+let voiceStop = () => {};   /* закрыть голосовой ввод; задаёт initVoice */
 function initVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $('#chatmic'); if (!SR || !mic) return;
   mic.hidden = false;
-  let rec = null, base = '', done = [], want = false;
+  /* rec — живая запись; старую, которую закрыли, больше не слушаем: её поздние слова и события не попадают в новую */
+  let rec = null, base = '', done = [], want = false, closing = null, watch = 0;
   const inp = () => $('#chatin');
   const show = tmp => { const i = inp(); i.value = base + done.join(' ') + (tmp ? (done.length ? ' ' : '') + tmp : ''); i.scrollTop = i.scrollHeight; };
-  const start = () => {
-    rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-    let seen = 0;
-    rec.onresult = e => {
+  const off = () => { want = false; rec = null; clearTimeout(watch); mic.classList.remove('rec'); };
+  const say = text => { pushMsg({ kind: 'sys', tab: 'talk', thr: S.ui.talkTo || '', text }); renderStaff(); };
+  const start = again => {
+    const r = new SR(); let seen = 0, live = false; rec = r;
+    r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onstart = () => { live = true; if (rec === r) clearTimeout(watch); };
+    r.onresult = e => {
+      if (rec !== r) return;
       let tmp = '';
       for (let k = e.resultIndex; k < e.results.length; k++) {
-        const r = e.results[k], t = r[0].transcript;
-        if (r.isFinal) { if (k >= seen) { const f = punctRu(t); if (f) done.push(f); seen = k + 1; } }
+        const x = e.results[k], t = x[0].transcript;
+        if (x.isFinal) { if (k >= seen) { const f = punctRu(t); if (f) done.push(f); seen = k + 1; } }
         else tmp += t;
       }
       show(tmp.trim());
     };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; pushMsg({ kind: 'sys', tab: 'talk', thr: S.ui.talkTo || '', text: 'Браузер не дал доступ к микрофону. Разрешите микрофон для этой страницы и нажмите ещё раз.' }); renderStaff(); } };
+    r.onerror = e => {
+      if (rec !== r) return;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { const first = !again; off(); if (first) say('Браузер не дал доступ к микрофону. Разрешите микрофон для этой страницы и нажмите ещё раз.'); }
+    };
     /* браузер сам обрывает запись после паузы — пока вы не нажали «стоп», запись продолжается */
-    rec.onend = () => { rec = null; show(''); if (want) { try { start(); return; } catch (e) { } } mic.classList.remove('rec'); want = false; inp().focus({ preventScroll: true }); };
-    rec.start(); mic.classList.add('rec');
+    r.onend = () => {
+      if (closing === r) closing = null;
+      if (rec !== r) return;
+      show('');
+      if (want && live) { try { start(true); return; } catch (e) { } }
+      off(); if (!document.documentElement.classList.contains('touch')) inp().focus({ preventScroll: true });
+    };
+    r.start(); mic.classList.add('rec');
+    /* браузер промолчал и запись не началась — кнопка не остаётся «нажатой» впустую */
+    clearTimeout(watch); watch = setTimeout(() => { if (rec === r && !live) { try { r.abort(); } catch (e) { } off(); if (!again) say('Микрофон не включился. Нажмите на него ещё раз.'); } }, 6000);
   };
+  const begin = () => { const i = inp(); base = i.value ? i.value.replace(/\s*$/, ' ') : ''; done = []; try { start(); } catch (e) { off(); say('Микрофон не включился. Нажмите на него ещё раз.'); } };
+  /* сообщение ушло — запись закрывается сразу, следующее нажатие начинает новую */
+  voiceStop = () => { const r = rec; if (!r) return; off(); closing = r; try { r.abort(); } catch (e) { closing = null; } };
   mic.onclick = () => {
-    if (want) { want = false; if (rec) { try { rec.stop(); } catch (e) { } } return; }
-    const i = inp(); base = i.value ? i.value.replace(/\s*$/, ' ') : ''; done = []; want = true;
-    try { start(); } catch (e) { rec = null; want = false; }
+    if (want) { want = false; mic.classList.remove('rec'); if (rec) { try { rec.stop(); } catch (e) { off(); } } return; }
+    if (rec) { const r = rec; rec = null; closing = r; try { r.abort(); } catch (e) { closing = null; } }
+    want = true; mic.classList.add('rec');
+    if (!closing) { begin(); return; }
+    /* прошлая запись ещё закрывается: ждём её конца, но не дольше 0,7 с */
+    const t0 = Date.now(), tick = () => { if (!want || rec) return; if (closing && Date.now() - t0 < 700) { setTimeout(tick, 40); return; } closing = null; begin(); }; tick();
   };
 }
 function renderAll(animate) { renderTop(); renderMap(animate); renderTime(); renderAIBadge(); renderWarBar(); }
