@@ -13,6 +13,10 @@ function normOpt(x) {
   if (!x) return null; if (typeof x !== 'object') { const t = str(x, 80); return t ? { label: t } : null; }
   const label = str(x.label || x.t, 80); if (!label) return null; const o = { label }, d = str(x.x || x.hint, 260), fx = normFx(x.fx); if (d) o.x = d; fxSaid(o, fx); if (Object.keys(fx).length) o.fx = fx; return o;
 }
+/* условия: что именно предлагают, просят, решили или грозят сделать. Группы { h — заголовок, l — строки }, видны до выбора */
+const normTerms = L => { const T = (Array.isArray(L) ? L : []).slice(0, 3).map(g => g && { h: str(g.h, 40), l: (Array.isArray(g.l) ? g.l : [g.l]).map(q => str(q, 150)).filter(Boolean).slice(0, 5) }).filter(g => g && g.h && g.l.length); return T.length ? T : undefined; };
+const termsText = T => (T || []).map(g => g.h + ': ' + g.l.map(q => q.replace(/[.;\s]+$/, '')).join('; ')).join('. ');
+function termsBox(T) { const d = el('div', 'evterms'); T.forEach(g => { const c = el('section'), u = el('ul'); g.l.forEach(q => u.append(el('li', '', q))); c.append(el('h4', '', g.h), u); d.append(c); }); return d; }
 const normOpts = L => (Array.isArray(L) ? L : []).map(normOpt).filter(Boolean).slice(0, 4);
 const hasFx = o => !!(o.fx && Object.keys(o.fx).length || (o.tags || []).length);
 /* кнопка решения: при наведении (на планшете сразу) раскрывается, что из этого выйдет */
@@ -25,7 +29,7 @@ function choiceBtn(o, n, go) {
   b.append(t); b.onclick = go; return b;
 }
 /* приказ с последствиями: отменили приказ — последствий нет */
-function addChoice(text, o) { if (S.pending.length >= 12) return false; const p = { text: str(text, 240) }; if (o.fx) p.fx = o.fx; S.pending.push(p); return true; }
+function addChoice(text, o) { if (S.pending.length >= 12) return false; const p = { text: str(text, o.cap ? 620 : 240) }; if (o.fx) p.fx = o.fx; if (o.cap) Object.assign(p, { cap: o.cap, capd: o.capd || 0, opt: o.label }); S.pending.push(p); return true; }
 function pendingFx() { S.pending.forEach(p => { if (p.fx) goalBonus(p.fx); }); }
 /* решения, которые меняют цель, деньги или возможности, а не просто пишут приказ */
 function choiceAct(o) {
@@ -153,11 +157,11 @@ const LATER = { label: 'Решить позже', act: 'look', x: 'Значок 
 function evNow(ev, now) { if (now) { S.ev_queue = [ev].concat(S.ev_queue || []); showNextEvent(); } else queueEvent(ev); }
 function askEvent(q, now) {
   const m = letterFor(q); if (m && !m.letterRead && m.door !== 'in' && needDoor(m)) { m.door = 'wait'; q.done = true; return doorEvent(m, now); }
-  evNow({ t: q.time, title: 'Штаб ждёт вашего слова', text: askAsks(q, m), ask: q.seq, options: answersFor(q, m).slice(0, 3).map(o => Object.assign({}, o, { act: 'askopt', q: q.seq })).concat([LATER]) }, now);
+  evNow({ t: q.time, title: 'Штаб ждёт вашего слова', text: askAsks(q, m), terms: q.terms, ask: q.seq, options: answersFor(q, m).slice(0, 3).map(o => Object.assign({}, o, { act: 'askopt', q: q.seq })).concat([LATER]) }, now);
 }
 function issueEvent(c, now) {
   const x = issueOf(c), says = S.chat.slice(-60).filter(m => m.kind === 'disp' && m.issue === c.id).pop(), id = says && npcIdByName(says.from);
-  evNow({ t: says ? says.time : S.clock, pic: x.pic, title: x.t, npc: id || undefined, issue: c.id, text: says ? '«' + says.text + '»\n' + says.from.split(',')[0] + (says.from.includes(',') ? ', ' + says.from.split(',').slice(1).join(',').trim() : '') : x.x, options: x.o.slice(0, 4).map(o => ({ label: o[0], x: o[1] + '.', act: 'iss', id: c.id })).concat([LATER]) }, now);
+  evNow({ t: says ? says.time : S.clock, pic: x.pic, title: x.t, npc: id || undefined, issue: c.id, terms: c.terms || (says && x.x && !says.text.includes(x.x.slice(0, 40)) ? [{ h: 'Суть дела', l: [x.x] }] : undefined), text: says ? '«' + says.text + '»\n' + says.from.split(',')[0] + (says.from.includes(',') ? ', ' + says.from.split(',').slice(1).join(',').trim() : '') : x.x, options: x.o.slice(0, 4).map(o => ({ label: o[0], x: o[1] + '.', act: 'iss', id: c.id })).concat([LATER]) }, now);
 }
 function letterBtn(m, cls) {
   const door = !m.letter && needDoor(m), b = el('button', cls || 'dreply lt-open', door ? (doorOrder(m) ? 'Решение о посланце' : 'Принять посланца?') : m.letterRead ? 'Перечитать письмо' : 'Прочитать письмо'); b.type = 'button';

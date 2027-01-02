@@ -215,7 +215,7 @@ function openSettings() {
     eb('Событие от ведущего', async () => {
       closeWin(); if (!AI) { aiFail('Gemini не подключён: событие от ведущего не придумать.', true); return; }
       setBusy(true, 'Gemini придумывает событие…');
-      try { const e = await aiEvent(); if (e && e.title) { queueEvent({ t: S.clock, title: str(e.title, 80), text: str(e.text, 900), options: normOpts(e.options) }); showNextEvent(); } }
+      try { const e = await aiEvent(); if (e && e.title) { queueEvent({ t: S.clock, title: str(e.title, 80), text: str(e.text, 1100), terms: normTerms(e.terms), options: normOpts(e.options) }); showNextEvent(); } }
       catch (er) { aiFail(str(er && er.message, 200), true); } finally { setBusy(false); save(); }
     }, 'Ведущий сам придумывает поворотное событие из текущей обстановки');
     d.append(evt);
@@ -1151,7 +1151,7 @@ async function advance() {
     });
     /* конференция по ходу событий: ведущий собрал людей — в штабе появляется групповой чат */
     applyGroupChat(r); mailTake(r.letters, prevClock, newClock);
-    if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200), options: normOpts(r.prompt_options) });
+    if (r.prompt && str(r.prompt, 200)) pushMsg({ kind: 'ask', text: str(r.prompt, 200), terms: normTerms(r.prompt_terms), options: normOpts(r.prompt_options) });
     const fromMail = S.chat.slice(-60).concat(S.mail || []).filter(m => m.letter && !m.door && !m.letterRead && m.time > prevClock && m.time <= newClock);
     /* война кончилась — событие на экране */
     try {
@@ -1164,7 +1164,7 @@ async function advance() {
       });
     } catch (e) { }
     if (turned) rulerEvent(newClock, r.event);
-    else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 900), options: normOpts(r.event.options) });
+    else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 1100), terms: normTerms(r.event.terms), options: normOpts(r.event.options) });
     { const q = lastAsk(); fromMail.slice(0, 4).forEach(m => letterArrive(m, q)); if (lastAsk()) askEvent(lastAsk()); } await doorsRun(doors, prevClock, newClock);
     try { sm.rep = turnReport(JSON.parse(snap), r, ord, newClock); } catch (e) { sm.rep = { from: prevClock, orders: ord.now, old: ord.old, met: [], items: [] }; S.hidden_log.push({ t: newClock, what: 'Полный итог не собрался: ' + str(e && e.message, 160) }); } bonusLed = null;
     renderNewsBadge();
@@ -1393,7 +1393,7 @@ function showNextEvent() {
   const ev = q[0], box = $('#evbox'); box.textContent = '';
   const pc = picEl(ev.pic || pictureFor({ title: ev.title, text: ev.text, topic: ev.picture, iso: ev.iso }));
   const bd = el('div', 'evbody'); box.classList.toggle('evlt', !!ev.lt); ['man', 'post', 'wire', 'hid', 'hand'].forEach(k => box.classList.toggle('via-' + k, !!ev.lt && !!letBy(ev.lk) && viaOf(letBy(ev.lk)) === k)); if (ev.lt) { const m = letBy(ev.lk); if (m && !m.letterRead) m.letterRead = S.clock; }
-  bd.append(el('div', 'evdate', (ev.lt ? (letBy(ev.lk) ? viaName(letBy(ev.lk)) : 'Письмо') + ', ' : '') + fmtDT(ev.t || S.clock)), el('h2', '', ev.title || 'Событие')); { const m = ev.lt && letBy(ev.lk); if (m && m.letter.by) bd.append(el('p', 'lt-by', m.letter.by)); } String(ev.text || '').split(/\n+/).filter(Boolean).forEach(t => bd.append(richText('p', t))); if (ev.npc && (REAL_PHOTO[ev.npc] || portraitFor(ev.npc))) { const h = el('div', 'evwho'), t = el('div'); t.append(...[...bd.children].slice(0, 2)); h.append(framed(ev.npc, ev.title || '', 'sm'), t); bd.prepend(h); } if (ev.lt) box.append(bd); else box.append(pc, bd);
+  bd.append(el('div', 'evdate', (ev.lt ? (letBy(ev.lk) ? viaName(letBy(ev.lk)) : 'Письмо') + ', ' : '') + fmtDT(ev.t || S.clock)), el('h2', '', ev.title || 'Событие')); { const m = ev.lt && letBy(ev.lk); if (m && m.letter.by) bd.append(el('p', 'lt-by', m.letter.by)); } String(ev.text || '').split(/\n+/).filter(Boolean).forEach(t => bd.append(richText('p', t))); if (ev.npc && (REAL_PHOTO[ev.npc] || portraitFor(ev.npc))) { const h = el('div', 'evwho'), t = el('div'); t.append(...[...bd.children].slice(0, 2)); h.append(framed(ev.npc, ev.title || '', 'sm'), t); bd.prepend(h); } if (ev.terms) bd.append(termsBox(ev.terms)); if (ev.lt) box.append(bd); else box.append(pc, bd);
   const opts = Array.isArray(ev.options) && ev.options.length ? ev.options : [{ label: 'Понятно' }];
   const r = el('div', 'evopts');
   opts.slice(0, 5).forEach(o => {

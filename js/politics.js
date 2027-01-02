@@ -125,7 +125,7 @@ function applyCourses(list, at) {
     if (c.status) o.status = polTxt(c.status, 60); if (c.note) o.note = polTxt(c.note, 240); if (/^\d{4}-\d\d-\d\d$/.test(c.due)) o.due = c.due; else if (c.due === '') { delete o.due; }
     if (c.cat && POL_CATS.some(x => x[0] === c.cat)) o.cat = c.cat;
     if (!D && (c.picture || c.find || !o.pic)) o.pic = wantPic(c.find, pictureId(c.picture) || libPic(o.pic) || pictureFor({ title: o.title, text: o.note }));
-    const op = polOpts(c.options); if (op.length > 1) o.options = op;
+    const op = polOpts(c.options); if (op.length > 1) o.options = op; if (c.terms) { const T = normTerms(c.terms); if (T) o.terms = T; else delete o.terms; }
     if (c.hot != null) { if (c.hot) { o.hot = true; if (o.done) o.again = 1; } else delete o.hot; }
     o.upd = at; S.ui.polNew = (S.ui.polNew || []).filter(x => x !== id).concat(id);
   });
@@ -221,7 +221,7 @@ function doneLine(d) { const r = el('p', 'pdone'); r.append(el('b', '', d.t.char
 function caseView(v, c) {
   const x = issueOf(c), P = el('article', 'pcase'); v.append(P);
   const top = el('div', 'pchero'); top.append(picEl(x.pic)); const back = el('button', 'pback'); back.type = 'button'; back.textContent = 'Все дела'; back.onclick = closeCase; const h = el('div', 'pch'); h.append(el('h3', '', x.t), el('em', '', x.st)); top.append(back, h); P.append(top);
-  P.append(richText('p', x.x)); P.lastChild.className = 'pcx'; if (c.done) P.append(doneLine(c.done));
+  P.append(richText('p', x.x)); P.lastChild.className = 'pcx'; if (c.terms) P.append(termsBox(c.terms)); if (c.done) P.append(doneLine(c.done));
   const post = POSTS.find(p => p.id === x.who), who = post ? postHolder(x.who) || postHolder('sec') : x.who, r = el('div', 'ptalk');
   if (!rulerOut()) choices(P, 'issue', x.id, x.t, x.o); 
   if (who && aliveNpc(who)) { const b = el('button', 'pwho'); b.type = 'button'; b.append(framed(who, npcOf(who).name, 'sm')); const t = el('span'); t.append(el('small', '', 'Обсудить'), el('b', '', npcOf(who).name)); b.append(t); b.onclick = () => { talkTo(who); askAbout(x.t); }; r.append(b); }
@@ -309,6 +309,13 @@ const CAPS = [
   { id: 'sun', t: 'Москва', to: 'к Москве', from: 'от Москвы', iso: 'RUS', who: 'orlov', gives: 'Обещает грузовики и учёбу для молодых офицеров.', wants: 'Открыть посольство и поддержать её в ООН.', near: { army: 6, stability: -5 }, mid: { army: 3 }, far: {},
     o: [['Принять грузовики', 'Принять у Москвы грузовики и механиков', 12], ['Послать людей учиться', 'Послать офицеров и студентов учиться в Москву', 7], ['Держать дальше', 'Вежливо отказать Москве в посольстве', -10]] }
 ];
+/* с чем приезжают, когда столица считает Сарра своим. Если ведущий назвал свои условия (deal), показываются они */
+const CAP_DEAL = {
+  fra: { gives: ['Деньги на жалованье чиновникам до конца года', 'Французские врачи и учителя остаются на своих местах'], wants: ['Французская база в Дакаре остаётся, срок ухода не называть', 'Сенегал остаётся в зоне франка', 'Большие заказы казны сначала предлагать французским фирмам'] },
+  usa: { gives: ['Кредит на дороги и порт Дакара', 'Учителя и врачи на два года'], wants: ['Не пускать в страну советских военных', 'Показывать посольству, на что ушёл каждый платёж'] },
+  sun: { gives: ['Грузовики и механики для них', 'Места в военных училищах для молодых офицеров'], wants: ['Открыть в Дакаре советское посольство', 'Голосовать в ООН вместе с Москвой', 'Принять советских инструкторов в войска'] }
+};
+const capDeal = (T, id) => Object.assign({}, CAP_DEAL[id], (T.deal || {})[id]);
 const CAP_EVEN = { support: 3, stability: 1 }, CAP_NEAR = 50, CAP_FAR = 18, CAP_MID = 30;
 const capOf = id => CAPS.find(c => c.id === (id === 'rus' ? 'sun' : id));
 function triNow() { const K = S.player_known; if (!K.tri) { K.tri = { at: { fra: 46, usa: 25, sun: 29 }, trail: [], log: [], gives: {}, wants: {}, opts: {}, on: {} }; K.tri.on = triSum(K.tri); K.tri.zone = {}; CAPS.forEach(c => { K.tri.zone[c.id] = capZone(K.tri.at[c.id]); }); } return K.tri; }
@@ -324,13 +331,15 @@ function triShift(id, d, why, at) {
   T.trail = T.trail.concat([Object.assign({ t: at }, T.at)]).slice(-6); T.at = triMoved(T.at, c.id, d); T.log = T.log.concat([{ at, to: c.id, d, why }]).slice(-20);
   const now = triSum(T), b = {}; Object.keys(Object.assign({}, now, T.on)).forEach(k => { const n = (now[k] || 0) - (T.on[k] || 0); if (n) b[k] = n; }); if (!rulerOut()) { goalBonus(b); T.on = now; }
   /* столица сблизилась или отвернулась: об этом говорит её человек, и на это можно ответить */
-  CAPS.forEach(x => { const z = capZone(T.at[x.id]), was = T.zone[x.id]; T.zone[x.id] = z; if (z === was || rulerOut()) return; const n = npcOf(x.who), nm = n ? n.name : x.t;
-    if (z === 'far') queueEvent({ t: at, iso: x.iso, pic: 'news', title: x.t + ' отворачивается от вас', text: nm + ' попросил о встрече и говорил коротко: ' + x.t + ' больше не видит в вас друга. Всё, что оттуда приходило, могут забрать.', options: [{ label: 'Попросить ещё один разговор', order: 'Назначить встречу. С кем: ' + nm + '. Обсудить, как вернуть доверие.', x: 'Другая сторона заметит, что вы дрогнули.' }, { label: 'Пусть уходит', act: 'look', x: 'Вы никого не просите. Помощь оттуда почти наверняка закончится.' }] });
-    if (z === 'near') queueEvent({ t: at, iso: x.iso, pic: 'news', title: x.t + ' называет вас своим', text: nm + ' приехал с подарками и списком просьб. Помощи станет больше. На улицах спрашивают, кто теперь правит страной.', options: [{ label: 'Принять помощь и просьбы', order: 'Согласиться на помощь и выполнить просьбу. От кого: ' + x.t + '.', x: 'Помощь придёт быстро, но за неё придётся расплатиться.' }, { label: 'Принять помощь, просьбы отложить', order: 'Взять помощь, а с просьбами тянуть время. От кого: ' + x.t + '.', x: 'Какое-то время вам поверят. Потом спросят строже.' }] }); });
+  CAPS.forEach(x => { const D = capDeal(T, x.id), z = capZone(T.at[x.id]), was = T.zone[x.id]; T.zone[x.id] = z; if (z === was || rulerOut()) return; const n = npcOf(x.who), nm = n ? n.name : x.t;
+    if (z === 'far') queueEvent({ t: at, iso: x.iso, npc: x.who, pic: 'news', title: x.t + ' отворачивается от вас', text: nm + ' попросил о встрече и говорил коротко: ' + x.t + ' больше не видит в вас друга. Причина в последних ваших решениях' + (why ? ': ' + why.charAt(0).toLowerCase() + why.slice(1).replace(/[.]+$/, '') : '') + '. Если разговора не будет, помощь оттуда прекратят.', terms: [{ h: 'Что вы потеряете', l: [T.gives[x.id] || x.gives] }, { h: 'Чего от вас ждали', l: [T.wants[x.id] || x.wants] }], options: [{ label: 'Попросить ещё один разговор', order: 'Назначить встречу. С кем: ' + nm + '. Обсудить, как вернуть доверие.', x: 'Другая сторона заметит, что вы дрогнули.' }, { label: 'Пусть уходит', act: 'look', x: 'Вы никого не просите. Помощь оттуда почти наверняка закончится.' }] });
+    if (z === 'near') queueEvent({ t: at, iso: x.iso, npc: x.who, pic: 'news', title: x.t + ' называет вас своим', text: nm + ' приехал с готовым договором. Последние ваши решения сблизили вас, и ' + x.t + ' хочет закрепить это бумагой: что вы получите и что сделаете взамен. Без подписи помощь пойдёт не вся. На улицах уже спрашивают, кто теперь правит страной.', terms: capTerms(x, D), options: [{ label: 'Подписать целиком', cap: x.id, capd: 6, order: 'Подписать договор, который предлагает ' + x.t + '. ' + termsText(capTerms(x, D)) + '.', x: 'Вы получите всё из списка и будете обязаны выполнить каждую просьбу. Остальные столицы увидят, чью сторону вы выбрали.', tags: [['Сдвинет вас ' + x.to, 0]] }, { label: 'Взять помощь, с просьбами тянуть', cap: x.id, capd: -3, order: 'Принять помощь по договору, который предлагает ' + x.t + ', а выполнение просьб откладывать. ' + termsText(capTerms(x, D)) + '.', x: 'Какое-то время вам поверят, и часть помощи успеет прийти. Потом спросят строже.', tags: [['Немного сдвинет вас ' + x.from, 0]] }, { label: 'Не подписывать', cap: x.id, capd: -10, order: 'Отказаться от договора, который предлагает ' + x.t + '. ' + termsText(capTerms(x, D)) + '.', x: 'Вы никому ничего не должны. Новой помощи по этому списку не будет, а остальные столицы вздохнут спокойнее.', tags: [['Сдвинет вас ' + x.from, 0]] }] }); });
 }
+const capTerms = (x, D) => [{ h: x.t + ' даёт', l: D.gives }, { h: 'Просит взамен', l: D.wants }];
 function applyCapitals(L, at) {
   const T = triNow(); (Array.isArray(L) ? L : []).slice(0, 4).forEach(x => {
     const c = x && capOf(polTxt(x.id, 5).toLowerCase()); if (!c) return; if (x.gives) T.gives[c.id] = polTxt(x.gives, 130); if (x.wants) T.wants[c.id] = polTxt(x.wants, 130);
+    if (x.deal) { const q = k => (Array.isArray(x.deal[k]) ? x.deal[k] : []).map(s => polTxt(s, 130)).filter(Boolean).slice(0, 4), g = q('gives'), w = q('wants'); if (g.length && w.length) (T.deal = T.deal || {})[c.id] = { gives: g, wants: w }; }
     const o = (Array.isArray(x.options) ? x.options : []).slice(0, 3).filter(a => Array.isArray(a) && a[0] && a[1]).map(a => [polTxt(a[0], 40), polTxt(a[1], 150), clamp(Math.round(+a[2] || 0), -20, 20)]); if (o.length > 1) T.opts[c.id] = o;
     if (+x.d && x.why) triShift(c.id, x.d, x.why, at);
   });
