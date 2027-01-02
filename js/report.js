@@ -17,9 +17,10 @@ function ordersReport(ost, upd, at) {
   const old = []; (Array.isArray(upd) ? upd : []).slice(0, 12).forEach(u => { const o = u && openOrders().find(q => q.id === u.id), st = u && str(u.status, 40); if (!o || !st || !str(u.note, 320)) return; o.status = st; o.note = str(u.note, 320); o.cls = orderCls(st); o.seen = 0; old.push({ text: o.text, status: st, note: o.note, cls: o.cls, since: o.t }); });
   S.orders_log = (S.orders_log || []).concat(now).slice(-60); return { now: done.concat(now), old };
 }
-function turnReport(B, r, ord, at) {
+function turnReport(B, r, ord, at, mech) {
   const bw = (B.world_truth && B.world_truth.state) || {}, bk = B.player_known || {}, K = S.player_known, W = S.world_truth.state || {}, items = [], why = r.known_metric_why || {}, add = (ic, t, x, d, go) => items.push({ ic, t: str(t, 90), x: str(x, 320) || undefined, d: d || undefined, go });
   const met = METRICS.map(m => { const a = Math.round((bk.metrics || {})[m.k]), b = Math.round(K.metrics[m.k]), led = Object.entries((bonusLed || {})[m.k] || {}).filter(q => q[1]); return { k: m.k, a, b, why: str(why[m.k], 160) || undefined, led: led.length ? led : undefined }; }).filter(m => m.a !== m.b || m.why);
+  const wr = mech && (mech.бои_хода || []).length ? { ev: mech.бои_хода.map(t => String(t).slice(17)).filter((t, i, A) => A.indexOf(t) === i).slice(-9), us: (mech.потери || {}).наши || 0, them: (mech.потери || {}).противника || 0 } : undefined;
   /* цели */
   const G = goalsNow(), bg = bw.goals || {}, bs = bg.side || [];
   [G.main].concat(G.side.filter(s => s.state === 'active')).filter(Boolean).forEach(x => {
@@ -43,7 +44,7 @@ function turnReport(B, r, ord, at) {
   const F = K.foreign || {}, bf = bk.foreign || {}; Object.keys(F).filter(i => F[i] && F[i].attitude && F[i].attitude !== (bf[i] || {}).attitude).slice(0, 5).forEach(i => add('dip', F[i].name || (typeof landName === 'function' ? landName(i) : i), F[i].note || F[i].attitude, F[i].note ? String(F[i].attitude).slice(0, 40) : '', { land: i }));
   /* война */
   const sh = frontShare(), sb = S.ui.shareBefore; if (sh != null && sb != null && isFinite(sh) && isFinite(sb) && Math.abs(sh - sb) >= .05) add('front', 'Фронт', 'Люди Диа держат ' + String(Math.round(sh * 10) / 10).replace('.', ',') + '% страны. До этого хода было ' + String(Math.round(sb * 10) / 10).replace('.', ',') + '%.', sh < sb ? 'мы продвинулись' : 'мы отступили', { map: 1 });
-  return { from: B.clock, orders: ord.now.map(o => ({ text: o.text, status: o.status, note: o.note, cls: o.cls, fx: o.fx })), old: ord.old, met, items: items.slice(0, 22) };
+  return { from: B.clock, orders: ord.now.map(o => ({ text: o.text, status: o.status, note: o.note, cls: o.cls, fx: o.fx })), old: ord.old, met, war: wr, items: items.slice(0, 22) };
 }
 
 /* ---------- экран ---------- */
@@ -60,9 +61,10 @@ function repOrder(o) {
 function repParts(R, live) {
   const P = [], part = () => { const s = el('section', 'rp'); P.push(s); return s; }; if (!R) return P;
   if (R.orders.length || R.old.length) { const s = part(); s.append(repHead('Что вышло из ваших приказов')); R.orders.concat(R.old).forEach(o => s.append(repOrder(o))); }
+  if (R.war) { const s = part(); s.append(repHead('Что было на фронте')); const g = el('div', 'rp-w'); R.war.ev.forEach(t => g.append(el('p', '', t))); if (R.war.us || R.war.them) g.append(el('small', '', 'Убитых и раненых: у нас ' + R.war.us + ', у противника примерно ' + Math.max(10, Math.round(R.war.them / 10) * 10) + '.')); s.append(g); }
   if (R.met.length) {
     const s = part(); s.append(repHead('Что изменилось в стране')); const g = el('div', 'rp-m'); R.met.forEach(m => {
-      const M = METRICS.find(x => x.k === m.k), d = el('div'), i = el('span', 'rp-i'), t = el('div'), n = m.b - m.a, u = M.u.trim() === '%' ? '%' : ' млн'; i.innerHTML = Ic(m.k); const h = el('div', 'rp-h'); h.append(el('b', '', M.l), el('span', 'rp-n', m.a + ' → ' + m.b + u)); if (n) h.append(el('em', n > 0 ? 'up' : 'dn', (n > 0 ? '+' : '−') + Math.abs(n))); t.append(h);
+      const M = METRICS.find(x => x.k === m.k), d = el('div'), i = el('span', 'rp-i'), t = el('div'), n = m.b - m.a, u = M.u.trim() === '%' ? '%' : ' млн'; i.innerHTML = Ic(m.k); const h = el('div', 'rp-h'); h.append(el('b', '', M.l), el('span', 'rp-n', m.k === 'army' && !rulerOut() ? (TroopsUI.moodWord(m.a) === TroopsUI.moodWord(m.b) ? TroopsUI.moodWord(m.b) : TroopsUI.moodWord(m.a) + ' → ' + TroopsUI.moodWord(m.b)) : m.a + ' → ' + m.b + u)); if (n) h.append(el('em', n > 0 ? 'up' : 'dn', (n > 0 ? '+' : '−') + Math.abs(n))); t.append(h);
       if (m.why) t.append(el('p', '', m.why.charAt(0).toUpperCase() + m.why.slice(1).replace(/([^.!?])$/, '$1.'))); if (m.led) t.append(el('small', '', 'В том числе: ' + m.led.map(q => q[0] + ' ' + (q[1] > 0 ? '+' : '−') + String(Math.abs(q[1])).replace('.', ',')).join(', '))); d.append(i, t); g.append(d);
     }); s.append(g);
   }

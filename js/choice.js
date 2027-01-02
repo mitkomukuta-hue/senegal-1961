@@ -1,13 +1,13 @@
 /* ===== решения и письма =====
    Вариант решения: { label, x — что из этого выйдет, fx — показатели, tags — остальные последствия, act }.
    Всё, что показано игроку, действительно применяется: fx уходит вместе с приказом и срабатывает с ходом. */
-const FX_MAX = { support: 6, stability: 6, army: 6, treasury: 5 };
+const FX_MAX = { support: 6, stability: 6, army: 6, treasury: 5, men: 800, arms: 12 };
 function normFx(b) {
   const o = {}; if (!b || typeof b !== 'object') return o;
   Object.keys(FX_MAX).filter(k => isFinite(+b[k]) && +b[k]).slice(0, 3).forEach(k => { const v = Math.round(clamp(+b[k], -FX_MAX[k], FX_MAX[k]) * 10) / 10; if (v) o[k] = v; }); return o;
 }
 /* Число без объяснения не показывается и не применяется: в словах решения должно быть сказано, на ком оно отразится */
-const FX_SAY = { army: /арми|солдат|офицер|войск|казарм|фронт|бойц|ветеран|генерал|полк|гарнизон|патрон|оружи|час(?:ти|тей)\b/i, support: /люд|улиц|народ|рын|деревн|горож|город|сем[ье]|толп|поддерж|крестьян|родн|студент|бедн|рабоч|докер|профсоюз|верующ|жител|матер|молодёж/i, stability: /чиновник|министер|министр|порядок|порядк|полици|суд|власт|бумаг|государств|спокой|беспоряд|губернатор|хаос|закон/i, treasury: /казн|деньг|денег|плат|стоит|стоить|млн|миллион|купц|налог|торг|порт|расход|доход|дорог[оа]/i };
+const FX_SAY = { men: /солдат|людей|призыв|набор|доброволь|боец|бойц|отряд|батальон|рот[аы]/i, arms: /оружи|винтов|пулем|пушк|патрон|снаряд|автомат/i, army: /арми|солдат|офицер|войск|казарм|фронт|бойц|ветеран|генерал|полк|гарнизон|патрон|оружи|час(?:ти|тей)\b/i, support: /люд|улиц|народ|рын|деревн|горож|город|сем[ье]|толп|поддерж|крестьян|родн|студент|бедн|рабоч|докер|профсоюз|верующ|жител|матер|молодёж/i, stability: /чиновник|министер|министр|порядок|порядк|полици|суд|власт|бумаг|государств|спокой|беспоряд|губернатор|хаос|закон/i, treasury: /казн|деньг|денег|плат|стоит|стоить|млн|миллион|купц|налог|торг|порт|расход|доход|дорог[оа]/i };
 function fxSaid(o, fx) { Object.keys(fx).forEach(k => { if (!FX_SAY[k].test((o.x || '') + ' ' + o.label)) delete fx[k]; }); }
 function normOpt(x) {
   if (!x) return null; if (typeof x !== 'object') { const t = str(x, 80); return t ? { label: t } : null; }
@@ -51,7 +51,7 @@ function choiceAct(o) {
   renderPending(); renderTop(); return true;
 }
 const plus = b => Object.keys(b || {}).length ? b : null;
-const signed = (b, s) => Object.keys(b).map(k => [GOAL_METRIC[k] + ' ' + (s > 0 ? '+' : '−') + String(Math.abs(b[k])).replace('.', ',') + (k === 'treasury' ? ' млн' : ''), s]);
+const signed = (b, s) => Object.keys(b).map(k => [GOAL_METRIC[k] + ' ' + (s > 0 ? '+' : '−') + String(Math.abs(b[k])).replace('.', ',') + (k === 'treasury' ? ' млн' : k === 'arms' ? '%' : ''), s]);
 /* о тайной цели узнали */
 function leakEvent(x, to, why, at) {
   const n = goalName(x), id = isMainGoal(x) ? '' : x.id, win = goalFame(x, 2), lose = goalFailHit(x, 2), L = [];

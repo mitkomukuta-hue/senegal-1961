@@ -25,7 +25,7 @@ function renderMap(animate) {
   if (!GEO_DATA) return;
   MapView.setDate(Date.parse(S.clock), !!animate);
   MapView.setData(KM(), S.world_truth.map, curChanges(), { animate: !!animate, poles: S.player_known.poles_state });
-  renderModeSwitch();
+  renderModeSwitch(); TroopsUI.render();
   if (INSP) openInspector(INSP.type, INSP.id, true);
 }
 
@@ -742,7 +742,7 @@ async function loadGeo() {
 /* войны всех стран — сразу на сетке и без мелких кусков: в новой партии и в старом сохранении, не дожидаясь хода */
 function settleWars() {
   if (!GEO_DATA || !GEO_ADM || !S) return false;
-  try { WarSim.settle(); } catch (e) { } try { WorldSim.settle(); } catch (e) { } return true;
+  try { WarSim.settle(); } catch (e) { } try { WorldSim.settle(); } catch (e) { } try { Troops.reset(); Troops.ensure(); TroopsUI.render(); renderStocks(); } catch (e) { } return true;
 }
 function initMap() {
   loadGeo().then(g => {

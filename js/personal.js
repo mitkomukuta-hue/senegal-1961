@@ -145,7 +145,7 @@ function applySelf(u, at) {
 }
 /* плюс и минус рядом, цветом */
 function effRow(b) {
-  const d = el('span', 'me-eff'); Object.keys(b).filter(k => b[k]).forEach(k => d.append(el('span', b[k] > 0 ? 'up' : 'dn', GOAL_METRIC[k] + ' ' + (b[k] > 0 ? '+' : '−') + String(Math.abs(b[k])).replace('.', ',') + (k === 'treasury' ? ' млн' : '')))); return d;
+  const d = el('span', 'me-eff'); Object.keys(b).filter(k => b[k]).forEach(k => d.append(el('span', b[k] > 0 ? 'up' : 'dn', GOAL_METRIC[k] + ' ' + (b[k] > 0 ? '+' : '−') + String(Math.abs(b[k])).replace('.', ',') + (k === 'treasury' ? ' млн' : k === 'arms' ? '%' : '')))); return d;
 }
 /* ---------- экран образа ---------- */
 let imageSwap = false;

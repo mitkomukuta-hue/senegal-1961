@@ -1127,17 +1127,19 @@ const MapView = (() => {
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     }
   }
+  let onCam = null;   /* войска поверх карты едут вместе с камерой (troops.js) */
   function cssFrame(now) {
     /* полный кадр — только когда картинка заметно «поплыла»: сильно отдалились (видны пустые края) или сильно приблизились (размыто) */
     const kk = cssBase ? cam.s / cssBase.s : 1;
     if (!cssBase || kk < 0.72 || kk > 2.2) { clearCss(); setOverscan(true); quickFrame(); cssBase = Object.assign({}, cam); cssT = now; return; }
     const k = cam.s / cssBase.s, tx = W / 2 - W / 2 * k + (cssBase.x - cam.x) * cam.s, ty = H / 2 - H / 2 * k + (cssBase.y - cam.y) * cam.s;
     svg.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(5)})`;
+    if (onCam) onCam();
   }
   function clearCss() { if (cssBase) { cssBase = null; svg.style.transform = ''; } }
   function endCss() { if (cssBase || ovOn) { clearCss(); setOverscan(false); quickFrame(); } }
   function quickFrame() {
-    applyWorld(); updateLevel(); updatePatterns(); updateRiverWidths(); positionItems(); drawLines(); followLabels();
+    applyWorld(); updateLevel(); updatePatterns(); updateRiverWidths(); positionItems(); drawLines(); followLabels(); if (onCam) onCam();
   }
   /* подписи раскладываются только после остановки; до следующей раскладки слой подписей
      привязан к камере, при которой его разложили, — при любом движении он едет вместе с картой */
@@ -2456,6 +2458,8 @@ const MapView = (() => {
     quickFrame(); fullScreen();
     if (frontT < 1 || moveT < 1) loop();
   }
+  /* посреди хода: только земля и линии фронта, без подписей и значков */
+  function live(known) { data = known; frontDisp = buildDisp(P()); frontT = 1; renderZones(); drawLines(); }
   function setMode(m) {
     mode = m === 'unite' ? 'unite' : 'political';
     svg.classList.toggle('mode-unite', mode === 'unite'); svg.classList.toggle('mode-political', mode === 'political');
@@ -2490,5 +2494,5 @@ const MapView = (() => {
     (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).forEach(R => { if (R.iso !== iso || !activeAt(R.from, R.to)) return; (R.fronts || []).forEach(f => { const poly = frontAt(f, sitT), cr = clipRings(clipOf(R, f)); if (poly && cr) out.push({ id: R.id + '|' + f.id, rings: ringsOfPoly(poly), clip: cr }); }); });
     return { border: c, sides: out };
   }
-  return { drawnSides, clipRings: k => clipRings(k), pickColor, occupierColor, repaintCountries: () => paintCountries(), restyle: () => { if (!svg) return; paintCountries(); renderSituations(); fullScreen(); }, s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
+  return { onCam: f => { onCam = f; }, live, drawnSides, clipRings: k => clipRings(k), pickColor, occupierColor, repaintCountries: () => paintCountries(), restyle: () => { if (!svg) return; paintCountries(); renderSituations(); fullScreen(); }, s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
 })();

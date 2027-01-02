@@ -146,6 +146,10 @@ const WarSim = (() => {
     return set;
   }
 
+  /* батальон держит землю вокруг себя не хуже города: уборка её не отдаёт */
+  const troopNodes = (g, layer) => layer === S.world_truth.map.political && typeof Troops !== 'undefined' && Troops.on() ? Troops.all().filter(u => u.st !== 'back').map(u => ({ m: { id: 'tr_' + u.id, kind: 'city', status: u.side > 0 ? 'gov' : 'enemy' }, w: 2, k: landCell(cellOf(u.lon, u.lat)) })).filter(n => n.k >= 0 && g[n.k] === (n.m.status === 'gov' ? 1 : -1)) : [];
+  /* быстрая отрисовка посреди хода: без полной уборки */
+  function peek(g, layer) { const v = g.slice(), { nx, ny, ins } = ST; for (let pass = 0; pass < 2; pass++) { const src = v.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i; if (!ins[k]) continue; let o = 0, t = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = k + b * nx + a; if (q === k || !ins[q]) continue; t++; if (src[q] === -src[k]) o++; } if (t >= 5 && o >= 5) v[k] = -src[k]; } } layer.ctl = encode(v); layer.fronts = frontsOf(v, layer.fronts); Object.values(layer.fronts).forEach(f => { f.by_grid = true; }); }
   /* ---------- уборка: шум, клочки, «перешейки» ---------- */
   function clean(g, layer) {
     const { nx, ny, ins } = ST;
@@ -158,7 +162,7 @@ const WarSim = (() => {
         if (tot >= 5 && opp >= 6) g[k] = -src[k];
       }
     }
-    const nodes = nodesOf(layer), lock = lockedFor(1);
+    const nodes = nodesOf(layer).concat(troopNodes(g, layer)), lock = lockedFor(1);
     /* полоска одной стороны шириной в пару километров между противником и госграницей (или морем) не держится:
        её либо срезают, либо её не было бы вовсе. Города и опорные пункты своей стороны держат свою округу. */
     {
@@ -167,9 +171,9 @@ const WarSim = (() => {
       const AX = [[1, 0], [0, 1], [1, 1], [1, -1]], MAXW = 4;
       for (let pass = 0, was = 1; pass < 10 && was; pass++) {
         was = 0;
-        const src = g.slice();
+        const src = g.slice(), mask = Ops.nearFront(nx, ST.N, src, k => !!ins[k], MAXW + 1);
         for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-          const k = j * nx + i; if (!ins[k]) continue; const v = src[k];
+          const k = j * nx + i; if (!mask[k] || !ins[k]) continue; const v = src[k];
           if (nearNode.has(k + (v > 0 ? 0 : 0.5))) continue;
           for (const [ax, ay] of AX) {
             /* ширина по оси: сколько своих клеток подряд в обе стороны и что за ними — граница или противник */
@@ -420,11 +424,11 @@ const WarSim = (() => {
     hit.forEach(h => { const v = h[1] * m; if (!(v > 0 && lock && lock.has(h[0]))) g[h[0]] = v; });
   }
   function absorb(g, layer) {
-    const g0 = g.slice(), ops = layer === S.world_truth.map.political ? (S.gm_ops || []) : [], free = new Set();
+    const g0 = g.slice(); let ops = layer === S.world_truth.map.political ? (S.gm_ops || []) : []; const free = new Set(), had = ops.length; if (had && typeof Troops !== 'undefined') ops = Troops.gmOps(ops, g);
     ops.filter(o => o.kind === 'line').forEach(o => gmLine(g, o));
     ops.filter(o => o.kind === 'push').forEach(o => gmPush(g, o));
     ops.filter(o => o.kind === 'town').forEach(o => gmTown(g, o));
-    if (ops.length) delete S.gm_ops;
+    if (had) delete S.gm_ops;
     /* котлы и восстания, прямо объявленные ведущим замкнутым контуром */
     Object.values(layer.fronts || {}).forEach(f => {
       if (!f || !f.closed || f.upd !== S.turn || f.by_grid || !f.points || f.points.length < 3) return;
@@ -572,6 +576,8 @@ const WarSim = (() => {
     if (out.ops) S.hidden_log.push({ t: toISO, what: 'Механика фронта: операций ' + out.ops + ' (наших успешных ' + out.won + ', противника ' + out.lost + ', провалов ' + out.failed + '); занято нами ≈' + out.km2_gov + ' км², противником ≈' + out.km2_enemy + ' км²; у противника ' + out.share_enemy + '% театра.' + (out.notes.length ? ' ' + out.notes.join('; ') + '.' : '') });
     return out;
   }
+  /* штаб видит ту же землю, что есть на самом деле */
+  function knownFrom(pol, kpol) { kpol.ctl = pol.ctl; const kg = decode(kpol.ctl), ch = syncMarkers(kg, kpol); kpol.fronts = clone(pol.fronts); return ch; }
   /* только перестроить линии из сетки (после правок ведущего) */
   function reconcile() {
     if (!statics()) return;
@@ -585,5 +591,5 @@ const WarSim = (() => {
     if (!statics()) return; const pol = S.world_truth.map.political; if (!pol.ctl) { const g = gridOf(pol); commit(g, pol); }
     reconcile();
   }
-  return { tick, reconcile, settle, sampler, statics, gridOf, share, op, frontsOf, encode, decode, DX };
+  return { cellOf, landCell, commit, peek, components, lockedFor, nodesOf, syncMarkers, nearestOwn, tongue, knownFrom, tick, reconcile, settle, sampler, statics, gridOf, share, op, frontsOf, encode, decode, DX };
 })();

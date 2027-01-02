@@ -147,15 +147,20 @@ const Ops = (() => {
      После неё на сетке нет того, чего не бывает: узких полосок между фронтом и госграницей и мелких кусков,
      оторванных от своей земли. G.ok(k) — земля театра, G.g — чья она; o: { small(v) — сколько клеток уже не «мелочь»,
      anchor(v) — опора стороны (столица), hold(k) — клетку нельзя отдать, to(k) — кому вернуть кусок без соседей } */
+  /* клетки не дальше r шагов от чужой земли: узкие полоски бывают только там, остальное можно не смотреть */
+  function nearFront(nx, N, src, ok, r) {
+    const m = new Uint8Array(N); let w = []; for (let k = 0; k < N; k++) { if (!ok(k)) continue; const i = k % nx, v = src[k]; if (i < nx - 1 && ok(k + 1) && src[k + 1] !== v) { m[k] = m[k + 1] = 1; w.push(k, k + 1); } if (k + nx < N && ok(k + nx) && src[k + nx] !== v) { m[k] = m[k + nx] = 1; w.push(k, k + nx); } if (i < nx - 1 && k + nx + 1 < N && ok(k + nx + 1) && src[k + nx + 1] !== v) { m[k] = m[k + nx + 1] = 1; w.push(k, k + nx + 1); } if (i && k + nx - 1 < N && ok(k + nx - 1) && src[k + nx - 1] !== v) { m[k] = m[k + nx - 1] = 1; w.push(k, k + nx - 1); } }
+    for (let s = 1; s < r; s++) { const q = []; for (const k of w) { const i = k % nx; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const t = k + b * nx + a; if (i + a < 0 || i + a >= nx || t < 0 || t >= N || m[t] || !ok(t)) continue; m[t] = 1; q.push(t); } } w = q; } return m;
+  }
   function tidy(G, o) {
     const { nx, ny, N, g } = G, W = 3, AX = [[1, 0], [0, 1], [1, 1], [1, -1]], hold = o.hold || (() => false);
     for (let round = 0; round < 12; round++) {
       let ch = 0;
       for (let pass = 0; pass < 4; pass++) {
-        const src = g.slice(); let was = 0;
+        const src = g.slice(), mask = nearFront(nx, N, src, G.ok, W + 1); let was = 0;
         const go = (i, j, sx, sy, v) => { let n = 0; for (;;) { i += sx; j += sy; if (i < 0 || j < 0 || i >= nx || j >= ny) return [n, null]; const q = j * nx + i; if (!G.ok(q)) return [n, null]; if (src[q] !== v) return [n, src[q]]; if (++n > W) return [n, v]; } };
         for (let k = 0; k < N; k++) {
-          if (!G.ok(k) || hold(k)) continue; const v = src[k], i = k % nx, j = (k - i) / nx;
+          if (!mask[k] || !G.ok(k) || hold(k)) continue; const v = src[k], i = k % nx, j = (k - i) / nx;
           for (const [ax, ay] of AX) {
             const a = go(i, j, ax, ay, v), b = go(i, j, -ax, -ay, v); if (a[0] + b[0] + 1 > W) continue;
             const t = a[1] === null && b[1] !== null && b[1] !== v ? b[1] : b[1] === null && a[1] !== null && a[1] !== v ? a[1] : null;
@@ -209,5 +214,5 @@ const Ops = (() => {
       return (P.length >= 4 ? P : K).map(q => { const ll = FrontModel.toLL(q); return [Math.round(ll[0] * 1000) / 1000, Math.round(ll[1] * 1000) / 1000]; });
     });
   }
-  return { plan, thrust, pockets, comps, mainOf, tidy, outline };
+  return { plan, thrust, pockets, comps, mainOf, tidy, outline, nearFront };
 })();

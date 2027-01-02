@@ -10,6 +10,7 @@ let busy = false, debugOn = false, showTruth = false, dbgTab = 'truth';
 
 /* сохранение в браузере: если место кончилось (у браузера около 5 МБ), старые сообщения и записи журнала укорачиваются; не вышло — одно предупреждение */
 function save() {
+  if (TroopsUI.playing()) return;   /* посреди хода партия не сохраняется: закрыли страницу — ход начнётся заново */
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); return; } catch (e) { }
   try {
     if (S.chat.length > 500) S.chat = S.chat.slice(-500);
@@ -57,12 +58,12 @@ const METRICS = [
   { k: 'treasury', l: 'Казна', u: ' млн', max: 60, full: 'млн франков КФА', tip: 'Деньги государства, млн франков КФА. Из них платят армии, чиновникам и за всё, что вы прикажете.' },
   { k: 'support', l: 'Поддержка', u: '%', max: 100, tip: 'Сколько людей за вас: улицы, деревни, профсоюзы.' },
   { k: 'stability', l: 'Стабильность', u: '%', max: 100, tip: 'Работают ли министерства, суды и полиция. Низкая — жди беспорядков.' },
-  { k: 'army', l: 'Армия', u: '%', max: 100, tip: 'Насколько армия готова воевать и слушаться.' }
+  { k: 'army', l: 'Дух войск', u: '%', max: 100, tip: 'Верят ли солдаты в победу и в вас.' }   /* наверху виден, только когда правитель свергнут: «Верны вам» */
 ];
 function buildTop() {
   const box = $('#metrics'); box.textContent = '';
   METRICS.forEach(m => {
-    const d = el('div', 'metric'); d.id = 'm-' + m.k;
+    const d = el('div', 'metric'); d.id = 'm-' + m.k; d.hidden = m.k === 'army' && !rulerOut();
     const ic = el('span', 'mi'); ic.innerHTML = Ic(m.k);
     const bar = el('span', 'bar'); for (let i = 0; i < 10; i++) bar.append(document.createElement('i'));
     d.append(ic, el('span', 'ml', m.l), el('span', 'mv'), el('span', 'md'), bar);
@@ -221,7 +222,7 @@ function openSettings() {
     d.append(evt);
     /* показатели: правка вручную, чтобы проверить поведение мира */
     const mt = el('div', 'devmet'), Wm = S.world_truth.metrics;
-    [['treasury', 'Казна'], ['support', 'Поддержка'], ['stability', 'Порядок'], ['army', 'Армия']].forEach(([k, l]) => {
+    [['treasury', 'Казна'], ['support', 'Поддержка'], ['stability', 'Порядок'], ['army', 'Дух войск']].forEach(([k, l]) => {
       const lb = el('label', ''); const i = el('input'); i.type = 'number'; i.value = Math.round(Wm[k]); i.min = 0; i.max = k === 'treasury' ? 999 : 100;
       i.onchange = () => { const v = Math.max(0, Math.min(+i.max, +i.value || 0)); Wm[k] = v; if (S.player_known.metrics) S.player_known.metrics[k] = v; renderTop(); save(); };
       lb.append(el('span', '', l), i); mt.append(lb);
@@ -561,6 +562,7 @@ function needsNow() {
     if (G.main && (G.picks || []).length) add('star', 'Выберите новую возможность', 'Вы прошли этап цели и можете взять одну из двух возможностей.', () => goCab('goals'));
     const foe = [G.main].concat(sideOn(G)).find(x => x && x.foe && !wayPicked(x)); if (foe) add('star', 'Вашей цели мешают', foe.foe.who + ' мешает цели «' + goalName(foe) + '». Решите, что с этим делать.', () => { goCab('goals'); goalGo(foe.id); }, true);
     if (P.dig && !digPicked(P)) add('treasury', 'Ищут ваши тайные деньги', P.dig.who + '. ' + P.dig.why, () => goCab('purse'), true);
+    if (Troops.on() && Troops.armsOf(1) < 30 && !S.pending.some(p => p.trp && p.trp.k === 'arms') && !S.troops.ships.length) add('ammo', 'Армии нечем стрелять', 'Вооружения осталось на треть. Решите, где его взять.', () => { stockOpen = 't_arms'; renderStocks(); }, true);
     STOCKS.forEach(x => { const v = stockNow().v[x.id]; if (v <= x.low && !S.pending.some(p => p.stk === x.id)) add(x.ic, x.l + ': ' + Math.floor(v) + ' ' + daysWord(Math.floor(v)), x.end, () => { stockOpen = x.id; renderStocks(); }, v <= x.out); });
   }
   const mine = post.filter(m => m.door === 'in' || !m.door), say = waiting().filter(m => m.time > late);
@@ -1022,15 +1024,18 @@ async function advance() {
   if (untilEv && !AI && !localAllowed()) { aiFail('Ход «до события» работает только с Gemini: подключите ключ в настройках.', true); return; }
   /* «до события» — не дальше недели: в своей стране что-то, требующее правителя, случается куда чаще */
   /* идёт война или Сарр кому-то не ответил — не дальше двух суток */
-  let newClock = untilEv ? tenseNow() ? addStep(addStep(S.clock, 'day'), 'day') : addStep(S.clock, 'week') : addStep(S.clock, S.ui.step);
+  /* ход уже отвоёван, а ведущий не ответил: война второй раз не идёт */
+  const kept = S.sim && S.sim.from === S.clock ? S.sim : null, warLive = Troops.ensure() && !S.world_truth.enemy.defeated, ue = untilEv && !warLive && !kept;
+  let newClock = kept ? kept.to : untilEv ? tenseNow() ? addStep(addStep(S.clock, 'day'), 'day') : addStep(S.clock, 'week') : addStep(S.clock, S.ui.step);
   if (!navigator.webdriver && Date.parse(newClock) > Date.parse(addStep(S.clock, 'month'))) newClock = addStep(S.clock, 'month');
   /* переход к дате — один ход нужной длины: механика считает всё время, ведущему сообщается ближайший по длине шаг */
+  if (untilEv && warLive && !kept) newClock = addStep(addStep(S.clock, 'day'), 'day');
   const stepOf = () => { const jh = (Date.parse(newClock) - Date.parse(S.clock)) / 3.6e6; return S.ui.step !== 'to' && !untilEv ? S.ui.step : jh >= 24 * 25 ? 'month' : jh >= 24 * 6 ? 'week' : jh >= 20 ? 'day' : 'hour'; };
   let step = stepOf();
   if (!AI && !localAllowed()) { aiFail('Gemini не подключён. Вставьте ключ в настройках — без него ход не делается.', true); return; }
   aiErr = null;
-  setBusy(true, AI ? 'Gemini считает ход…' : 'идёт ход…');
-  const snap = JSON.stringify(S);
+  setBusy(true, 'Идут дни…');
+  const snap0 = JSON.stringify(S); let snap = snap0;
   const prevKnown = clone(S.player_known.metrics);
   let r;
   try {
@@ -1040,7 +1045,7 @@ async function advance() {
     /* люди действуют сами: проход по персонажам до расчёта боёв, их решения идут в механику */
     let npcOut = null, pre = null;
     /* ход «до события»: сначала ведущий решает, где остановиться, — потом механика считает ровно это время */
-    if (untilEv) {
+    if (ue) {
       setBusy(true, 'Gemini: время идёт до следующего события…');
       try { pre = await aiUntil(newClock); } catch (e) { throw aiStop(e, 'ход до события'); }
       const maxC = newClock; newClock = stopAt(pre, S.clock, maxC);
@@ -1049,18 +1054,28 @@ async function advance() {
       if (S.npc_flags) { if (S.npc_flags.attack) flags.attack = true; if (S.npc_flags.defend) flags.defend = true; }
     }
     /* короткий ход с ИИ: решения людей придут вместе с итогом; на фронт сейчас действуют их решения прошлого хода */
-    const merged = !untilEv && !!AI && Date.parse(newClock) - Date.parse(S.clock) <= 864e5 + 1 && typeof aiAdvanceWithNPCs === 'function';
+    const merged = !ue && !!AI && Date.parse(newClock) - Date.parse(S.clock) <= 864e5 * (untilEv ? 2 : 1) + 1 && typeof aiAdvanceWithNPCs === 'function';
     if (merged && S.npc_flags) { if (S.npc_flags.attack) flags.attack = true; if (S.npc_flags.defend) flags.defend = true; }
-    if (AI && !merged && !untilEv && typeof aiNPCs === 'function') {
+    /* решения людей запрашиваются, пока на карте идут бои: ждать их отдельно не приходится */
+    const people = AI && !merged && !ue && typeof aiNPCs === 'function' ? aiNPCs(S.clock, newClock).then(v => ({ v }), e => ({ e })) : null;
+    let mech = null, wmech = null;
+    if (!kept) S.ui.shareBefore = frontShare();
+    /* война идёт на глазах: батальоны двигаются и дерутся, важное останавливает ход */
+    if (kept) mech = kept.mech;
+    else if (Troops.on()) {
+      TroopsUI.pendingGo(); Troops.fromWords(S.pending); const from = S.clock;
+      try { newClock = await TroopsUI.play(newClock, flags, untilEv && warLive); step = stepOf(); mech = withGovMetrics(() => Troops.finish()); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Ход войск не сработал: ' + str(e && e.message, 160) }); if (navigator.webdriver) console.error(e); }
+      delete S.sim_at; S.sim = { from, to: newClock, mech }; snap = JSON.stringify(S); renderMap();
+    }
+    if (AI) { dayNight.on = 'ход'; dayNight('dusk'); setBusy(true, 'Gemini считает ход…'); }
+    if (people) {
       setBusy(true, 'Gemini: люди принимают решения…');
-      try { npcOut = applyNPCs(await aiNPCs(S.clock, newClock), newClock, flags); }
-      catch (e) { throw aiStop(e, 'решения людей'); }
+      const q = await people; if (q.e) throw aiStop(q.e, 'решения людей'); npcOut = applyNPCs(q.v, newClock, flags);
       setBusy(true, 'идёт ход…');
     }
     S.turn++;
-    let mech = null, wmech = null;
-    S.ui.shareBefore = frontShare();
-    try { mech = withGovMetrics(() => WarSim.tick(step, newClock, flags)); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Механика фронта не сработала: ' + str(e && e.message, 120) }); }
+    /* после разгрома Диа: остатки могут снова поднять восстание */
+    if (!warLive || !mech) try { const m = withGovMetrics(() => WarSim.tick(step, newClock, flags)); if (m) { if (mech) m.бои_хода = mech.бои_хода; mech = m; } if (!S.world_truth.enemy.defeated) Troops.rise(); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Механика фронта не сработала: ' + str(e && e.message, 120) }); }
     try { wmech = withGovMetrics(() => WorldSim.tick(step, S.clock, newClock, mech ? mech.share_enemy / 100 : 0, { ai: !!AI })); } catch (e) { S.hidden_log.push({ t: newClock, what: 'Механика мира не сработала: ' + str(e && e.message, 120) }); }
     S.turn--;
     /* режиссёр мира (ИИ): решения о странах, войнах и событиях — раз в месяц игрового времени или на долгом шаге */
@@ -1093,10 +1108,10 @@ async function advance() {
       renderAIBadge();
     } else r = localAdvance(step, newClock);
     const prevClock = S.clock, warsBefore = ourWars();
-    S.clock = newClock; S.turn++; S.ui.prevKnown = prevKnown;
+    delete S.sim; S.clock = newClock; S.turn++; S.ui.prevKnown = prevKnown;
     S.lastStep = step;
     const before = { truth: clone(S.world_truth.metrics) };
-    applyCommon(r, newClock);
+    applyCommon(r, newClock); Troops.fromGM(r.troops, newClock);
     /* свержение, гибель или возвращение Сарра */
     const turned = applyRuler(r.ruler, newClock, before, r);
     bonusLed = {}; ledger('цели', () => applyGoals(r.goals, prevClock, newClock));
@@ -1166,7 +1181,7 @@ async function advance() {
     if (turned) rulerEvent(newClock, r.event);
     else if (r.event && r.event.title) queueEvent({ t: newClock, pic: wantPic(r.event.find, pictureId(r.event.picture) || pictureFor({ title: str(r.event.title, 80), text: str(r.event.text, 900), topic: str(r.event.picture, 20) })), picture: str(r.event.picture, 20), title: str(r.event.title, 80), text: str(r.event.text, 1100), terms: normTerms(r.event.terms), options: normOpts(r.event.options) });
     { const q = lastAsk(); fromMail.slice(0, 4).forEach(m => letterArrive(m, q)); if (lastAsk()) askEvent(lastAsk()); } await doorsRun(doors, prevClock, newClock);
-    try { sm.rep = turnReport(JSON.parse(snap), r, ord, newClock); } catch (e) { sm.rep = { from: prevClock, orders: ord.now, old: ord.old, met: [], items: [] }; S.hidden_log.push({ t: newClock, what: 'Полный итог не собрался: ' + str(e && e.message, 160) }); } bonusLed = null;
+    try { sm.rep = turnReport(JSON.parse(snap0), r, ord, newClock, mech); } catch (e) { sm.rep = { from: prevClock, orders: ord.now, old: ord.old, met: [], items: [] }; S.hidden_log.push({ t: newClock, what: 'Полный итог не собрался: ' + str(e && e.message, 160) }); } bonusLed = null;
     renderNewsBadge();
     /* после хода открыты донесения: там итог */
     staffView = 'main'; S.ui.talkTo = 'disp';

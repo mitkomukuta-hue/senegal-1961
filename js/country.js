@@ -45,7 +45,7 @@ function renderCountry(v) {
   v.append(cabButton());
   if (out) { const r = rulerNow(); [['Теперь правит', r.by], ['Вы сейчас', [r.place, r.condition].filter(Boolean).join(', ')]].forEach(([a, t]) => { if (t) v.append(relLine(a + ': ' + t, '')); }); }
   if (out) { const r = rulerNow(); if (r.how) { const s = countryHead(v, 'Как вас свергли', 'war'); s.append(el('p', 'ctext', r.how)); } }
-  if (!out && innerWidth <= 700) { const g = el('div', 'stk-m'); STOCKS.forEach(x => g.append(stockBtn(x))); v.append(g); }
+  if (!out && innerWidth <= 700) { const g = el('div', 'stk-m'); g.append(...TroopsUI.topBtns()); STOCKS.forEach(x => g.append(stockBtn(x))); v.append(g); }
   forcesBox(v, C);
 }
 /* кто за Сарра, кто выжидает и кто против: одна полоса и люди под ней. Щелчок по людям — что с ними можно сделать */
@@ -81,21 +81,19 @@ function callCabinet() {
   const G = old && chatMsgs(old.id).length && old.members.join() === ids.slice(0, 8).join() ? old : makeGroup('Правительство', ids); if (G) { openLand(false); talkTo(G.id); }
 }
 
-/* ---------- запасы: еда, горючее, патроны ----------
+/* ---------- запасы: еда и горючее (люди, численность и вооружение — в troops.js) ----------
    Отдельные показатели сверху, считаются в днях: на сколько хватит страны, если ничего не менять. Тратит их время и война (drift),
    пополняют решения игрока и события ведущего (поле stock). Мало — страдают другие показатели (low, out), разница начисляется сразу (on).
-   Лежит в player_known.stock { v: {food, fuel, ammo}, log: [{at, id, d, why}], on } */
+   Лежит в player_known.stock { v: {food, fuel}, log: [{at, id, d, why}], on } */
 const STOCKS = [
   { id: 'food', l: 'Еда', ic: 'harvest', pic: '190', max: 60, war: -.12, peace: .08, cap: ['fra', .06], low: 12, out: 4, lowB: { support: -5 }, outB: { support: -13, stability: -7 }, end: 'На рынках начнутся драки. Солдаты станут искать еду в деревнях.', warT: 'Дороги перерезаны войной', capT: 'Корабли из Франции',
     o: [['Купить за границей', 'Срочно купить еду за границей на деньги казны', 14, { treasury: -3 }], ['Открыть склады торговцев', 'Забрать у торговцев спрятанную еду и раздать её на рынках', 7, { support: 2, stability: -4 }, null, 'На рынках снова появится еда. Торговцы закроют лавки, и чиновники завалят вас жалобами.'], ['Урезать пайки', 'Урезать пайки чиновникам и солдатам', 5, { support: -2, army: -2 }, null, 'Семьи чиновников и солдаты в казармах станут есть меньше и будут роптать.']] },
   { id: 'fuel', l: 'Горючее', ic: 'fuel', pic: 'v3017', max: 45, war: -.2, peace: .06, cap: ['sun', .08], low: 8, out: 3, lowB: { army: -4, treasury: -2 }, outB: { army: -10, treasury: -5 }, end: 'Грузовики встанут. Армия не сможет наступать, а порт будет работать вполсилы.', warT: 'Колонны возят солдат на фронт', capT: 'Бочки от Москвы',
-    o: [['Купить в порту', 'Купить горючее у торговцев в порту Дакара', 10, { treasury: -3 }], ['Попросить у Москвы', 'Попросить у Москвы танкер с горючим', 12, {}, ['sun', 5]], ['Оставить только армии', 'Отдать всё горючее армии, остальным машинам стоять', 6, { treasury: -2, support: -2 }, null, 'Порт заработает меньше, и казна это почувствует. Людям придётся ходить пешком.']] },
-  { id: 'ammo', l: 'Патроны', ic: 'ammo', pic: 'c_weap', max: 60, war: -.22, peace: .1, cap: ['sun', .08], low: 10, out: 3, lowB: { army: -6 }, outB: { army: -15 }, end: 'Наступать станет нечем. Гарнизоны начнут сдавать города без боя.', warT: 'Бои на фронте', capT: 'Ящики от Москвы',
-    o: [['Купить партию', 'Купить партию патронов за границей', 12, { treasury: -4 }], ['Попросить у Парижа', 'Попросить патроны со складов французской базы', 9, {}, ['fra', 6]], ['Беречь каждый патрон', 'Приказать частям беречь патроны и не начинать боёв', 6, { army: -3 }, null, 'Фронт замрёт. Солдаты решат, что их оставили без защиты.']] }
+    o: [['Купить в порту', 'Купить горючее у торговцев в порту Дакара', 10, { treasury: -3 }], ['Попросить у Москвы', 'Попросить у Москвы танкер с горючим', 12, {}, ['sun', 5]], ['Оставить только армии', 'Отдать всё горючее армии, остальным машинам стоять', 6, { treasury: -2, support: -2 }, null, 'Порт заработает меньше, и казна это почувствует. Людям придётся ходить пешком.']] }
 ];
 const stockOf = id => STOCKS.find(x => x.id === id);
 const stockSum = K => { const o = {}; STOCKS.forEach(x => { const n = K.v[x.id], b = n <= x.out ? x.outB : n <= x.low ? x.lowB : null; if (b) Object.keys(b).forEach(k => { o[k] = (o[k] || 0) + b[k]; }); }); return o; };
-function stockNow() { const P = S.player_known; if (!P.stock) { P.stock = { v: { food: 24, fuel: 13, ammo: 19 }, log: [], on: {} }; P.stock.on = stockSum(P.stock); } return P.stock; }
+function stockNow() { const P = S.player_known; if (!P.stock) { P.stock = { v: { food: 24, fuel: 13 }, log: [], on: {} }; P.stock.on = stockSum(P.stock); } return P.stock; }
 const daysWord = n => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'день' : a > 1 && a < 5 && (b < 10 || b > 20) ? 'дня' : 'дней'; };
 const atWar = () => { const E = S.world_truth.enemy; return !!E && !E.defeated && typeof ourWars === 'function' && ourWars().length > 0; };
 /* сколько прибавляется за день само собой */
@@ -104,7 +102,7 @@ function stockMove(id, d, why, at) { const K = stockNow(), x = stockOf(id); if (
 function applyStocks(L, pending, status, from, at) {
   const K = stockNow(), days = Math.max(0, goalDays(from, at)), was = Object.assign({}, K.v); STOCKS.forEach(x => stockMove(x.id, stockDrift(x).all * days, '', at));
   (pending || []).forEach((o, i) => { if (!o.stk) return; const s = String((status[i] || {}).status || ''), x = stockOf(o.stk), k = x && x.o.find(a => a[0] === o.opt); if (!k || /провал|не (вы|ис)полн|отказ|сорв/.test(s)) return; stockMove(x.id, k[2], k[0], at); if (k[4]) triShift(k[4][0], k[4][1], k[0], at); });
-  (Array.isArray(L) ? L : []).slice(0, 6).forEach(q => { const x = q && stockOf(q.id), why = cut(q && q.why, 90); if (x && +q.d && why) stockMove(x.id, clamp(+q.d, -15, 20), why, at); });
+  (Array.isArray(L) ? L : []).slice(0, 6).forEach(q => { if (q && /^(ammo|arms)$/.test(q.id) && +q.d && Troops.on()) Troops.addArms(clamp(+q.d, -12, 15)); const x = q && stockOf(q.id), why = cut(q && q.why, 90); if (x && +q.d && why) stockMove(x.id, clamp(+q.d, -15, 20), why, at); });
   const now = stockSum(K), d = {}; Object.keys(Object.assign({}, now, K.on)).forEach(k => { const n = (now[k] || 0) - (K.on[k] || 0); if (n) d[k] = n; }); if (!rulerOut()) { goalBonus(d); K.on = now; }
   STOCKS.forEach(x => { const lv = n => n <= x.out ? 2 : n <= x.low ? 1 : 0; if (lv(K.v[x.id]) <= lv(was[x.id]) || rulerOut()) return; const n = Math.floor(K.v[x.id]); queueEvent({ t: at, pic: x.pic, title: x.l + (n < 1 ? ': запас кончился' : ': хватит на ' + n + ' ' + daysWord(n)), text: x.end + ' Интендант просит решить сегодня.', options: x.o.map(o => ({ label: o[0], act: 'stock', id: x.id, x: o[5] || o[1] + '.', fx: o[3], tags: [[x.l + ' +' + o[2] + ' ' + daysWord(o[2]), 1]].concat(o[4] ? [['Сдвинет вас ' + capOf(o[4][0]).to, 0]] : []) })) }); });
 }
@@ -114,13 +112,16 @@ const stockCtx = () => { const K = stockNow(); return { дней: Object.fromEnt
 let stockOpen = '';
 function stockBtn(x) { const n = Math.floor(stockNow().v[x.id]), b = el('button', 'stk' + (n <= x.out ? ' out' : n <= x.low ? ' low' : '') + (stockOpen === x.id ? ' on' : '')); b.type = 'button'; b.dataset.s = x.id; const i = el('span', 'mi'), t = el('span', 'stt'); i.innerHTML = Ic(x.ic); t.append(el('small', '', x.l), el('b', '', n + ' ' + daysWord(n))); b.append(i, t); b.setAttribute('aria-expanded', stockOpen === x.id); b.onclick = e => { e.stopPropagation(); stockOpen = stockOpen === x.id ? '' : x.id; renderStocks(); }; return b; }
 function renderStocks() {
-  const h = $('#stocks'); if (!h) return; h.textContent = ''; if (rulerOut()) stockOpen = ''; else STOCKS.forEach(x => h.append(stockBtn(x))); const old = $('#stockbox'); if (old) old.remove(); const x = stockOf(stockOpen); if (!x) return;
+  const h = $('#stocks'); if (!h) return; h.textContent = ''; if (rulerOut()) stockOpen = ''; else { h.append(...TroopsUI.topBtns()); STOCKS.forEach(x => h.append(stockBtn(x))); } const old = $('#stockbox'); if (old) old.remove(); const tb = TroopsUI.topBox(stockOpen), x = stockOf(stockOpen); if (!x && !tb) return; if (tb) return stockPlace(tb, h, stockOpen);
   const K = stockNow(), n = Math.floor(K.v[x.id]), D = stockDrift(x), p = el('section'); p.id = 'stockbox'; p.append(picEl(x.pic)); const b = el('div', 'sk-in'); p.append(b);
   const hd = el('div', 'sk-h'), br = el('i', 'sk-br' + (n <= x.out ? ' out' : n <= x.low ? ' low' : '')), bi = el('i'); hd.append(el('h3', '', x.l), el('b', '', 'на ' + n + ' ' + daysWord(n))); bi.style.width = clamp(n / x.max * 100, 1, 100) + '%'; br.append(bi); b.append(hd, br);
   const row = (t, d, u) => { const r = el('div', 'sk-r'); r.append(el('span', '', t), el('b', d < 0 ? 'dn' : 'up', (d < 0 ? '−' : '+') + String(Math.round(Math.abs(d) * 10) / 10).replace('.', ',') + (u || ''))); b.append(r); };
   row(atWar() ? x.warT : 'Подвоз идёт спокойно', D.base * 7, ' за неделю'); if (D.help) row(x.capT, D.help * 7, ' за неделю'); K.log.filter(l => l.id === x.id).slice(-3).reverse().forEach(l => row(l.why, l.d));
   b.append(el('h4', '', 'Если закончится'), el('p', '', x.end), effRow(x.outB)); if (!rulerOut()) { b.append(el('h4', '', 'Как пополнить')); const w = S.pending.find(q => q.stk === x.id), g = el('div', 'sk-o'); x.o.forEach(o => { const on = w && w.opt === o[0], c = el('button', on ? 'on' : ''); c.type = 'button'; c.disabled = busy || S.pending.length >= 12 && !w; const f = effRow(o[3]); f.prepend(el('span', 'up', '+' + o[2] + ' ' + daysWord(o[2]))); if (o[4]) f.append(el('span', '', 'Сдвинет вас ' + capOf(o[4][0]).to)); c.append(el('b', '', o[0])); if (o[5]) c.append(el('span', 'sk-x', o[5])); c.append(f); if (on) c.append(el('em', '', 'Уйдёт со следующим ходом')); c.onclick = e => { e.stopPropagation(); stockDecide(x.id, o[0]); renderStocks(); }; g.append(c); }); b.append(g); if (w && !w.opt) b.append(el('p', 'sk-x', 'Вы приказали: ' + w.text)); b.append(ownBox('Или решите по-своему…', 'Приказать', t => { S.pending = S.pending.filter(p => p.stk !== x.id); if (addOrder(x.l + '. ' + t)) S.pending[S.pending.length - 1].stk = x.id; renderPending(); save(); renderStocks(); }, S.pending.length >= 12 && !w)); }
-  document.body.append(p); const a = h.querySelector('[data-s="' + x.id + '"]').getBoundingClientRect(); if (a.width) { p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, a.left - 10)) + 'px'; p.style.top = $('#top') ? $('#top').getBoundingClientRect().bottom + 4 + 'px' : a.bottom + 10 + 'px'; }
+  stockPlace(p, h, x.id);
+}
+function stockPlace(p, h, id) {
+  document.body.append(p); const a = h.querySelector('[data-s="' + id + '"]').getBoundingClientRect(); if (a.width) { p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, a.left - 10)) + 'px'; p.style.top = $('#top') ? $('#top').getBoundingClientRect().bottom + 4 + 'px' : a.bottom + 10 + 'px'; }
 }
 document.addEventListener('pointerdown', e => { if (stockOpen && !e.target.closest('#stockbox,#stocks')) { stockOpen = ''; renderStocks(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && stockOpen) { stockOpen = ''; renderStocks(); } });

@@ -12,7 +12,7 @@
    Всё лежит в world_truth.state.goals:
    { v:2, main:{id,since,turn,progress,note,log,paid}, side:[{id,sec,title,text,done,pic,reward,state,turn,progress,note,log,until,at}], past:[...], off:[id] }
    ============================================================ */
-const GOAL_METRIC = { treasury: 'Казна', support: 'Поддержка', stability: 'Стабильность', army: 'Армия' };
+const GOAL_METRIC = { treasury: 'Казна', support: 'Поддержка', stability: 'Стабильность', army: 'Дух войск', men: 'Солдаты', arms: 'Оружие' };
 /* give — из чего складывается польза этапа (доли); pay — чем платите в начале каждого этапа и почему;
    perk — что меняется, когда о цели узнают; o — приказы, с которых можно начать; st — четыре этапа [название, когда пройден]; not — какие дополнительные цели ей мешают */
 const MAIN_GOALS = [
@@ -289,6 +289,7 @@ function undoGoal(id) {
 const GOAL_CAP = { treasury: 300, support: 85, stability: 85, army: 85 };
 /* недельная прибавка не поднимает выше потолка: дальше только делами */
 function goalBonus(b, soft) {
+  if (b && b.men && Troops.on()) Troops.addMen(Math.round(b.men)); if (b && b.arms && Troops.on()) Troops.addArms(+b.arms);
   Object.keys(b || {}).forEach(k => ledAdd(k, b[k]));
   Object.keys(b || {}).forEach(k => [S.world_truth.metrics, S.player_known.metrics].forEach(m => {
     if (!m || typeof m[k] !== 'number') return;
@@ -301,7 +302,7 @@ function bonusText(b) { return Object.keys(b || {}).filter(k => GOAL_METRIC[k] &
 /* цену и награду за свою цель называет ведущий, а размер подгоняет код: очко — 1 пункт показателя или 2 млн */
 const goalPts = (k, v) => k === 'treasury' ? v / 2 : v;
 function fitBonus(r, pts, def) {
-  const ks = Object.keys(r && typeof r === 'object' ? r : {}).filter(k => GOAL_METRIC[k] && Math.abs(+r[k]) > 0).slice(0, 2); if (!ks.length) return { [def]: pts };
+  const ks = Object.keys(r && typeof r === 'object' ? r : {}).filter(k => GOAL_CAP[k] && Math.abs(+r[k]) > 0).slice(0, 2); if (!ks.length) return { [def]: pts };
   const sum = ks.reduce((n, k) => n + goalPts(k, Math.abs(+r[k])), 0), o = {}; ks.forEach(k => { o[k] = Math.max(1, Math.round(Math.abs(+r[k]) * pts / sum)); }); return o;
 }
 const minus = b => { const o = {}; Object.keys(b || {}).forEach(k => { o[k] = -b[k]; }); return o; };
