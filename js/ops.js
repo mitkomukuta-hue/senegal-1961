@@ -143,5 +143,71 @@ const Ops = (() => {
     const cs = comps(G, v); const main = mainOf(cs, anchor);
     return cs.filter(c => c !== main && !(supplied && supplied(c)));
   }
-  return { plan, thrust, pockets, comps, mainOf };
+  /* ---------- уборка карты: общая для всех войн вне Сенегала ----------
+     После неё на сетке нет того, чего не бывает: узких полосок между фронтом и госграницей и мелких кусков,
+     оторванных от своей земли. G.ok(k) — земля театра, G.g — чья она; o: { small(v) — сколько клеток уже не «мелочь»,
+     anchor(v) — опора стороны (столица), hold(k) — клетку нельзя отдать, to(k) — кому вернуть кусок без соседей } */
+  function tidy(G, o) {
+    const { nx, ny, N, g } = G, W = 3, AX = [[1, 0], [0, 1], [1, 1], [1, -1]], hold = o.hold || (() => false);
+    for (let round = 0; round < 12; round++) {
+      let ch = 0;
+      for (let pass = 0; pass < 4; pass++) {
+        const src = g.slice(); let was = 0;
+        const go = (i, j, sx, sy, v) => { let n = 0; for (;;) { i += sx; j += sy; if (i < 0 || j < 0 || i >= nx || j >= ny) return [n, null]; const q = j * nx + i; if (!G.ok(q)) return [n, null]; if (src[q] !== v) return [n, src[q]]; if (++n > W) return [n, v]; } };
+        for (let k = 0; k < N; k++) {
+          if (!G.ok(k) || hold(k)) continue; const v = src[k], i = k % nx, j = (k - i) / nx;
+          for (const [ax, ay] of AX) {
+            const a = go(i, j, ax, ay, v), b = go(i, j, -ax, -ay, v); if (a[0] + b[0] + 1 > W) continue;
+            const t = a[1] === null && b[1] !== null && b[1] !== v ? b[1] : b[1] === null && a[1] !== null && a[1] !== v ? a[1] : null;
+            if (t !== null) { g[k] = t; was++; break; }
+          }
+        }
+        ch += was; if (!was) break;
+      }
+      const sides = new Set(); for (let k = 0; k < N; k++) if (G.ok(k)) sides.add(g[k]);
+      for (const v of sides) {
+        const cs = comps(G, v), main = mainOf(cs, o.anchor ? o.anchor(v) : null);
+        for (const c of cs) {
+          if (c === main || c.length >= o.small(v) || c.some(hold)) continue;
+          const near = {}; c.forEach(k => n4(G, k).forEach(q => { if (G.ok(q) && g[q] !== v) near[g[q]] = (near[g[q]] || 0) + 1; }));
+          let to = Object.keys(near).sort((x, y) => near[y] - near[x])[0];
+          if (to == null) { /* уголок у границы, который не касается страны боком: хозяин — ближайшая земля */ const me = new Set(c), i0 = c[0] % nx, j0 = (c[0] - i0) / nx; let bd = 1e9; for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) { const i = i0 + a, j = j0 + b, q = j * nx + i; if (i < 0 || j < 0 || i >= nx || j >= ny || !G.ok(q) || me.has(q) || a * a + b * b >= bd) continue; bd = a * a + b * b; to = g[q]; } }
+          if (to == null || +to === v) continue;
+          c.forEach(k => { g[k] = +to; }); ch++;
+        }
+      }
+      /* куски, которые держатся на перемычке в одну-две клетки: на карте она не видна, и кусок выглядит оторванным. Сердцевина такого
+         куска мала — он уходит соседям вместе со всем, что ближе к нему, чем к основной земле */
+      for (const v of sides) {
+        const same = q => !G.ok(q) || g[q] === v, core = new Uint8Array(N);
+        for (let k = 0; k < N; k++) { if (!G.ok(k) || g[k] !== v) continue; const i = k % nx; let c = 1; for (let b = -1; b <= 1 && c; b++) for (let a = -1; a <= 1; a++) { const q = k + b * nx + a; if (i + a < 0 || i + a >= nx || q < 0 || q >= N) continue; if (!same(q)) { c = 0; break; } } core[k] = c; }
+        const cs = comps({ nx, ny, N, g: core, ok: k => core[k] > 0 }, 1); if (cs.length < 2) continue;
+        const main = mainOf(cs, o.anchor ? o.anchor(v) : null), who = new Int32Array(N); let wave = [];
+        cs.forEach((c, n) => c.forEach(k => { who[k] = n + 1; wave.push(k); }));
+        while (wave.length) { const nw = []; for (const k of wave) for (const q of n4(G, k)) if (G.ok(q) && g[q] === v && !who[q]) { who[q] = who[k]; nw.push(q); } wave = nw; }
+        const all = cs.map(() => []); for (let k = 0; k < N; k++) if (who[k]) all[who[k] - 1].push(k);
+        cs.forEach((c, n) => {
+          if (c === main || all[n].length >= o.small(v) || all[n].some(hold)) return;
+          const near = {}; all[n].forEach(k => n4(G, k).forEach(q => { if (G.ok(q) && g[q] !== v) near[g[q]] = (near[g[q]] || 0) + 1; }));
+          const to = Object.keys(near).sort((x, y) => near[y] - near[x])[0]; if (to == null) return; all[n].forEach(k => { g[k] = +to; }); ch++;
+        });
+      }
+      if (!ch) break;
+    }
+  }
+  /* контуры земли стороны: on(k) — клетка её, ok(k) — клетка театра. За край театра земля продолжается на PAD клеток, поэтому
+     контур всегда заходит за госграницу, а рисунок обрезается по ней: щелей у границы не бывает. Первым идёт самый большой контур */
+  function outline(s, on, ok, tolKm, minKm2) {
+    const PAD = 6, nx = s.nx + PAD * 2, ny = s.ny + PAD * 2, v = new Float32Array(nx * ny), inside = new Uint8Array(nx * ny); let wave = [], any = 0;
+    for (let j = 0; j < s.ny; j++) for (let i = 0; i < s.nx; i++) { const k = j * s.nx + i; if (!ok(k)) continue; const q = (j + PAD) * nx + i + PAD; v[q] = on(k) ? -1 : 1; inside[q] = 1; if (v[q] < 0) any++; wave.push(q); }
+    if (!any) return [];
+    for (let r = 0; r < PAD && wave.length; r++) { const nw = []; for (const q of wave) { const i = q % nx; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const p = q + b * nx + a; if (i + a < 0 || i + a >= nx || p < 0 || p >= v.length || v[p]) continue; v[p] = v[q]; nw.push(p); } } wave = nw; }
+    for (let q = 0; q < v.length; q++) if (!v[q]) v[q] = 1;
+    const A = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a / 2); };
+    return FrontModel.contours({ nx, ny, x0: s.x0 - PAD * s.dx, y0: s.y0 - PAD * s.dx, dx: s.dx, v, inside }, 0, { iter: 2, minKm2, cut: FrontModel.netRiverCut() }).sort((a, b) => A(b) - A(a)).map(r => {
+      const K = r.map(FrontModel.toKm), P = FrontModel.simplify(K, tolKm);
+      return (P.length >= 4 ? P : K).map(q => { const ll = FrontModel.toLL(q); return [Math.round(ll[0] * 1000) / 1000, Math.round(ll[1] * 1000) / 1000]; });
+    });
+  }
+  return { plan, thrust, pockets, comps, mainOf, tidy, outline };
 })();

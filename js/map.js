@@ -565,14 +565,14 @@ const MapView = (() => {
     if (typeof FrontModel === 'undefined' || !FrontModel.cfg()) return;
     ctlK = FrontModel.buildField(P());
     /* юго-восток (сторонники Диа): территория чуть шире изолинии 0 — изолиния 0,06; остальные участки без изменений */
-    const cut = FrontModel.netRiverCut(), r0 = FrontModel.contours(ctlK, 0, { iter: 1, cut }), r1 = FrontModel.contours(ctlK, 0.06, { iter: 1, cut });
+    const cut = FrontModel.netRiverCut(), r0 = FrontModel.contours(ctlK, 0, { iter: 1, cut }), r1 = FrontModel.contours(ctlK, P().ctl ? 0 : 0.06, { iter: 1, cut });
     const cLat = r => r.reduce((s, p) => s + p[1], 0) / r.length;
     /* мелкие «островки» изолинии (наша земля внутри чужой или наоборот) — шум поля, не обстановка: убираем,
        кроме настоящих котлов (замкнутых рубежей) */
     const pockets = frontsOf(P()).filter(f => f.closed);
     const ringArea = r => { let A = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) A += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(A / 2); };
     /* островок поля целиком внутри зоны противника (захваченный город в ней) уже закрашен зоной — второй слой дал бы тёмное пятно */
-    const zPolys = Object.values(P().zones || {}).filter(z => z.polygon && z.status !== 'gov').map(z => z.polygon);
+    const zPolys = P().ctl ? [] : Object.values(P().zones || {}).filter(z => z.polygon && z.status !== 'gov').map(z => z.polygon);
     const inZone = r => zPolys.some(zp => r.every(q => inRing(q[0], q[1], zp) || !inRing(q[0], q[1], senRing)));
     const keep = r => !inZone(r) && (ringArea(r) >= 0.02 || pockets.some(f => f.points.some(q => inRing(q[0], q[1], r))));
     const rings = r0.filter(r => cLat(r) >= 13.6).concat(r1.filter(r => cLat(r) < 13.6)).filter(keep);
@@ -1246,7 +1246,7 @@ const MapView = (() => {
         cut.forEach(r => sv('path', { d: ringD(r), class: 'selcty selcut' }, gcl));
       }
       /* земли, занятые этой страной в чужих конфликтах */
-      REGION_SITUATIONS.forEach(R => { if (!activeAt(R.from, R.to)) return; (R.fronts || []).forEach(f => { if (ccOf(R, f).occupier !== selected.id) return; const poly = frontAt(f, sitT); if (poly) selOutline(ws, f.clip, [poly.concat([poly[0]])]); }); });
+      REGION_SITUATIONS.forEach(R => { if (!activeAt(R.from, R.to)) return; (R.fronts || []).forEach(f => { if (ccOf(R, f).occupier !== selected.id) return; const poly = frontAt(f, sitT); if (poly) selOutline(ws, clipOf(R, f), ringsOfPoly(poly)); }); });
       return;
     }
     /* сторона конфликта (повстанцы, отделение, объединённые очаги): вся её территория — цветом и жёлтым контуром */
@@ -1254,7 +1254,7 @@ const MapView = (() => {
     if (selected.type === 'faction') {
       const [rid, kind] = String(selected.id).split('|'), R = REGION_SITUATIONS.find(r => r.id === rid);
       if (R && activeAt(R.from, R.to)) {
-        (R.fronts || []).forEach(f => { if (f.kind !== kind) return; const poly = frontAt(f, sitT); if (poly) selOutline(ws, f.clip, [poly.concat([poly[0]])]); });
+        (R.fronts || []).forEach(f => { if (f.kind !== kind) return; const poly = frontAt(f, sitT); if (poly) selOutline(ws, clipOf(R, f), ringsOfPoly(poly)); });
         R.zones.forEach(z => { const o = z[4] || {}; if (z[2] !== kind || !activeAt(o.from, o.to)) return; const fp = typeof SIT_ZONE_POLY !== 'undefined' && SIT_ZONE_POLY[z[0]]; const rs = fp ? [fp.concat([fp[0]])] : admData && admData.sit[z[0]]; if (rs) selOutline(ws, fp ? R.iso : null, rs); });
       }
       return;
@@ -1990,12 +1990,30 @@ const MapView = (() => {
     for (const [li, i] of L) { const a = R.lines[li][i], b = R.lines[li][i + 1], dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll)); if (Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) < T) return true; }
     return false;
   }
+  /* изломы и русла рек — только для той части контура, что идёт по стране. Участки за госграницей остаются как есть: их не видно,
+     а если притянуть их к пограничной реке или изломать, контур зайдёт внутрь страны и оставит у границы клочок чужого цвета */
+  function jagInside(pts, J, border) {
+    const n = pts.length - 1, closed = n > 3 && Math.hypot(pts[0][0] - pts[n][0], pts[0][1] - pts[n][1]) < 1e-9;
+    if (!closed || !border || !border.length) return jagRiverAware(pts, J, border);
+    const out = pts.slice(0, n).map(p => !inRings(p[0], p[1], border)), s0 = out.indexOf(true); if (s0 < 0) return jagRiverAware(pts, J, border);
+    const P = k => pts[(s0 + k) % n], O = k => out[(s0 + k) % n], res = [];
+    for (let i = 0; i < n;) {
+      if (O(i) && O(i + 1)) { res.push(P(i).slice()); i++; continue; }
+      let j = i + 1; while (j < n && !O(j)) j++;   /* от последней точки снаружи до следующей точки снаружи */
+      const seg = []; for (let k = i; k <= j; k++) seg.push(P(k).slice());
+      const part = jagRiverAware(seg, J, null), a = seg[0], b = seg[seg.length - 1];
+      /* рисунок не уходит от настоящей линии дальше, чем на пару клеток: иначе изгиб реки вытягивает «шип» до самой границы */
+      const LIM = J === JAG.sen ? 0.035 : 0.12, pull = q => { let bd = 1e9, bx = 0, by = 0; for (let k = 0; k + 1 < seg.length; k++) { const u = seg[k], w = seg[k + 1], dx = w[0] - u[0], dy = w[1] - u[1], t = Math.max(0, Math.min(1, ((q[0] - u[0]) * dx + (q[1] - u[1]) * dy) / (dx * dx + dy * dy || 1e-12))), x = u[0] + dx * t, y = u[1] + dy * t, d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; bx = x; by = y; } } if (bd <= LIM) return q; const f = LIM * (0.35 + 0.65 * vnoise(q[0] / LIM / 2, q[1] / LIM / 2, 7)) / bd; return [bx + (q[0] - bx) * f, by + (q[1] - by) * f]; };
+      res.push(a); part.slice(1, -1).forEach(q => res.push(pull(q))); if (j >= n) break; void b; i = j;
+    }
+    res.push(res[0].slice()); return selfCross(res) ? untangle(res) : res;
+  }
   function jagLine(pts, J, border, bkey) {
     if (!pts || pts.length < 2) return pts || [];
     let sx = 0, sy = 0; for (const p of pts) { sx += p[0] * 1.37; sy += p[1] * 0.71; }
     const key = (J === JAG.sen ? 's' : J === JAG.afrSmall ? 'm' : 'a') + (bkey || '') + pts.length + ':' + sx.toFixed(5) + ':' + sy.toFixed(5) + ':' + pts[0][0].toFixed(4) + ':' + pts[0][1].toFixed(4) + (riverIndex() && riverIndex().net ? 'n' : 'g');   /* реки общей сети приходят позже — без этого остаётся линия, привязанная к старому руслу */
     const hit = jagMemo.get(key); if (hit) return hit.map(p => p.slice());
-    const res = jagRiverAware(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
+    const res = jagInside(pts, J, border); if (jagMemo.size > 600) jagMemo.clear(); jagMemo.set(key, res); return res.map(p => p.slice());
   }
   /* петли и «гармошки» в исходной линии: участок между двумя пересекающимися отрезками вырезается, линия идёт через точку пересечения */
   function untangle(P) {
@@ -2118,7 +2136,11 @@ const MapView = (() => {
     /* после последнего ключевого кадра конфликт живёт сам (worldsim.js) */
     const dyn = typeof WorldSim !== 'undefined' ? WorldSim.dynPoly(f, t) : undefined;
     if (dyn === null) return null;
-    if (dyn) return jagLine(dyn.concat([dyn[0]]), jagAfr(dyn), f.clip ? clipRings(f.clip) : null, f.clip).slice(0, -1);
+    if (dyn) {
+      const c = dynClip(f), jag = r => jagLine(r.concat([r[0]]), jagAfr(r), c ? clipRings(c) : null, c).slice(0, -1), out = jag(dyn);
+      if (dyn.more) out.more = dyn.more.map(jag);   /* отдельные районы той же стороны и анклавы внутри неё */
+      return out;
+    }
     const ks = f.keys; let i = 0;
     while (i < ks.length - 1 && dateMs(ks[i + 1][0]) <= t) i++;
     let poly = keyPoly(ks, i);
@@ -2136,6 +2158,10 @@ const MapView = (() => {
   }
   /* соседние провинции той же страны (только там, где они вместе покрывают всю страну) */
   const FULL_COVER = ['cd_'];
+  /* живая война считается по всей стране, поэтому и рисуется в границах страны, а не прежней провинции */
+  const ringsOfPoly = p => [p.concat([p[0]])].concat((p.more || []).map(q => q.concat([q[0]])));
+  const dynClip = f => { const R = REGION_SITUATIONS.find(x => x.id === f.__rid); return R ? clipOf(R, f) : f.clip; };
+  const clipOf = (R, f) => { const d = typeof S !== 'undefined' && S && S.world_truth && (S.world_truth.sit_dyn || {})[R.id + '|' + f.id]; return d && d.gridded && clipRings(R.iso) ? R.iso : f.clip; };
   function siblingsOf(key) {
     const pre = (key || '').slice(0, 3); if (!FULL_COVER.includes(pre) || !admData) return null;
     const out = []; Object.keys(admData.sit).forEach(k => { if (k !== key && k.startsWith(pre) && k !== 'cd_skas') admData.sit[k].forEach(r => out.push(r)); });
@@ -2233,7 +2259,7 @@ const MapView = (() => {
     if (iso === 'SEN') { senEnemyRings.forEach(r => out.push(r)); senZoneJag.forEach(r => out.push(r)); return out; }
     (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).forEach(R => {
       if (R.iso !== iso || !activeAt(R.from, R.to)) return;
-      (R.fronts || []).forEach(f => { if (f.kind === 'gov' || f.nofront) return; const poly = frontAt(f, sitT); if (poly) out.push(poly.concat([poly[0]])); });
+      (R.fronts || []).forEach(f => { if (f.kind === 'gov' || f.nofront) return; const poly = frontAt(f, sitT); if (poly) out.push(...ringsOfPoly(poly)); });
     });
     return out;
   }
@@ -2244,8 +2270,8 @@ const MapView = (() => {
       for (const f of (R.fronts || [])) {
         if (f.kind === 'gov' || f.nofront) continue;
         const cc = ccOf(R, f); if (cc.cls !== 'civil_war' && cc.cls !== 'union') continue;
-        const poly = frontAt(f, sitT), cr = clipRings(f.clip);
-        if (poly && inRings(ll[0], ll[1], [poly.concat([poly[0]])]) && (!cr || inRings(ll[0], ll[1], cr))) return R.id + '|' + f.kind;
+        const poly = frontAt(f, sitT), cr = clipRings(clipOf(R, f));
+        if (poly && ringsOfPoly(poly).reduce((c, r) => c !== inRing(ll[0], ll[1], r), false) && (!cr || inRings(ll[0], ll[1], cr))) return R.id + '|' + f.kind;
       }
     }
     return null;
@@ -2289,32 +2315,32 @@ const MapView = (() => {
       });
       (R.fronts || []).forEach(f => {
         const poly = frontAt(f, sitT); if (!poly) return;
-        const cr = clipRings(f.clip); if (!cr) return;
+        const ck = clipOf(R, f), cr = clipRings(ck); if (!cr) return;
         /* обрезка: у провинций Конго — по самой стране (ровно по её нарисованной границе) минус соседние провинции; без щелей у госграницы */
-        const sib = siblingsOf(f.clip), orr = sib ? clipRings(R.iso) : null;
-        const cid = 'sc-' + f.clip.toLowerCase() + (orr ? '-c' : ''); ensureClip(cid, orr || cr);
+        const sib = siblingsOf(ck), orr = sib ? clipRings(R.iso) : null;
+        const cid = 'sc-' + ck.toLowerCase() + (orr ? '-c' : ''); ensureClip(cid, orr || cr);
         let host = gs;
-        if (orr) { const mid = 'sm-' + f.clip.toLowerCase(); ensureMask(mid, orr, sib); host = sv('g', { mask: 'url(#' + mid + ')' }, gs); }
-        const sid = 'sf-' + R.id + '-' + f.id, d = ringD(poly.concat([poly[0]])), id = R.id + '|f:' + f.id;
+        if (orr) { const mid = 'sm-' + ck.toLowerCase(); ensureMask(mid, orr, sib); host = sv('g', { mask: 'url(#' + mid + ')' }, gs); }
+        const sid = 'sf-' + R.id + '-' + f.id, d = ringsOfPoly(poly).map(ringD).join(''), id = R.id + '|f:' + f.id;
         const g = sv('g', { class: 'sfr k-' + f.kind, 'clip-path': 'url(#' + cid + ')' }, host);
         /* территория стороны — как у страны: полупрозрачная заливка своим цветом; партизанский район без линии фронта — только маркер кризиса */
         /* гражданская война и объединённые очаги — полноценная заливка цветом стороны; внешняя оккупация — только редкая штриховка цветом оккупанта */
         const cc = ccOf(R, f), solid = cc.cls === 'civil_war' || cc.cls === 'union', col = factionColor(R.id, f);
-        const fill = sv('path', { d, class: solid ? 'facfill' : 'sz nos', fill: solid ? mapTone(col) : 'transparent' }, g);
+        const fill = sv('path', { d, 'fill-rule': 'evenodd', class: solid ? 'facfill' : 'sz nos', fill: solid ? mapTone(col) : 'transparent' }, g);
         if (cc.cls === 'annexed') {
           /* присоединено по договору: сплошной цвет новой страны-хозяйки, как её собственная земля */
-          const oc = occupierColor(cc.occupier); if (oc) sv('path', { d, class: 'annexfill', fill: oc }, g);
+          const oc = occupierColor(cc.occupier); if (oc) sv('path', { d, 'fill-rule': 'evenodd', class: 'annexfill', fill: oc }, g);
         }
         if (cc.cls === 'occupation') {
           /* занятая чужой страной земля: цвет захватчика и штриховка */
           const oc = occupierColor(cc.occupier);
-          if (oc) { sv('path', { d, class: 'occfill', fill: oc }, g); sv('path', { d, class: 'szh', fill: 'url(#' + occPattern(cc.occupier, oc) + ')' }, g); }
-          else sv('path', { d, class: 'szh', fill: FAC_COL[cc.occupier] ? 'url(#pOccThin' + cc.occupier + ')' : 'url(#pOccThin)' }, g);
+          if (oc) { sv('path', { d, 'fill-rule': 'evenodd', class: 'occfill', fill: oc }, g); sv('path', { d, 'fill-rule': 'evenodd', class: 'szh', fill: 'url(#' + occPattern(cc.occupier, oc) + ')' }, g); }
+          else sv('path', { d, 'fill-rule': 'evenodd', class: 'szh', fill: FAC_COL[cc.occupier] ? 'url(#pOccThin' + cc.occupier + ')' : 'url(#pOccThin)' }, g);
         }
         const mv = frontMoved(f, sitT);
         const tipF = () => ({ t: f.name, l: [(R.sides[f.kind] || '') + ' · на ' + fmtDate(sitT), mv ? 'линия фронта сдвинулась ' + fmtDate(dateMs(mv)) : 'линия фронта без изменений с начала наблюдения'] });
         bindHit(fill, OCC_KINDS.includes(f.kind) ? 'faction' : 'sit', OCC_KINDS.includes(f.kind) ? R.id + '|' + f.kind : id, tipF);
-        if (!f.nofront && cc.cls !== 'annexed') sitFronts.push({ id, kind: f.kind, poly, runs: frontRuns(poly, cr, 0.04), tip: tipF });
+        if (!f.nofront && cc.cls !== 'annexed') sitFronts.push({ id, kind: f.kind, poly, runs: [poly].concat(poly.more || []).flatMap(q => frontRuns(q, cr, 0.04)), tip: tipF });
         /* сторона с территорией — как страна: подпись по своей территории (объединённые очаги — одна подпись) */
         if (solid && !(cc.union && cc.union.members[0] !== f.id)) {
           const nm = ((cc.union && cc.union.name) || R.sides[f.kind] || f.name).replace(/\s*\([^)]*\)/g, '');
@@ -2457,5 +2483,12 @@ const MapView = (() => {
   /* геометрия страны для мировых событий (worldsim.js) */
   function countryGeom(iso) { const c = geo && geo.africa && geo.africa.find(x => x.iso === iso); return c ? { name: c.name, rings: c.rings } : null; }
   function countryIsos() { return geo && geo.africa ? geo.africa.map(c => c.iso) : []; }
-  return { pickColor, occupierColor, repaintCountries: () => paintCountries(), restyle: () => { if (!svg) return; paintCountries(); renderSituations(); fullScreen(); }, s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
+  /* кто что держит в стране ровно так, как это нарисовано: для проверок карты (tests/islands.js) */
+  function drawnSides(iso) {
+    const c = clipRings(iso), out = [];
+    if (iso === 'SEN') { if (senEnemyRings.length) out.push({ id: 'enemy', rings: senEnemyRings }); senZoneJag.forEach(r => out.push({ id: 'enemy', rings: [r] })); return { border: [senRing], sides: out }; }
+    (typeof REGION_SITUATIONS !== 'undefined' ? REGION_SITUATIONS : []).forEach(R => { if (R.iso !== iso || !activeAt(R.from, R.to)) return; (R.fronts || []).forEach(f => { const poly = frontAt(f, sitT), cr = clipRings(clipOf(R, f)); if (poly && cr) out.push({ id: R.id + '|' + f.id, rings: ringsOfPoly(poly), clip: cr }); }); });
+    return { border: c, sides: out };
+  }
+  return { drawnSides, clipRings: k => clipRings(k), pickColor, occupierColor, repaintCountries: () => paintCountries(), restyle: () => { if (!svg) return; paintCountries(); renderSituations(); fullScreen(); }, s2ll: (x, y) => s2ll(x, y), countryGeom, countryIsos, jagStat: () => jagStat.slice(), missing: () => [...missingData], refreshRelief: () => renderRelief(), ppd: () => ppd(), ll2s: (lon, lat) => ll2s(lon, lat), wayInfo, lastPick: () => lastPick, control: () => ctlK, supply: () => supplyK, cityArcs: () => cityArcs, frontDisp: () => frontDisp, controlAt, setExtra, setNet, setDate, sitStateAt, fmtDate, activeAt, audit, init, setData, setMode, setSelected, setTruth, view, zoom, focus, ensureVisible, level: getLevel, hideTip, snapFront: pts => FrontModel.snapEnds(pts), T, confWord, riskWord, getMode: () => mode, toWorld, toScreen };
 })();

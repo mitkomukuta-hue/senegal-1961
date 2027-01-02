@@ -198,6 +198,8 @@ const WarSim = (() => {
       if (!ch) break;
     }
     Object.keys(cut).forEach(id => { if (!live.has(id)) delete cut[id]; });
+    /* куски на перемычке в пару клеток: на карте перемычки не видно. Город и гарнизон свою округу держат */
+    if (typeof Ops !== 'undefined' && Ops.tidy) { const own = new Set(nodes.filter(n => g[n.k] === (n.m.status === 'gov' ? 1 : -1)).map(n => n.k)), dak = cellOf(-17.44, 14.69); Ops.tidy({ nx, ny, N: ST.N, g, ok: k => !!ins[k] }, { small: () => 150, anchor: v => v > 0 && dak >= 0 ? landCell(dak) : null, hold: k => own.has(k) || !!(lock && lock.has(k) && g[k] < 0) }); }
     ST.tie.forEach(([k, q]) => { g[k] = g[q]; });
   }
   function components(g) {
@@ -578,5 +580,10 @@ const WarSim = (() => {
     const g = gridOf(pol); absorb(g, pol); commit(g, pol);
     kpol.ctl = pol.ctl; const kg = decode(kpol.ctl); syncMarkers(kg, kpol); kpol.fronts = frontsOf(kg, kpol.fronts); Object.values(kpol.fronts).forEach(f => { f.by_grid = true; });
   }
-  return { tick, reconcile, sampler, statics, gridOf, share, op, frontsOf, encode, decode, DX };
+  /* сетка строится сразу, до первого хода: карта с первой минуты та же, что и после хода */
+  function settle() {
+    if (!statics()) return; const pol = S.world_truth.map.political; if (!pol.ctl) { const g = gridOf(pol); commit(g, pol); }
+    reconcile();
+  }
+  return { tick, reconcile, settle, sampler, statics, gridOf, share, op, frontsOf, encode, decode, DX };
 })();

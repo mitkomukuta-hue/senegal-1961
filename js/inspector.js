@@ -739,6 +739,11 @@ async function loadGeo() {
   const r = await fetch('data/geo.json?v=' + (window.APP_V || '')); if (!r.ok) throw new Error('geo ' + r.status);
   return r.json();
 }
+/* войны всех стран — сразу на сетке и без мелких кусков: в новой партии и в старом сохранении, не дожидаясь хода */
+function settleWars() {
+  if (!GEO_DATA || !GEO_ADM || !S) return false;
+  try { WarSim.settle(); } catch (e) { } try { WorldSim.settle(); } catch (e) { } return true;
+}
 function initMap() {
   loadGeo().then(g => {
     GEO_DATA = g;
@@ -746,8 +751,9 @@ function initMap() {
     MapView.setMode(mapMode());
     renderMap(false);
     $('#maploading').hidden = true;
-    fetch('data/admin1.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(a => { if (a) { GEO_ADM = a; MapView.setExtra(a); } }).catch(() => { });
-    fetch('data/net.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(n => { if (n) { window.NET_DATA = n; MapView.setNet(n); } }).catch(() => { });
+    const adm = fetch('data/admin1.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(a => { if (a) { GEO_ADM = a; MapView.setExtra(a); } }).catch(() => { });
+    const net = fetch('data/net.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(n => { if (n) { window.NET_DATA = n; MapView.setNet(n); } }).catch(() => { });
+    Promise.all([adm, net]).then(() => { if (settleWars()) renderMap(false); });
     /* местность: те же данные читают карта (рельеф) и «Штаб» (модификаторы, сводка маршрута) */
     fetch('data/terrain.json?v=' + (window.APP_V || '')).then(r => r.ok ? r.json() : null).then(t => { if (t && typeof TERRAIN !== 'undefined') { TERRAIN.set(t); MapView.refreshRelief(); } }).catch(() => { });
   }).catch(e => { $('#maploading').textContent = 'Карта не загрузилась: ' + str(e && e.message, 80); });

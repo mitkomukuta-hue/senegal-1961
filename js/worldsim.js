@@ -87,6 +87,7 @@ const WorldSim = (() => {
     const d = (S.world_truth.sit_dyn || {})[f.__rid + '|' + f.id]; if (!d) return undefined;
     if (t < Date.parse(d.since)) return undefined;
     if (d.ended && t >= Date.parse(d.ended)) return null;
+    if (d.poly && d.more && d.more.length) { const p = d.poly.slice(); p.more = d.more; return p; }
     return d.poly;
   }
   const inPoly = (p, R) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const a = R[i], b = R[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
@@ -327,7 +328,7 @@ const WorldSim = (() => {
       /* с ИИ инициативу и исход задаёт режиссёр мира (через trend/end по этим конфликтам) */
       if (ai) { iw.mom = clampv(((dA.mom || 0) - (dB.mom || 0)) / 2 || iw.mom, -1, 1); if (dA.frozen || dB.frozen) iw.frozen = true; if ((dA.ended || dB.ended) && !iw.ended) iw.ended = 'ai'; }
       const r = InterWar.step(iw, ra, rb, years, ai);
-      dA.poly = r.polyAinB; dB.poly = r.polyBinA;
+      dA.poly = r.polyAinB; dB.poly = r.polyBinA; dA.more = r.moreA; dB.more = r.moreB; dA.gridded = dB.gridded = 2;
       const na = nameOf(iw.a), nb = nameOf(iw.b), c = centroid(rb);
       r.events.forEach(e => {
         if (e.type === 'capitulation') {
@@ -538,7 +539,7 @@ const WorldSim = (() => {
       (R.fronts || []).filter(f => f.kind !== 'gov' && !f.nofront && f.keys && f.keys.length).forEach(f => {
         const k = R.id + '|' + f.id; let d = (Wt.sit_dyn || {})[k];
         const lk = lastKey(f); if (!d && (Date.parse(lk[0]) > t1 || isSeed(lk[1]))) return;
-        if (!d) { Wt.sit_dyn = Wt.sit_dyn || {}; d = Wt.sit_dyn[k] = { since: lk[0], poly: resample(lk[1], 20), mom: 0, frozen: false, ended: null }; }
+        if (!d) { Wt.sit_dyn = Wt.sit_dyn || {}; d = Wt.sit_dyn[k] = { since: lk[0], poly: lk[1].map(p => p.slice()), mom: 0, frozen: false, ended: null }; }
         if (d.ended) return;
         if (typeof c.trend === 'number' && isFinite(c.trend)) d.mom = clampv(c.trend, -1, 1);
         if (c.end === 'gov' || c.end === 'rebels') {
@@ -560,5 +561,7 @@ const WorldSim = (() => {
     WIN = [Date.parse(fromISO), Date.parse(toISO)]; stepCountries(toISO, years); WIN = null;
     S.news = (S.news || []).sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   }
-  return { tick, restore, dynPoly, startWar, startInterstate, conflictsCtx, applyDirector, fallback };
+  /* все войны сразу на сетке, без движения времени: новая партия и старое сохранение рисуются уже убранными */
+  function settle() { if (!S || !S.world_truth) return; ensureTags(); stepSituations(S.clock, S.clock, 0, true); stepInterwars(S.clock, 0, true); }
+  return { tick, restore, settle, dynPoly, startWar, startInterstate, conflictsCtx, applyDirector, fallback };
 })();

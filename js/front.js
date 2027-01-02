@@ -511,7 +511,7 @@ const FrontModel = (() => {
     /* 1) знак: стороны открытых линий, затем котлы */
     /* территория — из карты контроля по клеткам (war.js), если она есть; иначе из линий */
     const grid = layer.ctl && typeof WarSim !== 'undefined' ? WarSim.sampler(layer) : null;
-    if (grid) { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (grid(lon(i), lat(j)) < 0) v[j * nx + i] = -1; }
+    if (grid) { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = clamp(grid(lon(i), lat(j)), -1, 1); }
     else {
       fronts.filter(f => !f.closed).forEach(f => fillPoly(enemyPolygon(orient(f, layer.markers)), -1));
       fronts.filter(f => f.closed).forEach(f => fillPoly(displayLine(f), f.inside === 'enemy' ? -1 : 1));
@@ -532,7 +532,10 @@ const FrontModel = (() => {
       const q = toKm([lon(i), lat(j)]); let d = B;
       const bk = buckets[Math.floor((q[1] - by0) / BS) * bnx + Math.floor((q[0] - bx0) / BS)] || [];
       for (let s = 0; s < bk.length; s++) { const dd = segDist(q, bk[s][0], bk[s][1]); if (dd < d) d = dd; }
-      const k = j * nx + i; dline[k] = d; v[k] = v[k] * d / B;
+      const k = j * nx + i; dline[k] = d;
+      /* с сеткой граница только одна — по самой сетке. Раньше знак брался с сетки, а высота поля — от упрощённой линии: там, где они
+         расходились на пару километров, выходили две границы, и между ними у рубежа появлялись клочки и полоски */
+      v[k] = grid ? v[k] * (0.2 + 0.8 * d / B) : v[k] * d / B;
     }
     /* 3) спорные секторы и очаги сопротивления: поле прижимается к нулю (обе стороны) */
     Object.values(layer.zones || {}).forEach(z => {
@@ -570,8 +573,17 @@ const FrontModel = (() => {
         const k = j * nx + i; v[k] = clamp(v[k] + A.want * 2 * (1 - d / R), -1, 1);
       }
     });
+    /* клочки мельче ~75 км² без своего города — не обстановка, а дрожь контура у границы: цвет соседей */
+    if (grid) {
+      const seen = new Uint8Array(nx * ny), own = new Set(); Object.values(layer.markers || {}).forEach(m => { if (!m || (m.status !== 'gov' && m.status !== 'enemy')) return; const i = Math.round((m.lon - bb[0]) / dx), j = Math.round((m.lat - bb[1]) / dx); for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) own.add(((j + b) * nx + i + a) + m.status); });
+      for (let k0 = 0; k0 < v.length; k0++) {
+        if (inside[k0] !== 1 || seen[k0]) continue; const sg = v[k0] < 0, c = [k0]; seen[k0] = 1; let town = false, opp = false;
+        for (let h = 0; h < c.length; h++) { const k = c[h]; if (own.has(k + (sg ? 'enemy' : 'gov'))) town = true; for (const q of [k - 1, k + 1, k - nx, k + nx]) { if (q < 0 || q >= v.length || inside[q] !== 1) continue; if ((v[q] < 0) !== sg) opp = true; else if (!seen[q]) { seen[q] = 1; c.push(q); } } }
+        if (c.length < 26 && !town) { let near = opp ? -v[k0] : 0; if (!opp) { /* кусочек, не связанный со страной: хозяин — ближайшая земля */ const i0 = k0 % nx, j0 = (k0 - i0) / nx, me = new Set(c); let bd = 1e9; for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) { const i = i0 + a, j = j0 + b; if (i < 0 || j < 0 || i >= nx || j >= ny) continue; const q = j * nx + i; if (inside[q] !== 1 || me.has(q) || a * a + b * b >= bd) continue; bd = a * a + b * b; near = v[q]; } } if (near) c.forEach(k => { v[k] = (near < 0 ? -1 : 1) * 0.5; }); }
+      }
+    }
     /* 5) продолжение значений за границу театра (без «щелей» вдоль границы под маской) */
-    for (let pass = 0; pass < 4; pass++) {
+    for (let pass = 0; pass < 9; pass++) {
       const src = v.slice(), ins = inside.slice();
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
         const k = j * nx + i; if (ins[k]) continue;

@@ -43,9 +43,10 @@ const SitWar = (() => {
     for (let q = 0; q < s.N; q++) { if (!s.ins[q]) g[q] = -1; else if (g[q] < 0) g[q] = 0; }
     return g;
   }
-  function paint(s, g, poly, idx) {
+  function paint(s, g, poly, idx, clip) {
+    const inClip = p => !clip || clip.reduce((c, r) => c !== inRing(p, r), false);
     if (!poly || poly.length < 3) return;
-    for (let j = 0; j < s.ny; j++) for (let ii = 0; ii < s.nx; ii++) { const k = j * s.nx + ii; if (s.ins[k] && inRing([s.x0 + ii * s.dx, s.y0 + j * s.dx], poly)) g[k] = idx; }
+    for (let j = 0; j < s.ny; j++) for (let ii = 0; ii < s.nx; ii++) { const k = j * s.nx + ii; const p = [s.x0 + ii * s.dx, s.y0 + j * s.dx]; if (s.ins[k] && inRing(p, poly) && inClip(p)) g[k] = idx; }
   }
   const nbr4 = (s, k) => { const i = k % s.nx, o = []; if (i > 0) o.push(k - 1); if (i < s.nx - 1) o.push(k + 1); if (k >= s.nx) o.push(k - s.nx); if (k + s.nx < s.N) o.push(k + s.nx); return o; };
   function components(s, g, side) {
@@ -93,7 +94,7 @@ const SitWar = (() => {
     taken.forEach(k => { g[k] = side; });
     return taken.length;
   }
-  function clean(s, g, nSides) {
+  function clean(s, g, cap) {
     const src = g.slice();
     for (let k = 0; k < s.N; k++) {
       if (src[k] < 0) continue; const i = k % s.nx; if (i === 0 || i === s.nx - 1 || k < s.nx || k >= s.N - s.nx) continue;
@@ -102,18 +103,10 @@ const SitWar = (() => {
       const best = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0];
       if (best != null && +best !== src[k] && cnt[best] >= 6) g[k] = +best;
     }
-    nSides.forEach(sd => components(s, g, sd).slice(1).forEach(c => { if (c.length < 6) c.forEach(k => { g[k] = 0; }); }));
+    Ops.tidy({ nx: s.nx, ny: s.ny, N: s.N, g, ok: k => g[k] >= 0 }, { small: v => Math.max(v ? 12 : 20, s.total * (v ? 0.006 : 0.012)), anchor: v => v === 0 ? cap : null, hold: k => k === cap });
   }
-  function ringOf(s, g, side) {
-    const v = new Float32Array(s.N); for (let k = 0; k < s.N; k++) v[k] = g[k] === side ? -1 : 1;
-    /* клетки за госграницей рядом со стороной считаются её: контур выходит за границу, а рисунок обрезается по стране — без щелей у границы */
-    for (let r = 0; r < 2; r++) { const src = v.slice(); for (let k = 0; k < s.N; k++) { if (g[k] >= 0 || src[k] < 0) continue; const i = k % s.nx; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, q = k + b * s.nx + a; if (ii < 0 || ii >= s.nx || q < 0 || q >= s.N) continue; if (src[q] < 0 && (g[q] === side || g[q] < 0)) { v[k] = -1; a = b = 2; } } } }
-    const rings = FrontModel.contours({ nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, dx: s.dx, v }, 0, { iter: 2, minKm2: 40, cut: FrontModel.netRiverCut() });
-    if (!rings.length) return null;
-    const best = rings.sort((a, b) => area(b) - area(a))[0];
-    const K = best.map(FrontModel.toKm), P = FrontModel.simplify(K, Math.max(2, s.kx * 0.6));
-    return (P.length >= 4 ? P : K).map(q => { const ll = FrontModel.toLL(q); return [Math.round(ll[0] * 1000) / 1000, Math.round(ll[1] * 1000) / 1000]; });
-  }
+  /* все контуры стороны: первый — основной, остальные — крупные отдельные районы и наши анклавы внутри */
+  const ringsOf = (s, g, side) => Ops.outline(s, k => g[k] === side, k => g[k] >= 0, Math.max(2, s.kx * 0.6), 40);
 
   /* один шаг войны. sides: [{ f, d }] — стороны против правительства (d — состояние из sit_dyn).
      Возвращает события: { type: 'end', side, winner: 'gov'|'side', reason } */
@@ -122,7 +115,7 @@ const SitWar = (() => {
     let g = decode(s, store[key]);
     if (!g) { g = new Int8Array(s.N); for (let k = 0; k < s.N; k++) g[k] = s.ins[k] ? 0 : -1; sides.forEach(x => { x.d.gridded = false; }); }
     /* сторона, которая только что вступила в «живую» фазу, наносится на сетку по последнему известному району */
-    sides.forEach(x => { if (!x.d.gridded && !x.d.ended) paint(s, g, x.d.poly, x.idx); });
+    sides.forEach(x => { if (!x.d.gridded && !x.d.ended) { const c = x.f.clip && x.f.clip !== R.iso && typeof MapView !== 'undefined' && MapView.clipRings ? MapView.clipRings(x.f.clip) : null; paint(s, g, x.d.poly, x.idx, c); } });
     const before = encode(s, g).rle, ev = [];
     /* столица: тот, кто её взял, выиграл войну */
     let cap = null;
@@ -220,11 +213,11 @@ const SitWar = (() => {
         for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) { if (i < 0 || j < 0 || i >= s.nx || j >= s.ny || Math.hypot(i - i0, j - j0) > r) continue; const k = j * s.nx + i; if (g[k] >= 0) g[k] = x.idx; }
       });
     });
-    clean(s, g, sides.map(x => x.idx));
+    clean(s, g, cap);
     /* без ИИ столица не меняет хозяев сама собой при уборке */
     const enc = encode(s, g);
-    if (enc.rle !== before || sides.some(x => !x.d.gridded)) {
-      sides.forEach(x => { if (x.d.ended) return; const r = ringOf(s, g, x.idx); if (r) { x.d.poly = r; x.d.gridded = true; } else { x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'territory' }); } });
+    if (enc.rle !== before || sides.some(x => x.d.gridded !== 2)) {
+      sides.forEach(x => { if (x.d.ended) return; const r = ringsOf(s, g, x.idx); if (r.length) { x.d.poly = r[0]; if (r.length > 1) x.d.more = r.slice(1); else delete x.d.more; x.d.gridded = 2; } else { x.d.ended = true; ev.push({ type: 'end', side: x, winner: 'gov', reason: 'territory' }); } });
     }
     store[key] = enc;
     return ev;

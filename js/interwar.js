@@ -86,25 +86,16 @@ const InterWar = (() => {
       let a = 0, b = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { if (!x && !y) continue; const v = src[k + y * s.nx + x]; if (v === 1) a++; else if (v === 2) b++; }
       if (src[k] === 1 && b >= 6) g[k] = 2; else if (src[k] === 2 && a >= 6) g[k] = 1;
     }
-    /* отрезанные клочки чужой земли без связи со своими сдаются */
-    const seen = new Uint8Array(s.N);
-    for (let k0 = 0; k0 < s.N; k0++) {
-      if (seen[k0] || !g[k0] || g[k0] === s.own[k0]) continue;
-      const side = g[k0], cells = [k0]; seen[k0] = 1; let linked = false;
-      for (let h = 0; h < cells.length; h++) nbr4(s, cells[h]).forEach(q => { if (g[q] === side && s.own[q] === side) linked = true; if (!seen[q] && g[q] === side && s.own[q] !== side) { seen[q] = 1; cells.push(q); } });
-      if (!linked && cells.length < 40) cells.forEach(k => { g[k] = s.own[k]; });
-    }
+    tidy(s, g);
   }
-  /* контур занятой земли стороны side внутри страны owner (крупнейший участок) */
-  function ringOf(s, g, side, owner) {
-    const v = new Float32Array(s.N); let any = 0;
-    for (let k = 0; k < s.N; k++) { const on = g[k] === side && s.own[k] === owner; v[k] = on ? -1 : 1; if (on) any++; }
-    if (any < 3) return null;
-    const rings = FrontModel.contours({ nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, dx: s.dx, v }, 0, { iter: 2, minKm2: 30, cut: FrontModel.netRiverCut() });
-    if (!rings.length) return null;
-    const best = rings.sort((a, b) => area(b) - area(a))[0];
-    const K = best.map(FrontModel.toKm), P = FrontModel.simplify(K, Math.max(2, s.kx * 0.5));
-    return (P.length >= 4 ? P : K).map(q => { const ll = FrontModel.toLL(q); return [Math.round(ll[0] * 1000) / 1000, Math.round(ll[1] * 1000) / 1000]; });
+  function tidy(s, g, capA, capB) { Ops.tidy({ nx: s.nx, ny: s.ny, N: s.N, g, ok: k => g[k] > 0 }, { small: v => Math.max(20, (v === 1 ? s.nA : s.nB) * 0.02), anchor: v => v === 1 ? capA : capB }); }
+  /* занятая стороной side земля страны owner: все контуры, первый — самый большой */
+  function ringsOf(s, g, side, owner) {
+    /* вылазки через границу на карту не наносятся: рисуется только то, что действительно занято (счёт клеток при этом не меняется) */
+    const n = owner === 1 ? s.nA : s.nB, min = Math.max(12, n * 0.003), L = new Uint8Array(s.N); for (let k = 0; k < s.N; k++) if (s.own[k] === owner) L[k] = g[k] === side ? 1 : 2;
+    const G = { nx: s.nx, ny: s.ny, N: s.N, g: L, ok: k => L[k] > 0 }; Ops.tidy(G, { small: () => min });
+    const c = Ops.comps(G, 1); if (!c.length || c[0].length < min) return [];
+    return Ops.outline(s, k => L[k] === 1, k => L[k] > 0, Math.max(2, s.kx * 0.5), 30);
   }
   const cellOf = (s, lon, lat) => { const i = Math.round((lon - s.x0) / s.dx), j = Math.round((lat - s.y0) / s.dx); return i >= 0 && j >= 0 && i < s.nx && j < s.ny ? j * s.nx + i : -1; };
   /* ближайшая к точке клетка страны */
@@ -296,8 +287,8 @@ const InterWar = (() => {
         }
       }
     }
-    iw.grid = encode(g);
-    return { polyAinB: ringOf(s, g, 1, 2), polyBinA: ringOf(s, g, 2, 1), events: ev, shares: [0, 0] };
+    tidy(s, g, iw.capA, iw.capB); iw.grid = encode(g); const rA = ringsOf(s, g, 1, 2), rB = ringsOf(s, g, 2, 1);
+    return { polyAinB: rA[0] || null, polyBinA: rB[0] || null, moreA: rA.slice(1), moreB: rB.slice(1), events: ev, shares: [0, 0] };
   }
   return { canFight, create, step };
 })();

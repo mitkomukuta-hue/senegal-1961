@@ -153,7 +153,7 @@ function openSettings() {
     const ng = el('button', 'btn danger', 'Новая игра'); ng.type = 'button'; let armed = false;
     ng.onclick = () => {
       if (!armed) { armed = true; ng.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { armed = false; ng.textContent = 'Новая игра'; }, 3500); return; }
-      S = newGame(); setTimeout(openingEvent, 1600); WorldSim.restore(); staffView = 'main'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
+      S = newGame(); setTimeout(openingEvent, 1600); WorldSim.restore(); settleWars(); staffView = 'main'; closeWin(); closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); save();
     };
     row.append(ng); g.append(row);
     /* прежнее меню лежит рядом на сайте и открывает ту же партию */
@@ -205,7 +205,7 @@ function openSettings() {
     btn('За кулисами', () => openBackstage(), 'Что происходит за спиной игрока: скрытый журнал, поступки людей, ответы ведущего');
     btn(showTruth ? 'Выключить истинную карту' : 'Истинная карта', () => { setTruthMap(!showTruth); closeWin(); }, 'Показать на карте то, чего штаб не знает');
     btn('Скачать сохранение', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'senegal1961_' + S.clock.slice(0, 10) + '.json'; a.click(); });
-    btn('Загрузить сохранение', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const st = migrateState(JSON.parse(await i.files[0].text())); if (!st) throw new Error('старая или чужая версия'); S = st; WorldSim.restore(); closeWin(); renderAll(); renderChat(); renderNewsBadge(); save(); } catch (e) { alertLine('Не удалось загрузить: ' + str(e && e.message, 80)); } }; i.click(); });
+    btn('Загрузить сохранение', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const st = migrateState(JSON.parse(await i.files[0].text())); if (!st) throw new Error('старая или чужая версия'); S = st; WorldSim.restore(); settleWars(); closeWin(); renderAll(); renderChat(); renderNewsBadge(); save(); } catch (e) { alertLine('Не удалось загрузить: ' + str(e && e.message, 80)); } }; i.click(); });
     d.append(tools);
     /* события: вызвать окно события вручную */
     d.append(el('h4', 'devh', 'События'));
@@ -1402,7 +1402,7 @@ function showNextEvent() {
     bt.onclick = () => {
       if (box.classList.contains('done')) return; box.classList.add('done'); bt.classList.add('picked');
       S.ev_queue.shift();
-      if (o.act === 'new') { S = newGame(); setTimeout(openingEvent, 1600); WorldSim.restore(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
+      if (o.act === 'new') { S = newGame(); setTimeout(openingEvent, 1600); WorldSim.restore(); settleWars(); staffView = 'main'; closeInspector(); if (GEO_DATA) MapView.setMode(mapMode()); renderAll(); renderChat(); renderNewsBadge(); }
       else if (o.act === 'image') { imageAnswer(o.i); renderTop(); }
       else if (choiceAct(o)) { }
       else if (!o.act && (opts.length > 1 || o.order)) addChoice('Решение по событию «' + (ev.title || '') + '»: ' + (o.order || o.label), o);
